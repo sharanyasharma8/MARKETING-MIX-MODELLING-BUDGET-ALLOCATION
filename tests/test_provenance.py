@@ -16,7 +16,7 @@ def _panel() -> pd.DataFrame:
     for geo in ("Geo1", "Geo0"):
         for week in pd.date_range("2024-01-01", periods=3, freq="7D"):
             row = {"geo": geo, "time": week}
-            row.update({column: 1.25 for column in REQUIRED_COLUMNS if column not in {"geo", "time"}})
+            row.update({column: 1.0 for column in REQUIRED_COLUMNS if column not in {"geo", "time"}})
             rows.append(row)
     return pd.DataFrame(rows, columns=REQUIRED_COLUMNS)
 
