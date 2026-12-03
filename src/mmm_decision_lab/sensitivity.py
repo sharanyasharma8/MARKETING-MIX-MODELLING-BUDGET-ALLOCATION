@@ -150,10 +150,10 @@ def _load_meridian_components() -> SimpleNamespace:
     try:
         import arviz
         import tensorflow_probability.substrates.jax as tfp_jax
+        from meridian import constants
         from meridian.analysis import optimizer, visualizer
         from meridian.analysis.review import reviewer
         from meridian.data import data_frame_input_data_builder
-        from meridian import constants
         from meridian.model import model, prior_distribution, spec
     except ImportError as exc:  # pragma: no cover - depends on optional heavy extra
         raise RuntimeError(
