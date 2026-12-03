@@ -181,3 +181,37 @@ intervention effects.
 - https://developers.google.com/meridian/docs/user-guide/configure-model
 - https://developers.google.com/meridian/reference/api/meridian/analysis/visualizer/MediaSummary
 - https://developers.google.com/meridian/reference/api/meridian/analysis/review/reviewer/ModelReviewer
+
+
+## Canonical panel provenance and primary-run comparison
+
+Every run now emits a shared, versioned canonical panel fingerprint. The SHA-256
+payload uses exactly the columns in `mmm_decision_lab.config.REQUIRED_COLUMNS`,
+in that declaration order. Extra columns are ignored. Rows are sorted by
+lexicographic geography identifier and ascending calendar date. Dates are serialized
+as `YYYY-MM-DD`; each remaining value is normalized to IEEE-754 float64 and rendered
+with Python's `.17g` numeric format. The header records the version, columns and
+serialization rules; each row is a compact UTF-8 JSON array terminated by LF.
+The fingerprint is SHA-256 over those header and row bytes. The convention is
+implemented in `mmm_decision_lab.provenance.canonical_panel_provenance`.
+
+The manifest also records the immutable Google Meridian source commit and Git blob
+SHA-1, row count, sorted geography identifiers/count, week count, and full panel date
+range. Sensitivity and falsification outputs use this same helper and fingerprint
+version so their data lineage can be compared directly.
+
+The primary comparison reference is the completed standard Meridian workflow run
+[#47153400053](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153400053).
+Its archived manifest records the same pinned source blob, 6,240 rows, 40 geography
+identifiers, 156 weeks, seed 2026 and final 13-week holdout (training through
+2023-10-16; holdout 2023-10-23 to 2024-01-15). The archived primary manifest does
+not contain the canonical panel SHA-256. Therefore an otherwise exact match is
+explicitly labelled `warning_primary_hash_unavailable`, not an unqualified
+fingerprint match. Any mismatch in source identity, panel dimensions/geography IDs,
+date range, holdout boundaries or seed is labelled `blocked_mismatch`. The standard
+profile is also required for a like-for-like sensitivity comparison.
+
+That primary run reported Meridian `Status.PASS` with a goodness-of-fit review, but
+its numeric diagnostics showed max R-hat 1.05, 293 parameters above 1.01 and 49
+divergences. These remain visible comparison context; the health label alone is not
+treated as model-use approval or convergence success.
