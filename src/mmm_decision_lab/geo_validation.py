@@ -1,0 +1,481 @@
+"""Separate Meridian geographic holdout experiment; does not alter the primary model."""
+from __future__ import annotations
+
+import argparse
+import importlib.metadata
+import json
+from pathlib import Path
+from typing import Any, Sequence
+
+import numpy as np
+import pandas as pd
+
+from mmm_decision_lab.config import (
+    CHANNELS, CONTROL_COLUMNS, DEFAULT_MAX_LAG_WEEKS, EXPECTED_GEOS,
+    EXPECTED_WEEKS, GEO_COLUMN, MEDIA_COLUMNS, NON_MEDIA_TREATMENTS,
+    ORGANIC_MEDIA_COLUMNS, PROFILES, REQUIRED_COLUMNS, REVENUE_PER_KPI_COLUMN,
+    SPEND_COLUMNS, TIME_COLUMN,
+)
+from mmm_decision_lab.data import download_dataset, load_dataset
+from mmm_decision_lab.meridian_model import _meridian_imports, build_meridian_input
+
+MERIDIAN_VERSION = "2.2.2"
+DEFAULT_SEED = 2026
+HOLDOUT_COUNT = 8
+PREDICTIVE_METRICS = ("R_Squared", "MAPE", "wMAPE")
+
+
+def _unique_geo_ids(values: Sequence[Any]) -> list[str]:
+    clean = []
+    for value in values:
+        if pd.isna(value):
+            raise ValueError("Geography identifiers must not contain null values.")
+        item = str(value).strip()
+        if not item:
+            raise ValueError("Geography identifiers must not be blank.")
+        clean.append(item)
+    if len(clean) != len(set(clean)):
+        raise ValueError("Geography identifiers must be unique.")
+    return clean
+
+
+def select_geo_split(
+    geo_ids: Sequence[Any], seed: int = DEFAULT_SEED, holdout_count: int = HOLDOUT_COUNT
+) -> tuple[list[str], list[str]]:
+    """Select a stable holdout from sorted IDs using a recorded NumPy seed."""
+    geos = sorted(_unique_geo_ids(geo_ids))
+    if not isinstance(seed, (int, np.integer)) or int(seed) < 0:
+        raise ValueError("seed must be a non-negative integer.")
+    if not isinstance(holdout_count, (int, np.integer)) or not 1 <= holdout_count < len(geos):
+        raise ValueError("holdout_count must be between 1 and the number of geographies - 1.")
+    rng = np.random.default_rng(int(seed))
+    heldout = sorted(str(x) for x in rng.choice(np.asarray(geos, dtype=object),
+                                                size=int(holdout_count), replace=False))
+    test_set = set(heldout)
+    training = [geo for geo in geos if geo not in test_set]
+    if set(training) & test_set or len(training) + len(heldout) != len(geos):
+        raise RuntimeError("Geographic split invariant failed.")
+    return training, heldout
+
+
+def validate_geographic_panel(frame: pd.DataFrame) -> pd.DataFrame:
+    """Validate the balanced 40-geography by 156-week source panel."""
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        raise ValueError("The geographic input panel must be a non-empty DataFrame.")
+    missing = sorted(set(REQUIRED_COLUMNS) - set(frame.columns))
+    if missing:
+        raise ValueError(f"Geographic panel is missing required columns: {missing}")
+    result = frame.copy()
+    raw_geo = result[GEO_COLUMN]
+    if raw_geo.isna().any():
+        raise ValueError("The geography column contains null identifiers.")
+    result[GEO_COLUMN] = raw_geo.map(lambda value: str(value).strip())
+    if result[GEO_COLUMN].eq("").any():
+        raise ValueError("The geography column contains blank identifiers.")
+    result[TIME_COLUMN] = pd.to_datetime(result[TIME_COLUMN], errors="coerce")
+    if result[TIME_COLUMN].isna().any():
+        raise ValueError("The time column contains missing or invalid dates.")
+    geos = sorted(result[GEO_COLUMN].unique().tolist())
+    dates = sorted(pd.Timestamp(x) for x in result[TIME_COLUMN].unique())
+    if len(geos) != EXPECTED_GEOS:
+        raise ValueError(f"Expected {EXPECTED_GEOS} geographies; found {len(geos)}.")
+    if len(dates) != EXPECTED_WEEKS:
+        raise ValueError(f"Expected {EXPECTED_WEEKS} weeks; found {len(dates)}.")
+    if any((dates[i + 1] - dates[i]).days != 7 for i in range(len(dates) - 1)):
+        raise ValueError("The input period must contain consecutive weekly dates.")
+    if result.duplicated([GEO_COLUMN, TIME_COLUMN]).any():
+        raise ValueError("The geo-week panel contains duplicate geography/time rows.")
+    counts = result.groupby(GEO_COLUMN)[TIME_COLUMN].nunique()
+    if not counts.eq(EXPECTED_WEEKS).all():
+        raise ValueError("Every geography must cover all 156 weeks.")
+    date_sets = result.groupby(GEO_COLUMN)[TIME_COLUMN].apply(
+        lambda x: tuple(sorted(pd.Timestamp(v) for v in x))
+    )
+    if date_sets.nunique() != 1 or len(result) != EXPECTED_GEOS * EXPECTED_WEEKS:
+        raise ValueError("The panel must be a complete balanced 40 x 156 geo-week panel.")
+    return result.sort_values([GEO_COLUMN, TIME_COLUMN]).reset_index(drop=True)
+
+
+def build_geo_holdout_spec(spec_module: Any, heldout_geos: Sequence[str],
+                           start_date: str, end_date: str) -> Any:
+    """Create HoldoutSpec containing only a GeoHoldoutSpec sequence."""
+    geos = _unique_geo_ids(heldout_geos)
+    if not geos:
+        raise ValueError("At least one held-out geography is required.")
+    dates = spec_module.DateRange(start_date=start_date, end_date=end_date)
+    geo_spec = spec_module.GeoHoldoutSpec(geos=geos, date_ranges=[dates])
+    return spec_module.HoldoutSpec(spec=[geo_spec])
+
+
+def _json_default(value: Any) -> Any:
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.floating,)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    if isinstance(value, (pd.Timestamp,)):
+        return value.isoformat()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    return str(value)
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, default=_json_default, allow_nan=False),
+                    encoding="utf-8")
+
+
+def _to_frame(value: Any) -> pd.DataFrame:
+    if isinstance(value, pd.DataFrame):
+        return value.reset_index(drop=True).copy()
+    if not hasattr(value, "to_dataframe"):
+        raise TypeError("Meridian analysis output has no to_dataframe() method.")
+    result = value.to_dataframe().reset_index()
+    return result.loc[:, ~result.columns.duplicated()].copy()
+
+
+def _predictive_summary(frame: pd.DataFrame) -> dict[str, Any]:
+    required = {"metric", "geo_granularity", "evaluation_set", "value"}
+    missing = sorted(required - set(frame.columns))
+    if missing:
+        return {"status": "unavailable",
+                "reason": f"predictive_accuracy output missing columns: {missing}", "metrics": {}}
+    metrics: dict[str, Any] = {}
+    for metric in PREDICTIVE_METRICS:
+        rows = frame[frame.metric.astype(str).str.casefold().eq(metric.casefold())]
+        levels = {}
+        for granularity in sorted(rows.geo_granularity.dropna().astype(str).unique()):
+            subset = rows[rows.geo_granularity.astype(str).eq(granularity)]
+            values = {}
+            for cohort in ("Train", "Test"):
+                selected = subset[subset.evaluation_set.astype(str).eq(cohort)]
+                numbers = pd.to_numeric(selected.value, errors="coerce").dropna()
+                values[cohort] = float(numbers.iloc[0]) if not numbers.empty else None
+            train, test = values["Train"], values["Test"]
+            levels[granularity] = {
+                "training": train, "heldout": test,
+                "heldout_minus_training": test - train if train is not None and test is not None else None,
+            }
+        available = any(v["training"] is not None or v["heldout"] is not None
+                        for v in levels.values())
+        metrics[metric] = {
+            "status": "available" if available else "unavailable",
+            "by_geo_granularity": levels,
+        }
+    statuses = [m["status"] for m in metrics.values()]
+    overall = ("available" if all(s == "available" for s in statuses)
+               else "partially_available" if any(s == "available" for s in statuses)
+               else "unavailable")
+    return {
+        "status": overall, "metrics": metrics, "metric_scale": "KPI",
+        "source": "Meridian Analyzer.predictive_accuracy(use_kpi=True)",
+        "reason": None if overall == "available" else
+        "One or more predictive metrics/evaluation subsets were absent from the public API output.",
+    }
+
+
+def _per_geo_metrics(dataset: Any, training: Sequence[str],
+                     heldout: Sequence[str]) -> tuple[pd.DataFrame, dict[str, Any]]:
+    try:
+        frame = _to_frame(dataset)
+    except Exception as exc:
+        return pd.DataFrame(), {"status": "unavailable",
+                                "reason": f"Cannot convert expected_vs_actual_data: {type(exc).__name__}: {exc}"}
+    required = {"geo", "time", "metric", "evaluation_set", "expected", "actual"}
+    missing = sorted(required - set(frame.columns))
+    if missing:
+        return pd.DataFrame(), {"status": "unavailable",
+                                "reason": f"expected_vs_actual_data missing columns: {missing}"}
+    frame["geo"] = frame.geo.astype(str)
+    frame["time"] = pd.to_datetime(frame.time, errors="coerce")
+    frame["expected"] = pd.to_numeric(frame.expected, errors="coerce")
+    frame["actual"] = pd.to_numeric(frame.actual, errors="coerce")
+    mean_rows = frame.metric.astype(str).str.casefold().eq("mean")
+    records = []
+    for cohort, geos, eval_set in (("training", training, "Train"), ("heldout", heldout, "Test")):
+        for geo in geos:
+            rows = frame[mean_rows & frame.geo.eq(geo) &
+                         frame.evaluation_set.astype(str).eq(eval_set)].sort_values("time")
+            actual = rows.actual.to_numpy(dtype=float)
+            predicted = rows.expected.to_numpy(dtype=float)
+            finite = np.isfinite(actual) & np.isfinite(predicted)
+            actual, predicted = actual[finite], predicted[finite]
+            error = predicted - actual
+            result: dict[str, Any] = {
+                "geo": geo, "cohort": cohort, "n_observations": int(len(actual)),
+                "metric_scale": "KPI",
+                "prediction_source": "Meridian expected_vs_actual_data expected posterior mean by geo/time",
+                "r_squared": None, "mape": None, "wmape": None, "unavailable_metrics": [],
+            }
+            if not len(actual):
+                result.update(status="unavailable", unavailable_metrics=list(PREDICTIVE_METRICS),
+                              reason="No finite posterior-mean predictions for this evaluation set.")
+                records.append(result)
+                continue
+            if len(actual) > 1 and np.var(actual) > 0:
+                result["r_squared"] = float(1 - np.mean(error ** 2) / np.var(actual))
+            else:
+                result["unavailable_metrics"].append("R_Squared")
+            if np.all(actual != 0):
+                result["mape"] = float(np.mean(np.abs(error / actual)))
+            else:
+                result["unavailable_metrics"].append("MAPE")
+            total = float(np.sum(actual))
+            if total != 0:
+                result["wmape"] = float(np.sum(np.abs(error)) / total)
+            else:
+                result["unavailable_metrics"].append("wMAPE")
+            result["status"] = "available" if not result["unavailable_metrics"] else "partially_available"
+            if result["unavailable_metrics"]:
+                result["reason"] = "A denominator is zero or there are insufficient observations."
+            records.append(result)
+    result_frame = pd.DataFrame(records)
+    complete = len(result_frame) == len(training) + len(heldout)
+    overall = ("unavailable" if not complete else "available"
+               if result_frame.status.eq("available").all() else "partially_available")
+    return result_frame, {
+        "status": overall, "metric_scale": "KPI",
+        "geographies_with_rows": len(result_frame),
+        "geographies_expected": len(training) + len(heldout),
+        "per_geo_estimates_are_posterior_draws": False,
+        "reason": "Per-geo metrics use only Meridian's expected posterior means and observed KPI; no per-geo posterior parameter estimates or national disaggregation are made.",
+    }
+
+
+def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
+    try:
+        import arviz as az
+    except ImportError:
+        return {"status": "unavailable", "reason": "ArviZ is not installed."}, pd.DataFrame()
+    try:
+        if "posterior" not in set(inference_data.groups()):
+            return {"status": "unavailable", "reason": "InferenceData has no posterior group."}, pd.DataFrame()
+        rhat = az.rhat(inference_data, method="rank").to_dataframe(name="r_hat").reset_index()
+        ess = az.ess(inference_data, method="bulk").to_dataframe(name="ess_bulk").reset_index()
+        keys = [c for c in rhat.columns if c != "r_hat" and c in ess.columns]
+        table = rhat.merge(ess, on=keys, how="outer")
+        params = [c for c in table.columns if c not in {"r_hat", "ess_bulk"}]
+        table["parameter"] = table[params].astype(str).agg("[".join, axis=1) if params else "scalar"
+        rv, ev = pd.to_numeric(table.r_hat, errors="coerce"), pd.to_numeric(table.ess_bulk, errors="coerce")
+        summary: dict[str, Any] = {
+            "status": "available",
+            "r_hat": {"count": int(rv.notna().sum()), "median": float(rv.median()) if rv.notna().any() else None,
+                      "p95": float(rv.quantile(.95)) if rv.notna().any() else None,
+                      "maximum": float(rv.max()) if rv.notna().any() else None,
+                      "count_above_1_01": int((rv > 1.01).sum()), "count_above_1_05": int((rv > 1.05).sum())},
+            "bulk_ess": {"count": int(ev.notna().sum()), "minimum": float(ev.min()) if ev.notna().any() else None,
+                         "median": float(ev.median()) if ev.notna().any() else None},
+        }
+        if "sample_stats" in inference_data.groups() and "diverging" in inference_data.sample_stats:
+            divergent = np.asarray(inference_data.sample_stats["diverging"])
+            summary["divergences"] = {"count": int(np.nansum(divergent)),
+                                      "draws": int(divergent.size),
+                                      "fraction": float(np.nansum(divergent) / divergent.size) if divergent.size else None}
+        else:
+            summary["divergences"] = {"status": "unavailable", "reason": "sample_stats.diverging not present."}
+        return summary, table
+    except Exception as exc:
+        return {"status": "unavailable",
+                "reason": f"Numeric convergence extraction failed: {type(exc).__name__}: {exc}"}, pd.DataFrame()
+
+
+def _health(reviewer_module: Any, model: Any, output: Path) -> dict[str, Any]:
+    try:
+        health = reviewer_module.ModelReviewer(model).run()
+        if hasattr(health, "output_model_health_card"):
+            health.output_model_health_card(filename="model_health.html", filepath=str(output))
+        score = getattr(health, "health_score", None)
+        try:
+            score = float(score)
+            if not np.isfinite(score):
+                score = None
+        except (TypeError, ValueError):
+            score = None
+        return {
+            "status": "available", "overall_status": str(getattr(health, "overall_status", "unavailable")),
+            "summary_message": str(getattr(health, "summary_message", "")), "health_score": score,
+            "checks_status": {str(k): str(v) for k, v in dict(getattr(health, "checks_status", {})).items()},
+            "channel_calibration_status": {str(k): str(v) for k, v in dict(getattr(health, "channel_calibration_status", {})).items()},
+            "experimental_calibration_claimed": False,
+        }
+    except Exception as exc:
+        return {"status": "unavailable",
+                "reason": f"ModelReviewer failed: {type(exc).__name__}: {exc}"}
+
+
+def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
+                       profile_name: str = "standard", seed: int = DEFAULT_SEED) -> dict[str, Any]:
+    """Fit a single 32/8 geography holdout and save a separate manifest/report."""
+    if profile_name not in PROFILES:
+        raise ValueError(f"Unknown sampling profile: {profile_name}")
+    data = validate_geographic_panel(frame)
+    geos = sorted(data[GEO_COLUMN].unique().tolist())
+    training, heldout = select_geo_split(geos, seed=seed, holdout_count=HOLDOUT_COUNT)
+    if len(training) != 32 or len(heldout) != HOLDOUT_COUNT or set(training) & set(heldout):
+        raise RuntimeError("Expected a disjoint 32/8 geographic split.")
+    output = Path(output_dir)
+    if output.exists() and any(output.iterdir()):
+        raise FileExistsError(f"Refusing to overwrite a non-empty output directory: {output}")
+    output.mkdir(parents=True, exist_ok=True)
+    dates = sorted(pd.Timestamp(x) for x in data[TIME_COLUMN].unique())
+    start, end = dates[0].date().isoformat(), dates[-1].date().isoformat()
+    sampling = PROFILES[profile_name]
+    try:
+        version = importlib.metadata.version("google-meridian")
+    except importlib.metadata.PackageNotFoundError:
+        version = None
+    if version and version != MERIDIAN_VERSION:
+        raise RuntimeError(f"Expected google-meridian=={MERIDIAN_VERSION}, found {version}.")
+
+    manifest: dict[str, Any] = {
+        "assessment_type": "geographic_generalisation_holdout", "run_status": "initialized",
+        "profile": profile_name, "profile_is_decision_grade": sampling.decision_grade,
+        "sampling": {"chains": sampling.chains, "adapt_draws_per_chain": sampling.adapt,
+                     "burnin_draws_per_chain": sampling.burnin, "kept_draws_per_chain": sampling.draws,
+                     "prior_draws": sampling.prior_draws, "sampling_seed": int(seed)},
+        "geographic_split": {
+            "method": "numpy.random.default_rng(seed).choice(sorted_geo_ids, size=8, replace=False)",
+            "seed": int(seed), "holdout_fraction": .20, "training_count": len(training),
+            "heldout_count": len(heldout), "training_geo_ids": training, "heldout_geo_ids": heldout,
+            "overlap_count": 0,
+        },
+        "input_panel": {"geo_count": len(geos), "week_count": len(dates), "row_count": len(data),
+                        "start_date": start, "end_date": end, "time_coverage": "full input period inclusive"},
+        "meridian": {
+            "version_pin": MERIDIAN_VERSION, "runtime_version": version or "not installed/detected",
+            "settings_reference": "src/mmm_decision_lab/meridian_model.py",
+            "max_lag_weeks": DEFAULT_MAX_LAG_WEEKS, "adstock_decay_spec": "geometric",
+            "saturation_spec": "hill", "media_prior_type": "roi",
+            "paid_channels": list(CHANNELS), "paid_media_columns": list(MEDIA_COLUMNS),
+            "paid_spend_columns": list(SPEND_COLUMNS), "organic_media_columns": list(ORGANIC_MEDIA_COLUMNS),
+            "control_columns": list(CONTROL_COLUMNS), "non_media_treatments": list(NON_MEDIA_TREATMENTS),
+            "revenue_per_kpi_column": REVENUE_PER_KPI_COLUMN,
+            "holdout_spec_type": "sequence[GeoHoldoutSpec]",
+            "holdout_date_ranges": [{"start_date": start, "end_date": end}],
+            "heldout_kpi_excluded_from_likelihood": True,
+            "heldout_media_retained_for_adstock": True, "global_temporal_holdout_combined": False,
+        },
+        "outputs": {},
+    }
+    manifest_path = output / "run_manifest.json"
+    _write_json(manifest_path, manifest)
+    (analyzer, _optimizer, _summarizer, visualizer, reviewer, builder, model_module, spec, _serde) = _meridian_imports()
+    holdout = build_geo_holdout_spec(spec, heldout, start, end)
+    model_spec = spec.ModelSpec(holdout=holdout, max_lag=DEFAULT_MAX_LAG_WEEKS,
+                                adstock_decay_spec="geometric", saturation_spec="hill",
+                                media_prior_type="roi")
+    model_input = build_meridian_input(data, builder)
+    mmm = model_module.Meridian(input_data=model_input, model_spec=model_spec)
+    manifest["run_status"] = "sampling"
+    _write_json(manifest_path, manifest)
+    try:
+        mmm.sample_prior(sampling.prior_draws, seed=int(seed))
+        mmm.sample_posterior(n_chains=sampling.chains, n_adapt=sampling.adapt,
+                             n_burnin=sampling.burnin, n_keep=sampling.draws, seed=int(seed))
+    except Exception as exc:
+        manifest["run_status"] = "sampling_failed"
+        manifest["sampling_error"] = {"exception_type": type(exc).__name__, "message": str(exc)}
+        _write_json(manifest_path, manifest)
+        raise RuntimeError("Geographic-holdout MCMC sampling failed; see run_manifest.json.") from exc
+
+    health = _health(reviewer, mmm, output)
+    _write_json(output / "model_health.json", health)
+    convergence, convergence_rows = _convergence(getattr(mmm, "inference_data", None))
+    _write_json(output / "convergence_diagnostics.json", convergence)
+    if not convergence_rows.empty:
+        convergence_rows.to_csv(output / "convergence_parameter_diagnostics.csv", index=False)
+    try:
+        plotter = visualizer.ModelDiagnostics(mmm)
+        chart = plotter.plot_rhat_boxplot()
+        if chart is not None and hasattr(chart, "save"):
+            chart.save(str(output / "rhat_diagnostics.html"))
+    except Exception as exc:
+        convergence["rhat_plot_status"] = f"unavailable: {type(exc).__name__}: {exc}"
+        _write_json(output / "convergence_diagnostics.json", convergence)
+
+    model_analyzer = analyzer.Analyzer(mmm)
+    try:
+        accuracy_frame = _to_frame(model_analyzer.predictive_accuracy(use_kpi=True))
+        accuracy_frame.to_csv(output / "predictive_accuracy.csv", index=False)
+        accuracy = _predictive_summary(accuracy_frame)
+    except Exception as exc:
+        accuracy = {"status": "unavailable",
+                    "reason": f"predictive_accuracy failed: {type(exc).__name__}: {exc}", "metrics": {}}
+    try:
+        expected_actual = model_analyzer.expected_vs_actual_data(
+            aggregate_geos=False, aggregate_times=False, use_kpi=True,
+            split_by_holdout_id=True, confidence_level=.90,
+        )
+        per_geo, per_geo_summary = _per_geo_metrics(expected_actual, training, heldout)
+        if not per_geo.empty:
+            per_geo.to_csv(output / "per_geo_metrics.csv", index=False)
+    except Exception as exc:
+        per_geo_summary = {"status": "unavailable",
+                           "reason": f"expected_vs_actual_data failed: {type(exc).__name__}: {exc}"}
+
+    report: dict[str, Any] = {
+        "assessment_type": "geographic_generalisation_validation",
+        "interpretation_boundary": "Within-panel predictive generalisation on simulated data; not unseen-market proof or causal validity.",
+        "training_geographies": {"count": len(training), "identifiers": training},
+        "heldout_geographies": {"count": len(heldout), "identifiers": heldout},
+        "input_period": {"start_date": start, "end_date": end, "weeks": len(dates)},
+        "predictive_accuracy": accuracy, "per_geography_metrics": per_geo_summary,
+        "model_health": health, "numeric_convergence": convergence, "unavailable_evidence": [],
+        "sampling_profile": {"name": profile_name, "decision_grade_profile": sampling.decision_grade,
+                             "chains": sampling.chains, "draws_per_chain": sampling.draws},
+        "limitations": [
+            "The source panel is simulated and its geography IDs are not real markets.",
+            "Only one deterministic 20% geographic holdout is performed; no repeated cross-validation is claimed.",
+            "Held-out KPI values are masked from the likelihood while media observations remain for adstock/carryover.",
+            "Native predictive-accuracy metrics are geo-level and national-level cohort aggregates.",
+            "Per-geo metrics use Meridian's geo/time expected posterior means and observed KPI, not per-geo posterior parameter estimates.",
+            "Smoke results are plumbing evidence only and are not decision-grade.",
+            "Geographic holdout assesses prediction generalisation, not causal identification or experimental calibration.",
+        ],
+    }
+    for name, evidence in (("predictive_accuracy", accuracy), ("per_geography_metrics", per_geo_summary),
+                           ("model_health", health), ("numeric_convergence", convergence)):
+        if evidence.get("status") not in ("available", "partially_available"):
+            report["unavailable_evidence"].append({"item": name, "reason": evidence.get("reason")})
+    report_path = output / "geographic_validation_report.json"
+    _write_json(report_path, report)
+    manifest["run_status"] = "completed"
+    manifest["profile_is_decision_grade"] = bool(sampling.decision_grade)
+    manifest["report_path"] = str(report_path)
+    manifest["outputs"] = {p.name: str(p) for p in sorted(output.iterdir())
+                           if p.is_file() and p.name != "run_manifest.json"}
+    _write_json(manifest_path, manifest)
+    return report
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Run the separate Meridian geographic holdout.")
+    parser.add_argument("--data", type=Path, default=Path("data/raw/geo_all_channels.csv"))
+    parser.add_argument("--parquet-cache", type=Path, default=Path("data/processed/meridian_panel.parquet"))
+    parser.add_argument("--output-root", type=Path, default=Path("artifacts/geo_validation"))
+    parser.add_argument("--profile", choices=sorted(PROFILES), default="standard")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--force-data", action="store_true")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if not args.data.exists() or args.force_data:
+        download_dataset(args.data, force=args.force_data)
+    frame = load_dataset(args.data, parquet_cache=args.parquet_cache)
+    run_dir = args.output_root / f"geo-holdout-{args.profile}-seed-{args.seed}"
+    report = run_geo_validation(frame, run_dir, profile_name=args.profile, seed=args.seed)
+    print(json.dumps({"run_status": "completed", "output_dir": str(run_dir),
+                      "training_count": report["training_geographies"]["count"],
+                      "heldout_count": report["heldout_geographies"]["count"],
+                      "sampling_profile": args.profile}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

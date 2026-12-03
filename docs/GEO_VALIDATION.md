@@ -1,0 +1,209 @@
+# Geographic generalisation and holdout validation
+
+## Purpose
+
+This is a separate geographic generalisation experiment that complements the
+primary global chronological 13-week holdout. It does not alter the primary model
+pipeline, temporal holdout, allocation audit, sensitivity or governance modules.
+
+The runner takes the existing balanced panel of 40 simulated geographies and 156
+weekly periods. It makes one deterministic 80/20 split: 32 training geographies
+and 8 held-out geographies. All weekly KPI outcomes for the held-out geographies
+are excluded through Meridian's geographic holdout across the entire selected
+input period. The exact IDs, seed and dates are saved in a manifest.
+
+The test measures predictive generalisation within this simulated panel. It is
+not evidence that the model works in unseen real markets, is causally valid, or
+has been experimentally calibrated.
+
+## Meridian holdout specification
+
+The runner uses the pinned Google Meridian 2.2.2 API:
+
+\`GeoHoldoutSpec(geos=heldout_geo_ids, date_ranges=[DateRange(start_date, end_date)])\`
+
+wrapped as:
+
+\`HoldoutSpec(spec=[geo_holdout_spec])\`
+
+The \`HoldoutSpec.spec\` is a sequence of \`GeoHoldoutSpec\` objects only. It must
+not combine that sequence with global \`DateRange\` entries. The one
+\`GeoHoldoutSpec\` spans the complete input date period, inclusive.
+
+Meridian excludes the selected geographies' KPI observations from the likelihood
+for those dates. It retains the corresponding media observations so the model can
+construct media inputs and adstock/carryover values. The code uses the project's
+existing \`build_meridian_input\` and lazy import adapter; it does not change
+\`meridian_model.py\`.
+
+Reference settings retained from the primary model:
+
+- Meridian version: \`google-meridian[schema]==2.2.2\`.
+- Paid media: five existing channels and their existing impression/spend columns.
+- Organic media: the existing organic impression series.
+- Controls: competitor sales and sentiment.
+- Non-media treatment: promotion.
+- Adstock: geometric, maximum lag of eight weeks.
+- Saturation: Hill.
+- Media prior type: ROI.
+- Sampling: the existing \`PROFILES\` constants; smoke or standard is selected
+  explicitly, with seed 2026 by default.
+
+The geographic holdout is not combined with the primary model's global
+chronological 13-week holdout.
+
+## Deterministic 32/8 split
+
+The unique geography IDs are sorted before selection. Eight are selected without
+replacement using:
+
+\`numpy.random.default_rng(seed).choice(sorted_geo_ids, size=8, replace=False)\`
+
+The training and held-out ID lists are sorted before writing the manifest. This
+makes the result reproducible even if source row order changes. The manifest
+records the selection method, seed, all 40 IDs split into their cohorts and the
+overlap count.
+
+Panel validation checks the required project schema, 40 non-null and non-blank
+geography IDs, 156 consecutive weekly dates, complete common coverage for every
+geography, one row per geo-week and exactly 6,240 balanced rows. Invalid IDs,
+duplicate geo-week records or incomplete dates fail before model construction.
+
+## Predictive evaluation
+
+### Native Meridian predictive accuracy
+
+The runner calls \`Analyzer.predictive_accuracy(use_kpi=True)\` and saves the native
+xarray table as \`predictive_accuracy.csv\`. The Meridian 2.2.2 output schema
+contains:
+
+- metric: \`R_Squared\`, \`MAPE\`, \`wMAPE\`;
+- geo granularity: \`geo\` or \`national\`;
+- evaluation set: \`Train\`, \`Test\`, \`All Data\`;
+- value: metric value.
+
+For this geographic split, the Train subset represents the 32 unmasked training
+geographies and Test represents the 8 held-out geographies. The JSON report shows
+the two cohort values and the held-out-minus-training difference for each metric
+and granularity, when supplied by the API. National values are reported as
+Meridian emits them; they are not divided or disaggregated into per-geo values.
+
+### Per-geography metrics
+
+Where Meridian exposes the documented geo-by-time output, the runner calls
+\`Analyzer.expected_vs_actual_data(aggregate_geos=False, aggregate_times=False,
+use_kpi=True, split_by_holdout_id=True)\`. It selects the expected posterior-mean
+rows and the corresponding observed KPI series for each geography. It then
+calculates per-geography R-squared, MAPE and wMAPE, marking metrics unavailable
+when their denominators or observations do not support calculation.
+
+The resulting \`per_geo_metrics.csv\` reports the geography, cohort, observation
+count, metric scale, metric values and any unavailable metrics. These are
+predictive metrics derived from Meridian's geo-by-time expected posterior means;
+they are not per-geography posterior parameter estimates or channel-effect
+intervals. If the public API output lacks the required dimensions/columns, the
+report says unavailable and records the reason. The implementation does not
+manufacture per-geo values from national summaries.
+
+## Model health and convergence
+
+The run saves the Meridian ModelReviewer result in \`model_health.json\` and its
+HTML card when the API supports it. It also attempts numeric ArviZ diagnostics
+from the fitted InferenceData:
+
+- rank-normalized R-hat: count, median, 95th percentile, maximum and counts above
+  1.01 and 1.05;
+- bulk effective sample size: count, minimum and median;
+- divergent transitions: count and fraction, when sample statistics expose them.
+
+Parameter-level R-hat and bulk ESS are saved to
+\`convergence_parameter_diagnostics.csv\`; the summary is
+\`convergence_diagnostics.json\`. Missing ArviZ, posterior groups or divergence
+statistics are explicitly labelled unavailable. Missing diagnostics are not a
+pass.
+
+If prior or posterior sampling raises an exception, the runner updates
+\`run_manifest.json\` with \`run_status: sampling_failed\`, saves the exception type
+and message, and raises RuntimeError. A failed fit is not reported as a valid
+analysis.
+
+## Sampling profiles
+
+- **Smoke:** 2 chains, 100 adaptation, 100 burn-in, 200 retained draws per chain,
+  200 prior draws. This checks wiring only. The manifest marks
+  \`profile_is_decision_grade: false\`. Smoke output must not be used to make
+  analytical or budget recommendations.
+- **Standard:** 4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per
+  chain, 500 prior draws. This is the intended analytical profile, subject to
+  convergence, model-health and substantive review. A standard profile is not
+  automatically an approved or reliable model.
+
+Only one predeclared geographic holdout is fitted. This sprint does not run five
+separate MCMC fits or claim repeated cross-validation.
+
+## Running the experiment
+
+Install the pinned Meridian extra and project dependencies as described in the
+repository README. Then run the smoke profile:
+
+\`\`\`bash
+python -m mmm_decision_lab.geo_validation \\
+  --data data/raw/geo_all_channels.csv \\
+  --parquet-cache data/processed/meridian_panel.parquet \\
+  --profile smoke \\
+  --seed 2026
+\`\`\`
+
+For meaningful analytical assessment, use \`--profile standard\`. The default
+output root is \`artifacts/geo_validation\`; an example output directory is
+\`artifacts/geo_validation/geo-holdout-standard-seed-2026\`. This is separate from
+the primary temporal-holdout artifacts. The runner refuses to overwrite a
+non-empty run directory; use a new output root when starting a fresh fit.
+
+The final JSON report is \`geographic_validation_report.json\`. The manifest
+records the profile, sampling settings, seed, exact train/test IDs, full date
+coverage, Meridian settings and generated artifact paths.
+
+## Output files
+
+| File | Evidence |
+|---|---|
+| \`run_manifest.json\` | Run status, seed, cohort IDs, date range, settings and output paths |
+| \`geographic_validation_report.json\` | Cohort counts, metrics, health, convergence, unavailable evidence and limitations |
+| \`predictive_accuracy.csv\` | Native Meridian predictive-accuracy table |
+| \`per_geo_metrics.csv\` | Per-geography posterior-mean prediction metrics, when supported |
+| \`model_health.json\` / \`model_health.html\` | Meridian ModelReviewer result and health card |
+| \`convergence_diagnostics.json\` | R-hat, ESS and divergence summary or unavailable reason |
+| \`convergence_parameter_diagnostics.csv\` | Parameter-level R-hat and bulk ESS, when available |
+| \`rhat_diagnostics.html\` | Meridian R-hat plot, when available |
+
+## Tests and CI
+
+Normal CI uses mocked Meridian components; the test suite does not run MCMC. Tests
+cover deterministic selection, disjoint 32/8 cohorts, null/blank/duplicate IDs,
+panel balance, exact GeoHoldoutSpec construction, full-period dates, preserved
+model settings and smoke profile, manifest/output paths, missing metrics and
+failed sampling.
+
+The standard repository PR workflow runs on Python 3.11 and 3.12 and includes
+Ruff, pytest, pinned-data validation and the chronological OLS benchmark. This
+is separate from the optional Meridian MCMC workflow. A smoke fit should only be
+run where the pinned Meridian runtime and compute resources are installed. Mocked
+tests and CI do not substitute for a real smoke fit or standard MCMC run.
+
+## Official references
+
+- [GeoHoldoutSpec API](https://developers.google.com/meridian/reference/api/meridian/model/spec/GeoHoldoutSpec)
+- [HoldoutSpec API](https://developers.google.com/meridian/reference/api/meridian/model/spec/HoldoutSpec)
+- [Holdout observations and adstock handling](https://developers.google.com/meridian/docs/advanced-modeling/holdout-observations)
+- [Meridian Analyzer API](https://developers.google.com/meridian/reference/api/meridian/analysis/analyzer/Analyzer)
+- [Meridian ModelDiagnostics API](https://developers.google.com/meridian/reference/api/meridian/analysis/visualizer/ModelDiagnostics)
+
+## Interpretation boundary
+
+A geographic holdout tests whether the model predicts outcomes in geographies
+whose KPI histories were excluded from its likelihood, while retaining their
+media observations as required for carryover. This is within-panel
+generalisation on simulated data. It does not prove transportability to new real
+markets, identify causal effects, establish experimental calibration or approve
+the model for a live budget.
