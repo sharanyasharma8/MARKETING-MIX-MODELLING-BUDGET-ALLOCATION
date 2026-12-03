@@ -201,7 +201,7 @@ range. Sensitivity and falsification outputs use this same helper and fingerprin
 version so their data lineage can be compared directly.
 
 The primary comparison reference is the completed standard Meridian workflow run
-[#47153400053](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153400053).
+[#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057).
 Its archived manifest records the same pinned source blob, 6,240 rows, 40 geography
 identifiers, 156 weeks, seed 2026 and final 13-week holdout (training through
 2023-10-16; holdout 2023-10-23 to 2024-01-15). The archived primary manifest does
@@ -215,3 +215,25 @@ That primary run reported Meridian `Status.PASS` with a goodness-of-fit review, 
 its numeric diagnostics showed max R-hat 1.05, 293 parameters above 1.01 and 49
 divergences. These remain visible comparison context; the health label alone is not
 treated as model-use approval or convergence success.
+
+
+### Primary reference correction
+
+The comparison reference is the inspected Account 1 primary standard model artifact,
+workflow run [#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
+on primary runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its complete archived
+`run_manifest.json` confirms the pinned source commit/blob, all 6,240 panel rows,
+40 geographies, 156 weeks, and the final 13-week temporal holdout. It used Meridian
+2.2.2, standard profile (4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained
+draws per chain, 500 prior draws), seed 2026, geometric adstock, Hill saturation,
+ROI prior and max lag 8. The archived artifact does not contain a canonical panel
+SHA-256; the versioned Account 3 fingerprint is therefore reported as a candidate
+with an explicit `warning_primary_hash_unavailable` until the primary runner
+publishes the same fingerprint.
+
+The actual primary artifact reported Meridian health `Status.PASS` (score 99.1261)
+with a goodness-of-fit REVIEW; max rank-normalized R-hat 1.05 (288/749 defined
+parameters above 1.01), and 62 divergences (1.55%). Geo-level holdout R-squared was
+0.690781, but national holdout R-squared was -4.875208. These are context only;
+neither the Meridian PASS label nor predictive results imply causal validity or
+approval for decisions.
