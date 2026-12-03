@@ -89,7 +89,7 @@ def validate_geographic_panel(frame: pd.DataFrame) -> pd.DataFrame:
     result[GEO_COLUMN] = raw_geo.map(lambda value: str(value).strip())
     if result[GEO_COLUMN].eq("").any():
         raise ValueError("The geography column contains blank identifiers.")
-    result[TIME_COLUMN] = pd.to_datetime(result[TIME_COLUMN], errors="coerce")
+    result[TIME_COLUMN] = pd.to_datetime(result[TIME_COLUMN], format="mixed", errors="coerce")
     if result[TIME_COLUMN].isna().any():
         raise ValueError("The time column contains missing or invalid dates.")
     geos = sorted(result[GEO_COLUMN].unique().tolist())
