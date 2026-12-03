@@ -77,8 +77,13 @@ suitable for decisions. A low draw-count smoke run may not pass convergence or h
 checks. Those outcomes must be shown, not interpreted away.
 
 The combined channel stability file reports ranges in posterior ROI rank, mROI rank,
-and optimized allocation share across completed scenarios. Its descriptive screening
-flag is:
+and optimized allocation share only across scenarios that used standard sampling,
+passed Meridian ModelReviewer health, had rank-normalized R-hat at or below 1.01
+with zero divergences, and generated every requested artifact. Smoke runs and
+health/convergence-failing scenarios remain visible in the metric outputs but are
+excluded from stability classification. If no scenario clears this evidence gate, the
+stability CSV is empty rather than implying robustness. Its descriptive screening flag
+is:
 
 - stable: ROI rank range is no more than one place and allocation-share range is no
   more than five percentage points.
