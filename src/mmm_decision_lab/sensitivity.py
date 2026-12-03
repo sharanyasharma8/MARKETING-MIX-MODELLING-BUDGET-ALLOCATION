@@ -8,7 +8,6 @@ comparison interpretable and avoids an unnecessary full-factorial MCMC grid.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -28,6 +27,10 @@ from mmm_decision_lab.config import (
     TIME_COLUMN,
 )
 from mmm_decision_lab.meridian_model import build_meridian_input
+from mmm_decision_lab.provenance import (
+    build_primary_model_comparison,
+    canonical_panel_provenance,
+)
 
 CONFIDENCE_LEVEL = 0.90
 R_HAT_THRESHOLD = 1.01
@@ -207,10 +210,8 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 def _data_fingerprint(frame: pd.DataFrame) -> str:
-    """Hash ordered modelling rows so scenarios can be audited as paired."""
-    ordered = frame.sort_values(["geo", TIME_COLUMN]).reset_index(drop=True)
-    hashed = pd.util.hash_pandas_object(ordered, index=False).to_numpy(dtype="uint64")
-    return hashlib.sha256(hashed.tobytes()).hexdigest()
+    """Return the shared, versioned canonical panel fingerprint."""
+    return canonical_panel_provenance(frame)["canonical_panel_sha256"]
 
 
 def _metric_value(
@@ -698,6 +699,14 @@ def _write_analysis_report(
         f"- Common seed: **{run_manifest['seed']}**",
         "",
     ]
+    comparison = run_manifest.get("primary_model_comparison", {})
+    lines.extend(
+        [
+            f"- Primary-run lineage comparison: **{comparison.get('status', 'not recorded')}**",
+            f"- Primary-run comparison note: {comparison.get('message', 'No comparison metadata.')}",
+            "",
+        ]
+    )
     if run_manifest["profile"] == "smoke":
         lines.extend(
             [
@@ -842,7 +851,17 @@ def run_sensitivity_analysis(
     holdout_start = pd.Timestamp(holdout_dates[0]).date().isoformat()
     holdout_end = pd.Timestamp(holdout_dates[-1]).date().isoformat()
     training_end = training_dates[-1]
-    panel_hash = _data_fingerprint(ordered)
+    panel_provenance = canonical_panel_provenance(ordered)
+    panel_hash = panel_provenance["canonical_panel_sha256"]
+    primary_comparison = build_primary_model_comparison(
+        panel_provenance,
+        holdout_weeks=holdout_weeks,
+        training_end=training_end,
+        holdout_start=holdout_start,
+        holdout_end=holdout_end,
+        seed=seed,
+        profile_name=profile_name,
+    )
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
@@ -958,6 +977,8 @@ def run_sensitivity_analysis(
         ),
         "failed_scenarios": failed,
         "panel_sha256": panel_hash,
+        "panel_provenance": panel_provenance,
+        "primary_model_comparison": primary_comparison,
         "source_commit": SOURCE_COMMIT,
         "source_git_blob_sha1": SOURCE_GIT_BLOB_SHA1,
         "rows": int(len(ordered)),
