@@ -1,0 +1,182 @@
+name: Account 3 robustness, sensitivity and falsification evidence
+
+on:
+  push:
+    branches:
+      - account-3/falsification-checks
+    paths:
+      - "src/mmm_decision_lab/sensitivity.py"
+      - "src/mmm_decision_lab/falsification.py"
+      - "src/mmm_decision_lab/provenance.py"
+      - "scripts/run_one_sensitivity_scenario.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sensitivity:
+    name: Standard sensitivity — ${{ matrix.scenario }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        scenario:
+          - reference_geometric_lag8_hill_default_prior
+          - binomial_lag8_hill_default_prior
+          - geometric_lag4_hill_default_prior
+          - geometric_lag12_hill_default_prior
+          - geometric_lag8_no_saturation_default_prior
+          - geometric_lag8_hill_lower_centre_prior
+          - geometric_lag8_hill_wider_prior
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install pinned Meridian and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+      - name: Verify Google Meridian version
+        run: python -c "import meridian; assert meridian.__version__ == '2.2.2'; print(meridian.__version__)"
+      - name: Run one standard-profile scenario
+        id: run_standard_scenario
+        env:
+          XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+          TF_CPP_MIN_LOG_LEVEL: "2"
+        run: |
+          python scripts/run_one_sensitivity_scenario.py \
+            --scenario-id "${{ matrix.scenario }}" \
+            --output "artifacts/sensitivity-one/${{ matrix.scenario }}" \
+            --holdout-weeks 13 \
+            --seed 2026
+      - name: Preserve a process termination without scenario output
+        if: always()
+        env:
+          SCENARIO_ID: ${{ matrix.scenario }}
+          SCENARIO_STEP_OUTCOME: ${{ steps.run_standard_scenario.outcome }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from mmm_decision_lab.config import PROFILES
+
+          scenario_id = os.environ["SCENARIO_ID"]
+          root = Path("artifacts/sensitivity-one") / scenario_id
+          has_manifest = any(root.rglob("scenario_manifest.json")) if root.exists() else False
+          execution = root / "scenario_execution.json"
+          failure = root / "scenario_failure.json"
+          if not has_manifest and not execution.exists() and not failure.exists():
+              root.mkdir(parents=True, exist_ok=True)
+              profile = PROFILES["standard"]
+              payload = {
+                  "scenario_id": scenario_id,
+                  "status": "failed",
+                  "profile": "standard",
+                  "sampling_profile": {
+                      "chains": profile.chains,
+                      "adapt": profile.adapt,
+                      "burnin": profile.burnin,
+                      "draws": profile.draws,
+                      "prior_draws": profile.prior_draws,
+                  },
+                  "seed": 2026,
+                  "holdout_weeks": 13,
+                  "workflow_run_id": os.environ["RUN_ID"],
+                  "step_outcome": os.environ.get("SCENARIO_STEP_OUTCOME"),
+                  "error_type": "ScenarioProcessTerminated",
+                  "error": (
+                      "The standard-profile scenario process ended before writing "
+                      "a scenario manifest or execution/failure record. Inspect the "
+                      "job log for its exact termination signal or exit status."
+                  ),
+              }
+              failure.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+          PY
+      - name: Upload scenario result, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: account3-sensitivity-${{ matrix.scenario }}
+          path: artifacts/sensitivity-one/${{ matrix.scenario }}/
+          if-no-files-found: warn
+          retention-days: 30
+
+  falsification:
+    name: Pinned-panel falsification tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install analysis dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run future-media leads and 500 seeded circular shifts
+        run: |
+          python -m mmm_decision_lab.falsification \
+            --output artifacts/falsification \
+            --holdout-weeks 13 \
+            --carryover-weeks 8 \
+            --replications 500 \
+            --seed 2026 \
+            --alpha 0.05
+      - name: Upload falsification outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: account3-falsification
+          path: artifacts/falsification/
+          if-no-files-found: warn
+          retention-days: 30
+
+  aggregate:
+    name: Aggregate and compare Account 3 evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: always()
+    needs:
+      - sensitivity
+      - falsification
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install aggregation dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Download all seven scenario artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: account3-sensitivity-*
+          path: artifacts/sensitivity-input
+          merge-multiple: false
+      - name: Download falsification artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: account3-falsification
+          path: artifacts/falsification-input
+      - name: Aggregate scenarios and enforce lineage
+        run: |
+          python scripts/aggregate_account3_evidence.py \
+            --sensitivity-input artifacts/sensitivity-input \
+            --falsification-input artifacts/falsification-input \
+            --output artifacts/account3-evidence \
+            --holdout-weeks 13 \
+            --seed 2026
+      - name: Upload consolidated analytical evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: account3-robustness-falsification-evidence
+          path: artifacts/account3-evidence/
+          if-no-files-found: warn
+          retention-days: 30
