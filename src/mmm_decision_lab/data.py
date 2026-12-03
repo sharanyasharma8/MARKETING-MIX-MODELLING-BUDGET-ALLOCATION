@@ -20,7 +20,7 @@ from mmm_decision_lab.config import (
 
 def git_blob_sha1(payload: bytes) -> str:
     """Return the Git object SHA-1 for a blob (header + file bytes)."""
-    header = f"blob {len(payload)}\0".encode("utf-8")
+    header = f"blob {len(payload)}\0".encode()
     return hashlib.sha1(header + payload).hexdigest()
 
 

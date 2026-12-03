@@ -38,7 +38,7 @@ def panel() -> pd.DataFrame:
                 ORGANIC_MEDIA_COLUMNS[0]: 800 + 15 * week_index + 10 * geo_index,
             }
             channel_effect = 0.0
-            for channel_index, channel in enumerate(CHANNELS):
+            for channel_index in range(len(CHANNELS)):
                 spend = (
                     250
                     + 25 * np.sin(week_index / (2.5 + channel_index) + channel_index)

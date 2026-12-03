@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Sequence
 
 import duckdb
 import polars as pl
@@ -101,7 +101,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     manifest = {
         "project": "MMM Decision Lab",
         "package_version": __version__,
-        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "created_at_utc": datetime.now(UTC).isoformat(),
         "dataset_url": DATASET_URL,
         "dataset_source_commit": SOURCE_COMMIT,
         "dataset_git_blob_sha1": SOURCE_GIT_BLOB_SHA1,
