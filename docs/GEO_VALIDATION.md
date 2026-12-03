@@ -233,3 +233,18 @@ rows sorted by geography and week, ISO week dates, 17-significant-digit float
 formatting, and an explicit null sentinel. The manifest records the algorithm,
 digest, row count and columns. This makes row-order-only changes immaterial
 while changes to panel values or schema change the fingerprint.
+
+
+## Execution and API verification note
+
+The implementation's holdout constructor was checked against the upstream Google Meridian source at tag `v2.2.2` (`meridian/model/spec.py`). In that version:
+
+- `GeoHoldoutSpec` has `geos` and `date_ranges` fields.
+- `HoldoutSpec.spec` accepts a sequence of `GeoHoldoutSpec` or a sequence of global `DateRange` values.
+- Those two sequence forms are mutually exclusive.
+
+The seed-2026 split for this pinned panel selects the following eight geographies for the full-window geographic holdout: `Geo0, Geo11, Geo14, Geo20, Geo21, Geo24, Geo3, Geo34`. The other 32 geographies form the training cohort. The split, source commit, source blob, canonical panel fingerprint and the exact date boundaries are recorded in `evidence/allocation_assessment_47153434057.json`.
+
+The primary standard model run `47153434057` is a separate global chronological validation: KPI training ends on `2023-10-16`, and the temporal test covers `2023-10-23`–`2024-01-15`. The geographic design masks the eight selected geographies across the complete `2021-01-25`–`2024-01-15` period. It is not an additional global temporal holdout and should not be conflated with in-sample fit.
+
+**Execution limitation:** no standard geographic MCMC fit was produced during this review. The available local interpreter was Python 3.13.5 (outside the project's Python 3.11/3.12 support range) and did not have Meridian installed. Existing CI mocks the Meridian API for tests and is not a fit. Geographic predictive metrics and geo-fit convergence diagnostics are therefore unavailable until the standard profile is run in a supported Meridian runtime. No geographic performance result is inferred from the primary temporal holdout.
