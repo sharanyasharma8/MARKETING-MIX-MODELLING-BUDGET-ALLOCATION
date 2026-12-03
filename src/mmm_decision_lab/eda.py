@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from mmm_decision_lab.config import (
@@ -73,16 +72,18 @@ def profile_panel(frame: pd.DataFrame, output_dir: str | Path) -> dict[str, Any]
     media_correlations = data[[*MEDIA_COLUMNS, KPI_COLUMN]].corr(method="pearson")
     media_correlations.to_csv(output / "impressions_kpi_correlation_matrix.csv")
 
-    geo_profile = (
-        data.groupby("geo", as_index=False)
-        .agg(
-            observations=(TIME_COLUMN, "nunique"),
-            total_conversions=(KPI_COLUMN, "sum"),
-            total_paid_spend=(list(SPEND_COLUMNS)[0], "sum"),
-            population=(POPULATION_COLUMN, "first"),
-        )
+    geo_profile = data.groupby("geo").agg(
+        observations=(TIME_COLUMN, "nunique"),
+        total_conversions=(KPI_COLUMN, "sum"),
+        population=(POPULATION_COLUMN, "first"),
     )
-    geo_profile["total_paid_spend"] = data.groupby("geo")[list(SPEND_COLUMNS)].sum().sum(axis=1).to_numpy()
+    geo_spend = (
+        data.groupby("geo")[list(SPEND_COLUMNS)]
+        .sum()
+        .sum(axis=1)
+        .rename("total_paid_spend")
+    )
+    geo_profile = geo_profile.join(geo_spend).reset_index()
     geo_profile.to_csv(output / "geo_profile.csv", index=False)
 
     high_correlation_pairs: list[dict[str, float | str]] = []
@@ -103,7 +104,9 @@ def profile_panel(frame: pd.DataFrame, output_dir: str | Path) -> dict[str, Any]
         "start_date": data[TIME_COLUMN].min().date().isoformat(),
         "end_date": data[TIME_COLUMN].max().date().isoformat(),
         "total_conversions": float(conversions.sum()),
-        "mean_conversions_per_1000_residents": float((conversions / population * 1000).mean()),
+        "mean_conversions_per_1000_residents": float(
+            (conversions / population * 1000).mean()
+        ),
         "total_paid_spend": all_paid_spend,
         "paid_channels": channel_rows,
         "high_spend_correlation_pairs_abs_ge_0_80": high_correlation_pairs,

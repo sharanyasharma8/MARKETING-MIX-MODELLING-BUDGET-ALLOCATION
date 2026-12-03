@@ -6,7 +6,17 @@ The source is weekly geo-level simulated data. Each observation is a geography-w
 
 No adstock or saturation is precomputed by the data pipeline. This prevents applying a transformation twice when Meridian handles media effects internally.
 
-## 2. Transparent benchmark
+## 2. Exploratory analysis
+
+Before modelling, the project writes:
+- paid channel total spend, spend share, impressions, average spend per geo-week, zero-spend frequency and temporal spend variation;
+- geo coverage, conversions, population and paid spend;
+- Pearson correlation matrices for paid channel spend and media impressions versus KPI;
+- channel pairs with absolute paid-spend correlation of at least 0.80.
+
+The 0.80 threshold flags collinearity for review; it does not automatically drop channels. Pairwise correlations cannot reveal all multivariate dependencies and are not causal evidence.
+
+## 3. Transparent benchmark
 
 The benchmark models log conversions per 1,000 residents as a function of:
 - log1p(channel spend per 1,000 residents) per paid channel;
@@ -21,7 +31,7 @@ Population is used as an exposure in the response variable rather than included 
 
 The benchmark has no adstock or saturation and is not the causal MMM. Log-scale back-transformation uses a training-residual smearing factor. Prediction metrics are descriptive for this simulated series.
 
-## 3. Primary model: Google Meridian
+## 4. Primary model: Google Meridian
 
 A single Meridian geo-level Bayesian hierarchical model is used.
 
@@ -43,7 +53,7 @@ Meridian's geometric adstock uses normalized lag weights. The Hill function maps
 - Standard: intended for analysis with four chains and the settings above. It is not automatically accepted; chain convergence, divergences, posterior predictive fit, prior/posterior checks and review health still need to be assessed.
 - Smoke: two chains and short sampling to test wiring only. It is marked as not decision-grade in the manifest and must not underpin channel or budget recommendations.
 
-## 4. Diagnostics and outputs
+## 5. Diagnostics and outputs
 
 The implementation uses Meridian's native tools:
 - ModelReviewer and the HTML model-health card;
@@ -55,12 +65,14 @@ The implementation uses Meridian's native tools:
 
 Meridian's health checks include convergence, baseline, Bayesian posterior predictive assessment, goodness-of-fit, prior-posterior movement and ROI consistency. A model health score is a diagnostic summary, not a substitute for professional review.
 
-## 5. Budget optimization
+## 6. Budget optimization
 
-The optimizer holds the total paid-media budget fixed to historical spend and limits each paid channel to 70%–130% of its historical channel-level spend by default. Meridian's constrained optimization uses posterior model estimates. The feasible interval is not proof that every spend value in that interval is supported; review channel-level spend distributions, response curves and posterior uncertainty.
+The optimizer holds the total paid-media budget fixed to historical spend and limits each paid channel to 70%–130% of its historical channel-level spend by default. The optimization is run only through the end of the model's training window; the last 13 weeks are reserved for predictive evaluation and are not used to choose the proposed mix.
+
+Meridian's constrained optimization uses posterior model estimates. The feasible interval is not proof that every spend value in that interval is supported; review channel-level spend distributions, response curves and posterior uncertainty.
 
 The optimum is a model-conditional scenario, not a guaranteed intervention effect. Allocation can be unstable where channels are correlated or weakly identified.
 
-## 6. Research translation
+## 7. Research translation
 
 Jin et al. (2017) motivate Bayesian estimation, carryover and diminishing-return shape effects, and show why prior sensitivity and posterior variation in an optimal media mix matter. Sun et al. (2017) motivate geo-level variation and hierarchical pooling. Meridian provides a maintained implementation of these ideas rather than a second hand-built Bayesian model.

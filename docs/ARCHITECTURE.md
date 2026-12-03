@@ -5,7 +5,7 @@
 1. Reproducibility: immutable dataset revision, Git blob verification, pinned framework versions, fixed random seed and run manifest.
 2. Statistical defensibility: retain geo-time structure, fit one primary Bayesian MMM, compare with a transparent predictive benchmark and record uncertainty/diagnostics.
 3. Understandability: each component has one job; avoid services, databases or dashboards not required by this analytical workflow.
-4. Boundary clarity: preprocessing is shared; OLS and Meridian consume the same quality-checked panel.
+4. Boundary clarity: preprocessing is shared; EDA, OLS and Meridian consume the same quality-checked panel.
 
 ## Data flow
 
@@ -13,9 +13,10 @@
 2. Polars scans the CSV lazily, drops the upstream export-index field, parses time, orders geography-week rows and writes an optional Zstandard-compressed Parquet cache.
 3. The typed Polars result is converted once to Pandas. This is the deliberate interoperability boundary required by Meridian's DataFrameInputDataBuilder and statsmodels.
 4. DuckDB registers the shared panel and executes SQL checks for missingness, non-finite values, negative KPI/media, invalid population/revenue-per-KPI, duplicate geo-week keys, weekly continuity, panel balance and channel variation.
-5. The OLS benchmark fits a per-capita fixed-effects regression with a chronological holdout.
-6. Meridian builds the geo-level Bayesian model with the shared media, controls, population and promotion fields. Meridian performs adstock, saturation, posterior sampling, diagnostics, response analysis and optimization.
-7. HTML, CSV, JSON and serialized-model artifacts are written under artifacts/.
+5. The EDA module produces paid-channel spend/exposure summaries, zero-spend percentages, geography coverage, Pearson correlation matrices and high-correlation investigation flags. These are descriptive, not causal or automatic feature-selection rules.
+6. The OLS benchmark fits a per-capita fixed-effects regression with a chronological holdout.
+7. Meridian builds the geo-level Bayesian model with the shared media, controls, population and promotion fields. Meridian performs adstock, saturation, posterior sampling, diagnostics, response analysis and optimization.
+8. HTML, CSV, JSON and serialized-model artifacts are written under artifacts/.
 
 ## Shared data contract
 
@@ -44,4 +45,4 @@ No API server, frontend, Redis queue, external database, Spark cluster or model 
 
 ## Execution boundary
 
-Fast CI runs lint, data-contract tests and baseline smoke tests. It also runs the real source data validation and OLS baseline. It does not sample a large Bayesian posterior. The full model is a separately invoked CLI operation whose settings, seed, package versions and holdout dates are recorded in the run manifest.
+Fast CI runs lint, data-contract tests and baseline smoke tests. It also runs the real source data validation, EDA profiles and OLS baseline. It does not sample a large Bayesian posterior. The full model is a separately invoked CLI operation whose settings, seed, package versions and holdout dates are recorded in the run manifest.
