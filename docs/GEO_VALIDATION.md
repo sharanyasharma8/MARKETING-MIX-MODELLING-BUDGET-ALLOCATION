@@ -207,3 +207,29 @@ media observations as required for carryover. This is within-panel
 generalisation on simulated data. It does not prove transportability to new real
 markets, identify causal effects, establish experimental calibration or approve
 the model for a live budget.
+
+
+## Dataset and panel lineage
+
+The run manifest records the pinned upstream source identity from the project's
+data contract:
+
+- repository: `google/meridian`;
+- source commit: `4229a279581b11ee09ad6f616324f90778480a25`;
+- source path: `meridian/data/simulated_data/csv/geo_all_channels.csv`;
+- expected Git blob SHA-1: `855e25fe5f76cc895d458f456f7a1d45ba5d87b8`.
+
+The CLI passes the local CSV path to the runner. The runner recomputes Git's
+blob SHA-1 from the file bytes and fails closed if the file differs from the
+pinned source blob. Direct callers that supply only an in-memory DataFrame
+still get the expected upstream identity and panel fingerprint, but the
+manifest explicitly labels raw-file verification as
+`not_verified_dataframe_input`; it does not claim the DataFrame came from
+that file.
+
+The exact normalized panel passed to Meridian is independently fingerprinted
+using SHA-256 over canonical UTF-8 CSV bytes, with `REQUIRED_COLUMNS` order,
+rows sorted by geography and week, ISO week dates, 17-significant-digit float
+formatting, and an explicit null sentinel. The manifest records the algorithm,
+digest, row count and columns. This makes row-order-only changes immaterial
+while changes to panel values or schema change the fingerprint.
