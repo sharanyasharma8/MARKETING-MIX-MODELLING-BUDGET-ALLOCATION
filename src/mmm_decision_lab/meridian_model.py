@@ -29,7 +29,7 @@ def _meridian_imports() -> tuple[Any, ...]:
         from meridian.analysis import analyzer, optimizer, summarizer, visualizer
         from meridian.analysis.review import reviewer
         from meridian.data import data_frame_input_data_builder
-        from meridian.model import model, spec
+        from meridian.model import model, progress, spec
         from meridian.schema.serde import meridian_serde
     except ImportError as exc:  # pragma: no cover - optional heavy dependency
         raise RuntimeError(
@@ -44,6 +44,7 @@ def _meridian_imports() -> tuple[Any, ...]:
         reviewer,
         data_frame_input_data_builder,
         model,
+        progress,
         spec,
         meridian_serde,
     )
@@ -197,6 +198,39 @@ def _write_posterior_diagnostics(inference_data: Any, output: Path) -> dict[str,
     return diagnostics
 
 
+
+def _write_sampling_failure(
+    output: Path,
+    error: Exception,
+    profile_name: str,
+    sampling: Any,
+    seed: int,
+    windows: dict[str, Any],
+) -> None:
+    """Persist the actual sampling exception and settings before propagating it."""
+    failure = {
+        "profile": profile_name,
+        "seed": seed,
+        "chains": sampling.chains,
+        "adapt_draws_per_chain": sampling.adapt,
+        "burnin_draws_per_chain": sampling.burnin,
+        "kept_draws_per_chain": sampling.draws,
+        "prior_draws": sampling.prior_draws,
+        "training_start": windows["start_date"],
+        "training_end": windows["training_end"],
+        "holdout_start": windows["holdout_start"],
+        "holdout_end": windows["holdout_end"],
+        "exception_type": type(error).__name__,
+        "message": str(error),
+        "interpretation": (
+            "Sampling did not complete. No posterior, model-health, ROI or allocation "
+            "result should be inferred from this run."
+        ),
+    }
+    (output / "sampling_failure.json").write_text(
+        json.dumps(failure, indent=2, default=str), encoding="utf-8"
+    )
+
 def _is_meridian_sampling_error(error: Exception) -> bool:
     """Return True only for Meridian's documented non-convergence plotting error."""
     return any(base.__name__ == "MCMCSamplingError" for base in type(error).__mro__)
@@ -225,6 +259,7 @@ def run_meridian(
         reviewer,
         data_frame_input_data_builder,
         model,
+        progress,
         spec,
         meridian_serde,
     ) = _meridian_imports()
@@ -251,14 +286,24 @@ def run_meridian(
     mmm = model.Meridian(input_data=data, model_spec=model_spec)
     sampling = PROFILES[profile_name]
 
-    mmm.sample_prior(sampling.prior_draws, seed=seed)
-    mmm.sample_posterior(
-        n_chains=sampling.chains,
-        n_adapt=sampling.adapt,
-        n_burnin=sampling.burnin,
-        n_keep=sampling.draws,
-        seed=seed,
-    )
+    progress_bar = progress.TqdmProgressBar()
+    try:
+        mmm.sample_prior(
+            sampling.prior_draws,
+            seed=seed,
+            progress_callback=progress_bar,
+        )
+        mmm.sample_posterior(
+            n_chains=sampling.chains,
+            n_adapt=sampling.adapt,
+            n_burnin=sampling.burnin,
+            n_keep=sampling.draws,
+            seed=seed,
+            progress_callback=progress_bar,
+        )
+    except Exception as exc:
+        _write_sampling_failure(output, exc, profile_name, sampling, seed, windows)
+        raise
 
     # Save the fitted model before optional reporting so that a downstream chart failure
     # cannot discard the actual posterior and input-data/model specification.
