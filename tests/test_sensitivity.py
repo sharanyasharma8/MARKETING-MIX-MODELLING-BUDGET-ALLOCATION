@@ -267,6 +267,12 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
     assert result["manifest"]["training_end"] == "2023-07-03"
     assert result["manifest"]["seed"] == 41
     assert result["manifest"]["completed_scenarios"] == 7
+    assert result["manifest"]["decision_evidence_eligible_scenarios"] == 0
+    assert result["stability"].empty
+    assert all(
+        not item["manifest"]["decision_evidence_eligible"]
+        for item in result["scenario_results"]
+    )
     assert all(model.prior_call == (200, 41) for model in FakeModel.instances)
     assert all(model.posterior_call["seed"] == 41 for model in FakeModel.instances)
     assert all(
