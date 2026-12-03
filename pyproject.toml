@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "A reproducible, research-informed geo-level Marketing Mix Modelling and budget-allocation portfolio project."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "MMM Decision Lab contributors" }]
 dependencies = [
   "duckdb==2.0.1",
