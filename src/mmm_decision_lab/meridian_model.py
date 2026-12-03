@@ -33,7 +33,7 @@ def _meridian_imports() -> tuple[Any, ...]:
     except ImportError as exc:  # pragma: no cover - optional heavy dependency
         raise RuntimeError(
             "Google Meridian is not installed. Use Python 3.11/3.12 and run "
-            "python -m pip install -e .[mmm]."
+            "python -m pip install -e '.[mmm]'."
         ) from exc
     return (
         analyzer,
@@ -137,6 +137,7 @@ def run_meridian(
         raise ValueError("holdout_weeks must be shorter than the available history")
     holdout_start = pd.Timestamp(dates[-holdout_weeks]).date().isoformat()
     holdout_end = pd.Timestamp(dates[-1]).date().isoformat()
+    training_end = pd.Timestamp(dates[-holdout_weeks - 1]).date().isoformat()
     holdout = spec.HoldoutSpec(
         spec=[spec.DateRange(start_date=holdout_start, end_date=holdout_end)]
     )
@@ -206,9 +207,11 @@ def run_meridian(
     )
     _save_chart(media_summary.plot_roi_bar_chart(include_ci=True), output / "roi_by_channel.html")
     _save_chart(media_summary.plot_roi_vs_mroi(), output / "roi_vs_mroi.html")
-    media_summary.summary_table(include_prior=True, include_posterior=True).to_csv(
-        output / "channel_summary.csv", index=False
-    )
+    media_summary.summary_table(
+        include_prior=True,
+        include_posterior=True,
+        include_non_paid_channels=True,
+    ).to_csv(output / "channel_summary.csv", index=False)
 
     model_analyzer = analyzer.Analyzer(mmm)
     _write_xarray_table(
@@ -226,9 +229,11 @@ def run_meridian(
         "model_results.html", str(output), start_date, end_date
     )
 
+    # Optimization is restricted to the fitted training window. The final 13 weeks remain
+    # an untouched predictive evaluation period and are not used to set the proposed mix.
     optimization_results = optimizer.BudgetOptimizer(mmm).optimize(
         start_date=start_date,
-        end_date=end_date,
+        end_date=training_end,
         fixed_budget=True,
         spend_constraint_lower=spend_constraint,
         spend_constraint_upper=spend_constraint,
@@ -257,6 +262,8 @@ def run_meridian(
         "holdout_start": holdout_start,
         "holdout_end": holdout_end,
         "holdout_weeks": holdout_weeks,
+        "optimization_start": start_date,
+        "optimization_end": training_end,
         "max_lag_weeks": DEFAULT_MAX_LAG_WEEKS,
         "adstock": "geometric",
         "saturation": "Hill",

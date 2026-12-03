@@ -20,6 +20,7 @@ from mmm_decision_lab.config import (
     SOURCE_GIT_BLOB_SHA1,
 )
 from mmm_decision_lab.data import download_dataset, load_dataset
+from mmm_decision_lab.eda import profile_panel
 from mmm_decision_lab.meridian_model import run_meridian
 from mmm_decision_lab.quality import validate_panel
 
@@ -69,9 +70,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     frame = load_dataset(args.data, parquet_cache=args.parquet_cache)
     quality = validate_panel(frame)
     _write_json(args.output / "data_quality.json", quality.to_dict())
+    data_profile = profile_panel(frame, args.output)
 
     if args.command == "validate":
-        print(json.dumps(quality.to_dict(), indent=2))
+        print(json.dumps({"data_quality": quality.to_dict(), "data_profile": data_profile}, indent=2))
         return 0
 
     baseline = fit_baseline(frame, holdout_weeks=args.holdout_weeks)
@@ -111,6 +113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "duckdb": duckdb.__version__,
         },
         "parquet_cache": str(args.parquet_cache),
+        "data_profile": data_profile,
         "baseline": {
             "train_end": baseline.train_end,
             "test_start": baseline.test_start,
