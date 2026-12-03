@@ -71,6 +71,11 @@ def test_primary_comparison_warns_when_reference_has_no_canonical_hash() -> None
         "seed": 2026,
         "profile": "standard",
         "canonical_panel_sha256": None,
+        "chains": 4,
+        "adapt_draws_per_chain": 1000,
+        "burnin_draws_per_chain": 500,
+        "kept_draws_per_chain": 1000,
+        "prior_draws": 500,
     }
     result = build_primary_model_comparison(
         provenance,
