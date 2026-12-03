@@ -42,6 +42,13 @@ def test_resolve_time_windows_rejects_a_gapped_weekly_panel(panel) -> None:
         _resolve_time_windows(panel, holdout_weeks=13)
 
 
+def test_resolve_time_windows_rejects_missing_dates(panel) -> None:
+    panel.loc[panel.index[0], "time"] = pd.NaT
+
+    with pytest.raises(ValueError, match="missing weekly dates"):
+        _resolve_time_windows(panel, holdout_weeks=13)
+
+
 def test_posterior_diagnostics_write_numeric_rhat_and_divergence_outputs(
     tmp_path, monkeypatch
 ) -> None:
