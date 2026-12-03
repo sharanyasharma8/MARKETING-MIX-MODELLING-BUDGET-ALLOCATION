@@ -95,6 +95,39 @@ def test_posterior_diagnostics_write_numeric_rhat_and_divergence_outputs(
     assert (tmp_path / "posterior_diagnostics.json").is_file()
 
 
+def test_sampling_failure_is_persisted_with_exact_profile_and_error(tmp_path) -> None:
+    from mmm_decision_lab.config import PROFILES
+    from mmm_decision_lab.meridian_model import _write_sampling_failure
+
+    windows = {
+        "start_date": "2021-01-04",
+        "training_end": "2023-10-16",
+        "holdout_start": "2023-10-23",
+        "holdout_end": "2024-01-15",
+    }
+    _write_sampling_failure(
+        tmp_path,
+        RuntimeError("synthetic sampling failure"),
+        "standard",
+        PROFILES["standard"],
+        2026,
+        windows,
+    )
+
+    import json
+
+    failure = json.loads((tmp_path / "sampling_failure.json").read_text())
+    assert failure["profile"] == "standard"
+    assert failure["chains"] == 4
+    assert failure["adapt_draws_per_chain"] == 1000
+    assert failure["burnin_draws_per_chain"] == 500
+    assert failure["kept_draws_per_chain"] == 1000
+    assert failure["prior_draws"] == 500
+    assert failure["exception_type"] == "RuntimeError"
+    assert failure["message"] == "synthetic sampling failure"
+    assert failure["holdout_start"] == "2023-10-23"
+
+
 def test_only_meridian_nonconvergence_plot_error_is_treated_as_diagnostic_unavailable() -> None:
     class MCMCSamplingError(RuntimeError):
         pass
