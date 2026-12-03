@@ -91,3 +91,10 @@ This run is an execution proof, not a successful model review:
 - No experimental calibration evidence was supplied. The reviewer did not establish model-use approval.
 
 The smoke artifact predates the explicit numeric posterior-diagnostic exports added to this runtime branch; its R-hat counts above were calculated from the data embedded in Meridian's saved R-hat HTML chart. The updated runtime writes parameter-level posterior summaries, R-hat and sampler-divergence metrics directly. Treat the generated channel ROI, mROI and allocation outputs from this smoke run as uninterpretable for decision use while convergence fails. The standard-profile pull-request run must be reviewed independently; increasing iterations does not guarantee convergence.
+
+
+## Runtime progress and failure capture
+
+Both prior and posterior sampling use Meridian's supported `TqdmProgressBar` callback. GitHub Actions logs therefore expose the current prior stage, posterior chain batch, adaptation/burn-in/kept-draw progress, reconstruction progress and cumulative divergent-transition count. The first JAX chain batch can remain at zero while compilation runs; that is sampler compilation, not proof of a dead process.
+
+If sampling raises an exception, the runtime writes `sampling_failure.json` with the exact exception type/message, profile, seed, sampling settings and train/holdout boundaries, then re-raises the exception so the workflow remains failed. An uploaded failure artifact is evidence of an incomplete run, not a fitted model. Meridian documents `MCMCOOMError` for memory exhaustion and `MCMCSamplingError` for sampler failure; neither is converted into success.
