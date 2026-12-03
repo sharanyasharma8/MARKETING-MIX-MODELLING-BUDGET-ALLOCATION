@@ -363,13 +363,13 @@ def test_dataset_provenance_verifies_pinned_blob_and_rejects_mismatch(tmp_path, 
     source.write_text("source fixture", encoding="utf-8")
     monkeypatch.setattr(
         geo_validation, "git_blob_sha1",
-        lambda payload: geo_validation.SOURCE_GIT_BLOB_SHA1,
+        lambda _payload: geo_validation.SOURCE_GIT_BLOB_SHA1,
     )
     verified = geo_validation._dataset_provenance(source)
     assert verified["blob_verification"] == "verified"
     assert verified["actual_git_blob_sha1"] == geo_validation.SOURCE_GIT_BLOB_SHA1
     assert verified["source_repository"] == "google/meridian"
 
-    monkeypatch.setattr(geo_validation, "git_blob_sha1", lambda payload: "0" * 40)
+    monkeypatch.setattr(geo_validation, "git_blob_sha1", lambda _payload: "0" * 40)
     with pytest.raises(ValueError, match="does not match the pinned Meridian revision"):
         geo_validation._dataset_provenance(source)
