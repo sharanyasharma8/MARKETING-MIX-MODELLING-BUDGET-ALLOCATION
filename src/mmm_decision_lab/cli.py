@@ -1,0 +1,131 @@
+"""Command-line entry point for data validation and end-to-end MMM execution."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Sequence
+
+import duckdb
+import polars as pl
+
+from mmm_decision_lab import __version__
+from mmm_decision_lab.baseline import fit_baseline
+from mmm_decision_lab.config import (
+    DATASET_URL,
+    PROFILES,
+    SOURCE_COMMIT,
+    SOURCE_GIT_BLOB_SHA1,
+)
+from mmm_decision_lab.data import download_dataset, load_dataset
+from mmm_decision_lab.meridian_model import run_meridian
+from mmm_decision_lab.quality import validate_panel
+
+
+def _write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mmm-lab", description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    validate = subparsers.add_parser("validate", help="Download and validate the pinned panel.")
+    validate.add_argument("--data", type=Path, default=Path("data/raw/geo_all_channels.csv"))
+    validate.add_argument(
+        "--parquet-cache",
+        type=Path,
+        default=Path("data/processed/meridian_panel.parquet"),
+    )
+    validate.add_argument("--force-data", action="store_true")
+    validate.add_argument("--output", type=Path, default=Path("artifacts"))
+
+    run = subparsers.add_parser("run", help="Run the data, benchmark, Bayesian MMM and allocation.")
+    run.add_argument("--data", type=Path, default=Path("data/raw/geo_all_channels.csv"))
+    run.add_argument(
+        "--parquet-cache",
+        type=Path,
+        default=Path("data/processed/meridian_panel.parquet"),
+    )
+    run.add_argument("--output", type=Path, default=Path("artifacts"))
+    run.add_argument("--force-data", action="store_true")
+    run.add_argument("--baseline-only", action="store_true", help="Skip the optional Meridian fit.")
+    run.add_argument("--profile", choices=sorted(PROFILES), default="standard")
+    run.add_argument("--holdout-weeks", type=int, default=13)
+    run.add_argument("--seed", type=int, default=2026)
+    run.add_argument("--spend-constraint", type=float, default=0.30)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    args.output.mkdir(parents=True, exist_ok=True)
+    if not args.data.exists() or args.force_data:
+        download_dataset(args.data, force=args.force_data)
+
+    frame = load_dataset(args.data, parquet_cache=args.parquet_cache)
+    quality = validate_panel(frame)
+    _write_json(args.output / "data_quality.json", quality.to_dict())
+
+    if args.command == "validate":
+        print(json.dumps(quality.to_dict(), indent=2))
+        return 0
+
+    baseline = fit_baseline(frame, holdout_weeks=args.holdout_weeks)
+    _write_json(
+        args.output / "baseline_metrics.json",
+        {
+            **baseline.metrics,
+            "train_end": baseline.train_end,
+            "test_start": baseline.test_start,
+            "interpretation": "Predictive benchmark only; not a causal media-effect estimator.",
+        },
+    )
+    baseline.predictions.to_csv(args.output / "baseline_predictions.csv", index=False)
+    baseline.coefficients.to_csv(args.output / "baseline_coefficients.csv", index=False)
+
+    model_manifest = None
+    if not args.baseline_only:
+        model_manifest = run_meridian(
+            frame,
+            args.output,
+            profile_name=args.profile,
+            holdout_weeks=args.holdout_weeks,
+            seed=args.seed,
+            spend_constraint=args.spend_constraint,
+        )
+
+    manifest = {
+        "project": "MMM Decision Lab",
+        "package_version": __version__,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "dataset_url": DATASET_URL,
+        "dataset_source_commit": SOURCE_COMMIT,
+        "dataset_git_blob_sha1": SOURCE_GIT_BLOB_SHA1,
+        "dataset_rows": len(frame),
+        "runtime": {
+            "polars": pl.__version__,
+            "duckdb": duckdb.__version__,
+        },
+        "parquet_cache": str(args.parquet_cache),
+        "baseline": {
+            "train_end": baseline.train_end,
+            "test_start": baseline.test_start,
+            "metrics": baseline.metrics,
+        },
+        "meridian": model_manifest,
+        "causal_interpretation": (
+            "Observational simulated data do not establish causal effects. Interpret media "
+            "contribution/ROI conditionally on documented assumptions and model diagnostics."
+        ),
+    }
+    _write_json(args.output / "run_manifest.json", manifest)
+    print(json.dumps(manifest, indent=2, default=str))
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -1,4 +1,4 @@
-"""Download and load the pinned public simulated dataset."""
+"""Pinned data acquisition and Polars lazy preparation."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import polars as pl
 import requests
 
 from mmm_decision_lab.config import (
     DATASET_URL,
+    REQUIRED_COLUMNS,
     SOURCE_GIT_BLOB_SHA1,
     TIME_COLUMN,
 )
@@ -50,8 +52,50 @@ def download_dataset(destination: str | Path, force: bool = False) -> Path:
     return target
 
 
-def load_dataset(path: str | Path) -> pd.DataFrame:
-    """Load the CSV preserving the documented geo-week schema."""
-    frame = pd.read_csv(path, index_col=0)
-    frame[TIME_COLUMN] = pd.to_datetime(frame[TIME_COLUMN], errors="raise")
-    return frame.sort_values(["geo", TIME_COLUMN]).reset_index(drop=True)
+def _normalised_lazy_scan(path: str | Path) -> pl.LazyFrame:
+    """Build a lazy scan and drop Google's exported CSV row-index column."""
+    lazy = pl.scan_csv(
+        path,
+        try_parse_dates=True,
+        infer_schema_length=10_000,
+        raise_if_empty=True,
+    )
+    names = lazy.collect_schema().names()
+
+    # The source has an unnamed first CSV field containing an export row index.
+    if names and names[0] not in REQUIRED_COLUMNS:
+        lazy = lazy.drop(names[0])
+        names = lazy.collect_schema().names()
+
+    missing = sorted(set(REQUIRED_COLUMNS) - set(names))
+    if missing:
+        raise ValueError(f"Pinned dataset is missing required columns: {missing}")
+
+    time_dtype = lazy.collect_schema()[TIME_COLUMN]
+    if time_dtype == pl.String:
+        lazy = lazy.with_columns(pl.col(TIME_COLUMN).str.to_datetime(strict=True))
+    elif time_dtype == pl.Date:
+        lazy = lazy.with_columns(pl.col(TIME_COLUMN).cast(pl.Datetime("us")))
+
+    return lazy.sort(["geo", TIME_COLUMN])
+
+
+def load_dataset(
+    path: str | Path,
+    parquet_cache: str | Path | None = None,
+) -> pd.DataFrame:
+    """Prepare the panel with Polars and convert once at the Pandas model boundary.
+
+    The optional Parquet cache preserves the typed, sorted intermediate. Meridian's
+    DataFrame builder and statsmodels consume Pandas, so the conversion is explicit.
+    """
+    prepared = _normalised_lazy_scan(path)
+
+    if parquet_cache is not None:
+        cache_path = Path(parquet_cache)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        prepared.sink_parquet(cache_path, compression="zstd")
+        prepared = pl.scan_parquet(cache_path)
+
+    columnar_frame = prepared.collect(engine="streaming")
+    return pd.DataFrame(columnar_frame.to_dict(as_series=False))

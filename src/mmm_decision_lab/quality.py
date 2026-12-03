@@ -1,11 +1,11 @@
-"""Data-contract and panel-integrity checks."""
+"""DuckDB SQL-based quality checks for the geo-week modelling contract."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from typing import Any
 
-import numpy as np
+import duckdb
 import pandas as pd
 
 from mmm_decision_lab.config import (
@@ -36,6 +36,7 @@ class DataQualityReport:
     missing_values: int
     duplicate_geo_weeks: int
     non_weekly_gaps: int
+    sql_engine: str
     checks: dict[str, bool]
     warnings: tuple[str, ...]
 
@@ -43,8 +44,139 @@ class DataQualityReport:
         return asdict(self)
 
 
+def _quote_identifier(name: str) -> str:
+    """Quote a known project-schema identifier for DuckDB SQL."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _sql_audit(frame: pd.DataFrame) -> dict[str, Any]:
+    """Run data-integrity and variation checks using DuckDB SQL."""
+    numeric_columns = [
+        KPI_COLUMN,
+        REVENUE_PER_KPI_COLUMN,
+        POPULATION_COLUMN,
+        *MEDIA_COLUMNS,
+        *SPEND_COLUMNS,
+        *ORGANIC_MEDIA_COLUMNS,
+        *CONTROL_COLUMNS,
+        *NON_MEDIA_TREATMENTS,
+    ]
+    missing_cells_sql = " + ".join(
+        f"CASE WHEN {_quote_identifier(column)} IS NULL THEN 1 ELSE 0 END"
+        for column in REQUIRED_COLUMNS
+    )
+    non_finite_sql = " OR ".join(
+        (
+            f"TRY_CAST({_quote_identifier(column)} AS DOUBLE) IS NULL OR "
+            f"NOT isfinite(TRY_CAST({_quote_identifier(column)} AS DOUBLE))"
+        )
+        for column in numeric_columns
+    )
+    nonnegative_columns = [KPI_COLUMN, *MEDIA_COLUMNS, *SPEND_COLUMNS, *ORGANIC_MEDIA_COLUMNS]
+    negative_sql = " OR ".join(
+        f"TRY_CAST({_quote_identifier(column)} AS DOUBLE) < 0"
+        for column in nonnegative_columns
+    )
+    positive_sql = (
+        f"TRY_CAST({_quote_identifier(POPULATION_COLUMN)} AS DOUBLE) <= 0 OR "
+        f"TRY_CAST({_quote_identifier(REVENUE_PER_KPI_COLUMN)} AS DOUBLE) <= 0"
+    )
+
+    connection = duckdb.connect(database=":memory:")
+    try:
+        connection.register("panel_input", frame)
+        scalar = connection.execute(
+            f"""
+            SELECT
+                COUNT(*) AS rows,
+                COUNT(DISTINCT {_quote_identifier('geo')}) AS geographies,
+                COUNT(DISTINCT CAST({_quote_identifier(TIME_COLUMN)} AS DATE)) AS weeks,
+                COALESCE(SUM({missing_cells_sql}), 0) AS missing_values,
+                COUNT(*) FILTER (WHERE {non_finite_sql}) AS invalid_numeric_rows,
+                COUNT(*) FILTER (WHERE {negative_sql}) AS negative_media_or_kpi_rows,
+                COUNT(*) FILTER (WHERE {positive_sql}) AS invalid_positive_domain_rows
+            FROM panel_input
+            """
+        ).fetchone()
+
+        duplicate_geo_weeks = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM (
+                SELECT geo, time
+                FROM panel_input
+                GROUP BY geo, time
+                HAVING COUNT(*) > 1
+            )
+            """
+        ).fetchone()[0]
+
+        non_weekly_gaps = connection.execute(
+            """
+            WITH distinct_weeks AS (
+                SELECT DISTINCT CAST(time AS DATE) AS week_start
+                FROM panel_input
+            ),
+            gaps AS (
+                SELECT
+                    date_diff(
+                        'day',
+                        LAG(week_start) OVER (ORDER BY week_start),
+                        week_start
+                    ) AS day_gap
+                FROM distinct_weeks
+            )
+            SELECT COUNT(*) FILTER (WHERE day_gap <> 7)
+            FROM gaps
+            """
+        ).fetchone()[0] or 0
+
+        unbalanced_geographies = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM (
+                SELECT geo
+                FROM panel_input
+                GROUP BY geo
+                HAVING COUNT(DISTINCT time) <> (
+                    SELECT COUNT(DISTINCT time) FROM panel_input
+                )
+            )
+            """
+        ).fetchone()[0]
+
+        columns = [*MEDIA_COLUMNS, *SPEND_COLUMNS]
+        variation_sql = ", ".join(
+            f"COUNT(DISTINCT {_quote_identifier(column)}) > 1 AS {_quote_identifier(column)}"
+            for column in columns
+        )
+        variation_row = connection.execute(
+            f"SELECT {variation_sql} FROM panel_input"
+        ).fetchone()
+        variation = {
+            column: bool(value)
+            for column, value in zip(columns, variation_row, strict=True)
+        }
+    finally:
+        connection.close()
+
+    return {
+        "rows": int(scalar[0]),
+        "geographies": int(scalar[1]),
+        "weeks": int(scalar[2]),
+        "missing_values": int(scalar[3]),
+        "invalid_numeric_rows": int(scalar[4]),
+        "negative_media_or_kpi_rows": int(scalar[5]),
+        "invalid_positive_domain_rows": int(scalar[6]),
+        "duplicate_geo_weeks": int(duplicate_geo_weeks),
+        "non_weekly_gaps": int(non_weekly_gaps),
+        "unbalanced_geographies": int(unbalanced_geographies),
+        "channel_variation": variation,
+    }
+
+
 def validate_panel(frame: pd.DataFrame) -> DataQualityReport:
-    """Validate a complete, balanced, weekly panel without silently repairing data."""
+    """Validate schema and panel structure without silently imputing or repairing data."""
     missing_columns = sorted(set(REQUIRED_COLUMNS) - set(frame.columns))
     if missing_columns:
         raise DataQualityError(f"Missing required columns: {missing_columns}")
@@ -56,80 +188,42 @@ def validate_panel(frame: pd.DataFrame) -> DataQualityReport:
     if data[["geo", TIME_COLUMN]].isna().any().any():
         raise DataQualityError("Geo and time keys must be present and parseable.")
 
-    duplicate_count = int(data.duplicated(["geo", TIME_COLUMN]).sum())
-    if duplicate_count:
-        raise DataQualityError(f"Found {duplicate_count} duplicate geo-week keys.")
-
-    numeric_columns = [
-        KPI_COLUMN,
-        REVENUE_PER_KPI_COLUMN,
-        POPULATION_COLUMN,
-        *MEDIA_COLUMNS,
-        *SPEND_COLUMNS,
-        *ORGANIC_MEDIA_COLUMNS,
-        *CONTROL_COLUMNS,
-        *NON_MEDIA_TREATMENTS,
-    ]
-    missing_values = int(data[list(REQUIRED_COLUMNS)].isna().sum().sum())
-    if missing_values:
-        raise DataQualityError(
-            f"Found {missing_values} missing values in required modelling fields."
-        )
-
-    numeric = data[numeric_columns].apply(pd.to_numeric, errors="coerce")
-    if not np.isfinite(numeric.to_numpy(dtype=float)).all():
-        raise DataQualityError("Non-finite or non-numeric values found in modelling fields.")
-
-    nonnegative_columns = [KPI_COLUMN, *MEDIA_COLUMNS, *SPEND_COLUMNS, *ORGANIC_MEDIA_COLUMNS]
-    negative = [column for column in nonnegative_columns if (numeric[column] < 0).any()]
-    if negative:
-        raise DataQualityError(f"Negative KPI/media observations found: {negative}")
-    if (numeric[POPULATION_COLUMN] <= 0).any():
-        raise DataQualityError("Population must be strictly positive.")
-    if (numeric[REVENUE_PER_KPI_COLUMN] <= 0).any():
-        raise DataQualityError("Revenue per KPI must be strictly positive.")
-
-    dates = sorted(pd.Timestamp(value) for value in data[TIME_COLUMN].unique())
-    gaps = [int((right - left).days) for left, right in zip(dates, dates[1:])]
-    non_weekly_gaps = sum(gap != 7 for gap in gaps)
-    if non_weekly_gaps:
-        raise DataQualityError(
-            f"Found {non_weekly_gaps} non-weekly date gaps; expected contiguous weekly data."
-        )
-
-    geo_period_counts = data.groupby("geo")[TIME_COLUMN].nunique()
-    if geo_period_counts.nunique() != 1 or int(geo_period_counts.iloc[0]) != len(dates):
-        raise DataQualityError("Panel is unbalanced: geographies do not share all time periods.")
-
-    channel_variation = {
-        column: int(data[column].nunique()) > 1
-        for column in [*MEDIA_COLUMNS, *SPEND_COLUMNS]
+    audit = _sql_audit(data)
+    checks = {
+        "required_schema": True,
+        "unique_geo_week": audit["duplicate_geo_weeks"] == 0,
+        "no_required_missingness": audit["missing_values"] == 0,
+        "finite_numeric_fields": audit["invalid_numeric_rows"] == 0,
+        "nonnegative_kpi_and_media": audit["negative_media_or_kpi_rows"] == 0,
+        "positive_population_and_revenue_per_kpi": audit["invalid_positive_domain_rows"] == 0,
+        "consecutive_weekly_dates": audit["non_weekly_gaps"] == 0,
+        "balanced_panel": audit["unbalanced_geographies"] == 0,
+        "paid_media_variation": all(audit["channel_variation"].values()),
     }
-    constant_channels = [name for name, varies in channel_variation.items() if not varies]
+
     warnings: list[str] = []
+    constant_channels = [
+        column for column, varies in audit["channel_variation"].items() if not varies
+    ]
     if constant_channels:
         warnings.append(f"No within-sample variation in channels: {constant_channels}")
 
-    checks = {
-        "required_schema": True,
-        "unique_geo_week": duplicate_count == 0,
-        "no_required_missingness": missing_values == 0,
-        "finite_numeric_fields": True,
-        "nonnegative_kpi_and_media": True,
-        "positive_population_and_revenue_per_kpi": True,
-        "consecutive_weekly_dates": non_weekly_gaps == 0,
-        "balanced_panel": True,
-        "paid_media_variation": not constant_channels,
-    }
+    fatal_checks = {name: passed for name, passed in checks.items() if name != "paid_media_variation"}
+    failed = [name for name, passed in fatal_checks.items() if not passed]
+    if failed:
+        raise DataQualityError(f"Panel failed DuckDB SQL quality checks: {failed}; audit={audit}")
+
+    dates = pd.to_datetime(data[TIME_COLUMN])
     return DataQualityReport(
-        rows=len(data),
-        geographies=int(data["geo"].nunique()),
-        weeks=len(dates),
-        start_date=dates[0].date().isoformat(),
-        end_date=dates[-1].date().isoformat(),
-        missing_values=missing_values,
-        duplicate_geo_weeks=duplicate_count,
-        non_weekly_gaps=non_weekly_gaps,
+        rows=audit["rows"],
+        geographies=audit["geographies"],
+        weeks=audit["weeks"],
+        start_date=dates.min().date().isoformat(),
+        end_date=dates.max().date().isoformat(),
+        missing_values=audit["missing_values"],
+        duplicate_geo_weeks=audit["duplicate_geo_weeks"],
+        non_weekly_gaps=audit["non_weekly_gaps"],
+        sql_engine=f"DuckDB {duckdb.__version__}",
         checks=checks,
         warnings=tuple(warnings),
     )

@@ -9,6 +9,7 @@ venv/
 build/
 dist/
 data/raw/*.csv
+data/processed/*.parquet
 artifacts/*
 !artifacts/.gitkeep
 !data/raw/.gitkeep
