@@ -76,3 +76,18 @@ The numeric posterior summaries are produced from the actual inference data. R-h
 7. Preserve the generated model file and full Actions artifact for traceability. Never replace missing run output with hand-entered metrics.
 
 No experimental lift-test calibration is supplied. The source data are simulated, so the resulting contribution, ROI, mROI and budget allocation are methodological outputs for the simulated panel only. They are not real advertiser outcomes, causal proof, production recommendations or evidence of model approval.
+
+
+## Recorded initial smoke execution
+
+The existing baseline smoke workflow completed on 3 December 2026 at commit `e532502c2520ac8feb86cfd51e570c51888e059d`: [workflow run #47148381279](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279). It used the smoke settings in the table above and produced the model, health report, predictive-accuracy outputs, response/adstock/Hill exports, ROI/mROI summaries and constrained optimization tables. The uploaded artifact is `meridian-model-47148381279` (artifact ID `15748727525`).
+
+This run is an execution proof, not a successful model review:
+
+- Meridian's reviewer returned `Status.FAIL` with health score `98.18575537565883`.
+- `ConvergenceCheckResult` was `FAIL`; the health card reported maximum R-hat `2.58` for `knot_values`. The R-hat chart contained 749 scalar values across 23 parameter families; 510 were above 1.01 and 389 were above 1.05. The median was approximately 1.063.
+- `GoodnessOfFitCheckResult` was `REVIEW`. National held-out R-squared was `-6.083482` (national training R-squared `0.931541`); geo held-out R-squared was `0.680840`.
+- Baseline, Bayesian posterior predictive p-value, prior/posterior shift, implausible ROI, high variance and potential bias checks passed in that run.
+- No experimental calibration evidence was supplied. The reviewer did not establish model-use approval.
+
+The smoke artifact predates the explicit numeric posterior-diagnostic exports added to this runtime branch; its R-hat counts above were calculated from the data embedded in Meridian's saved R-hat HTML chart. The updated runtime writes parameter-level posterior summaries, R-hat and sampler-divergence metrics directly. Treat the generated channel ROI, mROI and allocation outputs from this smoke run as uninterpretable for decision use while convergence fails. The standard-profile pull-request run must be reviewed independently; increasing iterations does not guarantee convergence.
