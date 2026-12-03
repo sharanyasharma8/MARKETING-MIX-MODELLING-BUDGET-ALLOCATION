@@ -137,3 +137,48 @@ def test_primary_comparison_blocks_non_standard_sampling_for_sensitivity() -> No
     )
     assert result["status"] == "blocked_mismatch"
     assert any(item["field"] == "profile" for item in result["mismatches"])
+
+
+def test_primary_model_comparison_checks_standard_sampling_configuration() -> None:
+    panel = _panel()
+    provenance = canonical_panel_provenance(panel)
+    reference = {
+        **provenance,
+        "holdout_weeks": 1,
+        "training_end": "2024-01-08",
+        "holdout_start": "2024-01-08",
+        "holdout_end": "2024-01-15",
+        "seed": 2026,
+        "profile": "standard",
+        "canonical_panel_sha256": None,
+        "chains": 4,
+        "adapt_draws_per_chain": 1000,
+        "burnin_draws_per_chain": 500,
+        "kept_draws_per_chain": 1000,
+        "prior_draws": 500,
+    }
+    matched = build_primary_model_comparison(
+        provenance,
+        holdout_weeks=1,
+        training_end="2024-01-08",
+        holdout_start="2024-01-08",
+        holdout_end="2024-01-15",
+        seed=2026,
+        profile_name="standard",
+        reference=reference,
+    )
+    assert matched["status"] == "warning_primary_hash_unavailable"
+
+    changed_reference = {**reference, "chains": 3}
+    mismatch = build_primary_model_comparison(
+        provenance,
+        holdout_weeks=1,
+        training_end="2024-01-08",
+        holdout_start="2024-01-08",
+        holdout_end="2024-01-15",
+        seed=2026,
+        profile_name="standard",
+        reference=changed_reference,
+    )
+    assert mismatch["status"] == "blocked_mismatch"
+    assert any(item["field"] == "chains" for item in mismatch["mismatches"])
