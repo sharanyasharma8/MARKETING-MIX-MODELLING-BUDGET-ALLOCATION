@@ -32,7 +32,7 @@ PRIMARY_MODEL_REFERENCE: dict[str, Any] = {
         "MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153400053"
     ),
     "branch": "account-2/meridian-runtime",
-    "commit": "c945e995c26a7973024a04e30bca00f6d5e2fe2b",
+    "commit": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
     "profile": "standard",
     "seed": 2026,
     "source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
@@ -56,10 +56,23 @@ PRIMARY_MODEL_REFERENCE: dict[str, Any] = {
     "holdout_end": "2024-01-15",
     "canonical_panel_sha256": None,
     "model_health_status": "Status.PASS",
-    "model_health_score": 99.06733042201229,
+    "model_health_score": 99.12612629541411,
+    "model_health_note": "Passed with reviews: Review is needed; goodness of fit REVIEW",
     "max_rhat": 1.05,
-    "parameters_rhat_over_1_01": 293,
-    "divergences": 49,
+    "median_rhat": 1.00,
+    "defined_rhat_parameters": 749,
+    "total_posterior_parameters": 756,
+    "parameters_rhat_over_1_01": 288,
+    "parameters_rhat_over_1_05": 0,
+    "divergences": 62,
+    "divergence_rate": 0.0155,
+    "chains": 4,
+    "adapt_draws_per_chain": 1000,
+    "burnin_draws_per_chain": 500,
+    "kept_draws_per_chain": 1000,
+    "prior_draws": 500,
+    "geo_holdout_r2": 0.690781,
+    "national_holdout_r2": -4.875208,
     "calibrated_channels": [],
 }
 
@@ -181,6 +194,19 @@ def build_primary_model_comparison(
         "seed": seed,
         "profile": profile_name,
     }
+    if profile_name is not None:
+        from mmm_decision_lab.config import PROFILES
+
+        profile = PROFILES[profile_name]
+        actual.update(
+            {
+                "chains": profile.chains,
+                "adapt_draws_per_chain": profile.adapt,
+                "burnin_draws_per_chain": profile.burnin,
+                "kept_draws_per_chain": profile.draws,
+                "prior_draws": profile.prior_draws,
+            }
+        )
     fields = [
         "source_commit",
         "source_git_blob_sha1",
@@ -197,7 +223,16 @@ def build_primary_model_comparison(
         "seed",
     ]
     if profile_name is not None:
-        fields.append("profile")
+        fields.extend(
+            [
+                "profile",
+                "chains",
+                "adapt_draws_per_chain",
+                "burnin_draws_per_chain",
+                "kept_draws_per_chain",
+                "prior_draws",
+            ]
+        )
 
     checks = [
         {
