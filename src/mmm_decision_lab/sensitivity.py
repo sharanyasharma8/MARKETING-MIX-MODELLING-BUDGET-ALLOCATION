@@ -22,6 +22,7 @@ from mmm_decision_lab.config import (
     CHANNELS,
     DEFAULT_HOLDOUT_WEEKS,
     PROFILES,
+    REQUIRED_COLUMNS,
     SOURCE_COMMIT,
     SOURCE_GIT_BLOB_SHA1,
     TIME_COLUMN,
@@ -792,8 +793,7 @@ def run_sensitivity_analysis(
         raise ValueError("holdout_weeks must be at least 1")
     if not 0.0 <= spend_constraint <= 1.0:
         raise ValueError("spend_constraint must be between 0 and 1")
-    required = {"geo", TIME_COLUMN, *CHANNELS}
-    missing = sorted(required - set(frame.columns))
+    missing = sorted(set(REQUIRED_COLUMNS) - set(frame.columns))
     if missing:
         raise ValueError(f"Panel is missing required sensitivity-analysis columns: {missing}")
 
