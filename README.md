@@ -2,31 +2,42 @@
 
 [![CI](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/ci.yml/badge.svg)](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/ci.yml)
 
-A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** project built around Google's open-source **Meridian** framework. It demonstrates the workflow from panel-data acquisition and validation to a transparent regression benchmark, Bayesian MMM diagnostics, marketing contribution and ROI analysis, response curves and constrained budget allocation.
+A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** project built around Google's open-source **Meridian** framework. It demonstrates the workflow from data acquisition and quality checks to a transparent regression benchmark, Bayesian MMM diagnostics, channel contribution and ROI analysis, response curves and constrained budget allocation.
 
-> **Educational portfolio project.** This repository is independent of American Express. It uses Google's simulated data, not American Express data, spend, customers, experiments or internal systems. Results are demonstrations of methodology, not business findings or recommendations for AmEx.
+> **Educational portfolio project.** This repository is independent of American Express. It uses Google's simulated data, not AmEx data, marketing spend, customers, experiments or internal systems. Results are methodological demonstrations, not findings about AmEx or any real advertiser.
 
-## Why this maps to the target role
+## Role alignment
 
-| Analyst, MMM Decision Sciences responsibility | Evidence in this repository |
+| Analyst, MMM Decision Sciences responsibility | Project evidence |
 |---|---|
-| Data preparation and feature engineering | Pinned source acquisition, geo-week data contract, quality gates and Meridian input mapping |
-| Model development | Bayesian geo-level MMM, geometric adstock, Hill saturation, controls and organic media |
-| Validation and diagnostics | Chronological holdout, transparent benchmark, convergence and health checks, prior/posterior review |
-| Marketing effectiveness | Channel contribution, incremental KPI/revenue, ROI/ROAS, marginal ROI and response curves |
+| Data preparation / feature engineering | Pinned source, Polars lazy ingestion, typed Parquet staging, DuckDB SQL data-quality gates |
+| Model development | Bayesian geo-level MMM, geometric adstock, Hill saturation, ROI prior type, controls and organic media |
+| Validation / diagnostics | Chronological holdout, transparent OLS benchmark, convergence and health checks, prior/posterior analysis |
+| Marketing effectiveness | Contribution, incremental KPI/revenue, ROI/ROAS, marginal ROI and response curves |
 | Budget allocation | Fixed-budget optimization constrained around historical channel allocations |
-| Automation and governance | CLI, controlled dependencies, run manifest, model card, causal assumptions, research register and CI |
-| Communication | HTML reports, machine-readable outputs and decision-focused documentation |
+| Automation / governance | CLI, run manifest, reproducible artifacts, model card, causal assumptions and CI |
+| Communication | HTML diagnostics, channel-level CSVs, JSON run evidence and decision-focused documentation |
 
-## Implemented workflow
+## Architecture
 
-1. **Pinned data layer:** downloads Google's Meridian simulated geo-level CSV from an immutable source commit and verifies the Git blob SHA-1 before accepting it.
-2. **Data gate:** checks schema, missingness, finite values, unique geo-week keys, weekly continuity, panel balance, non-negative KPI/media and positive population/revenue per KPI.
-3. **Transparent OLS benchmark:** log conversions against log spend per 1,000 residents, controls, promotion, log population, geo fixed effects, trend and annual Fourier terms. The final 13 weeks are held out chronologically. This is predictive, not causal.
-4. **Bayesian MMM:** uses Meridian's geo-level hierarchical model; media carryover and diminishing returns are handled inside Meridian, not duplicated in preprocessing.
-5. **Post-model analysis:** exports health, R-hat, prior/posterior, model-fit and contribution diagnostics; response curves, adstock and Hill plots; channel summaries; predictive accuracy; serialized model; and constrained allocation report.
+Pinned simulated CSV (immutable commit + Git blob verification)
+→ Polars lazy scan, schema normalization and geo-week ordering
+→ typed Parquet cache
+→ Pandas interoperability boundary
+→ DuckDB SQL data-quality checks and chronological OLS benchmark
+→ Google Meridian 2.2.2 geo-level Bayesian MMM
+→ convergence, model health and predictive diagnostics
+→ channel contribution, ROI/mROI, response curves and constrained budget optimization
+→ HTML, CSV, JSON and serialized-model artifacts
 
-No coefficients, ROAS, predictive metrics or optimal allocations are hard-coded. They are generated from the pinned source and saved as run artifacts.
+Technologies have distinct responsibilities:
+- **Polars 2.2.0:** lazy, columnar CSV preparation and typed Parquet staging.
+- **DuckDB 2.0.1:** in-process SQL checks for duplicates, missingness, finite values, weekly gaps, panel balance and channel variation.
+- **Google Meridian 2.2.2:** the sole primary MMM engine.
+- **statsmodels:** transparent fixed-effects OLS benchmark.
+- **Pandas:** one explicit interoperability boundary because Meridian's DataFrame input builder and the benchmark use Pandas.
+
+The new Polars and DuckDB components add analytical ETL and SQL capability not present in the package manifests inspected in the other portfolio repositories. They do not add another application server or deployed database service.
 
 ## Dataset and provenance
 
@@ -35,29 +46,30 @@ Source: [Google Meridian simulated geo-level data](https://github.com/google/mer
 - Source repository: google/meridian
 - Immutable source commit: 4229a279581b11ee09ad6f616324f90778480a25
 - Source commit date: 9 May 2025
-- Git blob SHA-1: 855e25fe5f76cc895d458f456f7a1d45ba5d87b8
-- Source repository licence: Apache-2.0 ([licence file](https://github.com/google/meridian/blob/4229a279581b11ee09ad6f616324f90778480a25/LICENSE))
+- Source Git blob SHA-1: 855e25fe5f76cc895d458f456f7a1d45ba5d87b8
+- Source repository licence: Apache-2.0 ([licence](https://github.com/google/meridian/blob/4229a279581b11ee09ad6f616324f90778480a25/LICENSE))
 
-The inspected source contains **6,240 rows, 40 geographies and 156 consecutive weekly periods**, 25 January 2021–15 January 2024. It has five paid channels (impressions and spend), organic impressions, conversions, revenue per conversion, population, two continuous controls and promotion. The inspected file has no missing cells or duplicate geo-week keys. The quality gate re-checks these facts at runtime.
+The inspected CSV contains **6,240 rows, 40 geographies and 156 consecutive weekly periods** from 25 January 2021 to 15 January 2024. It has five paid-media channels (impressions and spend), one organic-media series, conversions, revenue per conversion, population, two continuous controls and promotion. DuckDB re-checks the structure at runtime.
 
-The raw CSV is downloaded at runtime and is not committed. The dataset is simulated: geographies are not real markets and monetary values must not be presented as actual currency or advertiser outcomes. See the data dictionary and provenance record.
+The raw CSV is downloaded at runtime and checksum-verified. Polars creates a local Parquet cache. Both are excluded from Git. The dataset is simulated: geographies are not real markets, and monetary-looking values must not be presented as actual currency or advertiser results.
 
-## Installation and execution
+## Installation
 
-Use a clean Python 3.11 or 3.12 environment (the supported Meridian installation versions):
+Meridian's published installation guidance specifies Python 3.11 or 3.12. Use one of those versions.
 
     python -m venv .venv
     source .venv/bin/activate
+    # Windows PowerShell: .venv\Scripts\Activate.ps1
     python -m pip install --upgrade pip
     python -m pip install -e ".[mmm,dev]"
 
-Windows PowerShell activation: .venv\Scripts\Activate.ps1
+## Run the pipeline
 
-Validate the pinned source and run the data gate:
+Download the pinned source, prepare Parquet and run the DuckDB data gate:
 
     mmm-lab validate
 
-Run the lightweight OLS benchmark with a chronological holdout:
+Run only the transparent OLS benchmark with a chronological holdout:
 
     mmm-lab run --baseline-only
 
@@ -65,59 +77,60 @@ Run the complete Bayesian MMM and constrained allocation:
 
     mmm-lab run --profile standard
 
-A small smoke profile exists only to verify plumbing; its posterior estimates are **not decision-grade** and must not be used for portfolio conclusions or allocation decisions. Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain. Bayesian sampling may take substantial compute and memory; Google's public getting-started example reports about 25 minutes on a T4 GPU for its example sampling settings. CPU execution can take longer.
+Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling may require substantial compute and memory. Google's public getting-started example reports roughly 25 minutes on a T4 GPU for its 10-chain example; CPU execution may take longer.
 
-The default optimizer uses a fixed total budget with each paid channel constrained to 70%–130% of its historical allocation. This is an explicit extrapolation guardrail, not a statistical guarantee that all spend in that range is supported. Change the constraint only with a documented rationale.
+A smoke profile exists only for plumbing checks. Its posterior estimates are marked not decision-grade and must not be used to support channel or budget recommendations.
 
-## Main outputs
+The default optimizer preserves the historical total paid-media budget and constrains each paid channel to 70%–130% of its historical allocation. This is an explicit extrapolation guardrail, not proof that every feasible spend point is supported by data.
 
-Generated artifacts are saved under artifacts/ (ignored by Git):
+## Outputs
+
+Files are written under artifacts/ (ignored by Git):
+
 - data quality report and run manifest (JSON)
-- chronological OLS metrics, predictions and coefficients (CSV/JSON)
-- Meridian model health card, convergence and prior/posterior diagnostics (HTML)
-- model fit and channel contribution summary
-- response curves and adstock/Hill saturation plots
-- channel summary and predictive accuracy
-- constrained budget optimization report
-- serialized Meridian model
+- OLS metrics, chronological predictions and coefficients (CSV/JSON)
+- Meridian model health card, R-hat, prior/posterior and model-fit diagnostics (HTML)
+- predictive accuracy and channel summaries (CSV)
+- contribution, ROI/mROI, response, adstock and Hill-saturation outputs
+- optimizer HTML report and optimized/non-optimized allocation tables
+- serialized Meridian model (binary protobuf)
 
-## Research basis and framework decision
+No coefficients, ROAS, predictive metrics or optimal allocations are hard-coded. They are generated by the pipeline and saved as run artifacts. The CI workflow uploads fast validation and benchmark evidence as a downloadable workflow artifact; it does not execute MCMC.
 
-The methodology is grounded in:
-- Jin, Wang, Sun, Chan and Koehler (2017), [Bayesian Methods for Media Mix Modeling with Carryover and Shape Effects](https://research.google/pubs/bayesian-methods-for-media-mix-modeling-with-carryover-and-shape-effects/). Supports Bayesian estimation, carryover/adstock and Hill-style shape effects; highlights prior sensitivity and uncertainty in optimal allocations.
-- Sun, Wang, Jin, Chan and Koehler (2017), [Geo-level Bayesian Hierarchical Media Mix Modeling](https://research.google/pubs/geo-level-bayesian-hierarchical-media-mix-modeling/). Motivates using geographic variation and partial pooling; geo data quality and missing media still matter.
-- [Google Meridian model specification](https://developers.google.com/meridian/docs/advanced-modeling/model-spec), [data sufficiency](https://developers.google.com/meridian/docs/pre-modeling/amount-data-needed), [diagnostics](https://developers.google.com/meridian/docs/user-guide/model-diagnostics), [health checks](https://developers.google.com/meridian/docs/post-modeling/health-checks), and [causal methodology](https://developers.google.com/meridian/docs/causal-inference/about-mmm-causal-inference-methodology).
+## Research basis
 
-Google Meridian 2.2.2 is the single primary MMM engine. PyMC-Marketing and Meta Robyn were evaluated as credible alternatives, but are not installed as competing production models. See the research register for source contributions, limitations and design choices.
+- Jin, Wang, Sun, Chan and Koehler (2017), [Bayesian Methods for Media Mix Modeling with Carryover and Shape Effects](https://research.google/pubs/bayesian-methods-for-media-mix-modeling-with-carryover-and-shape-effects/). Supports Bayesian estimation, adstock/carryover and diminishing-return shape effects; the paper warns that priors can strongly affect posteriors in small samples and that optimized media mixes can have high variance.
+- Sun, Wang, Jin, Chan and Koehler (2017), [Geo-level Bayesian Hierarchical Media Mix Modeling](https://research.google/pubs/geo-level-bayesian-hierarchical-media-mix-modeling/). Motivates retaining geographic variation and partial pooling instead of collapsing the dataset into a national time series.
+- Google Meridian [model specification](https://developers.google.com/meridian/docs/advanced-modeling/model-spec), [data sufficiency](https://developers.google.com/meridian/docs/pre-modeling/amount-data-needed), [diagnostics](https://developers.google.com/meridian/docs/user-guide/model-diagnostics), [health checks](https://developers.google.com/meridian/docs/post-modeling/health-checks) and [causal methodology](https://developers.google.com/meridian/docs/causal-inference/about-mmm-causal-inference-methodology) guide implementation and interpretation.
+
+PyMC-Marketing and Meta Robyn were reviewed as credible alternatives but are not installed as competing MMM engines. See the [research register](docs/RESEARCH_REGISTER.md).
 
 ## Causal interpretation and limitations
 
-- Predictive accuracy, statistical association, incremental contribution and causal effect are different concepts.
-- A good R-squared or low forecast error does not establish causal validity.
-- Observational MMM relies on assumptions about confounding, media allocation, interference, timing and model specification. These assumptions cannot be proven from this simulated dataset alone.
-- No randomized lift-test evidence is present; experimental calibration is not claimed.
-- Correlated channels, sparse spend and weak variation can make attribution poorly identified. Review posterior intervals, prior-to-posterior movement and sensitivity before relying on channel estimates.
-- Optimizer recommendations inherit model uncertainty and may be fragile outside observed response-curve support.
+Predictive accuracy, association, model-estimated incremental contribution and causal effect are not interchangeable. A good R-squared or low prediction error does not prove causal validity.
 
-This is a portfolio-quality educational implementation, not a production marketing decision system, formal validation approval or AmEx model.
+Observational MMM relies on assumptions about conditional exchangeability, unmeasured confounding, media allocation endogeneity, timing, mediators, geographic interference, functional form and sufficient independent media variation. These assumptions cannot be proved from this simulated dataset. No randomized lift-test evidence is supplied, so experimental calibration is not claimed. Collinear or low-spend channels may be weakly identified; posterior intervals, prior/posterior movement and sensitivity must be reviewed before interpreting ROI or budget allocation.
 
-## Quality gates
+This is an educational implementation, not a production decision system, formal model-validation opinion or an AmEx model. See [causal assumptions](docs/CAUSAL_ASSUMPTIONS.md).
+
+## Tests and CI
 
     ruff check .
     pytest -q
 
-GitHub Actions runs lint and fast automated tests on pushes and pull requests. CI does not run long Bayesian sampling, and a passing CI badge must not be interpreted as evidence that the full MCMC run has completed.
+GitHub Actions runs lint and automated tests on Python 3.11 and 3.12, then checks the pinned panel with Polars and DuckDB and executes the real chronological OLS benchmark. The artifacts are uploaded for inspection. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that the full Bayesian model has completed or converged.
 
 ## Documentation
 
-- Architecture and data flow: docs/ARCHITECTURE.md
-- Modelling choices and equations: docs/METHODOLOGY.md
-- Causal assumptions and limitations: docs/CAUSAL_ASSUMPTIONS.md
-- Research and framework register: docs/RESEARCH_REGISTER.md
-- Model card: docs/MODEL_CARD.md
-- Data dictionary and source audit: docs/DATA_DICTIONARY.md, docs/DATA_PROVENANCE.md
-- Architecture decisions: docs/DECISIONS.md
+- [Architecture](docs/ARCHITECTURE.md)
+- [Methodology](docs/METHODOLOGY.md)
+- [Causal assumptions and limitations](docs/CAUSAL_ASSUMPTIONS.md)
+- [Research register](docs/RESEARCH_REGISTER.md)
+- [Model card](docs/MODEL_CARD.md)
+- [Data dictionary](docs/DATA_DICTIONARY.md)
+- [Data provenance](docs/DATA_PROVENANCE.md)
+- [Architecture decisions](docs/DECISIONS.md)
 
 ## Target role
 
-Built to demonstrate skills relevant to American Express — Analyst, MMM Decision Sciences, Job Identification 26016954, Gurugram. The job description is the public target context; there is no affiliation, endorsement or access to AmEx internal data or systems.
+Built to demonstrate skills relevant to American Express — Analyst, MMM Decision Sciences, Job ID 26016954, Gurugram. The job description is public target context only; there is no affiliation, endorsement or access to AmEx internal data or systems.
