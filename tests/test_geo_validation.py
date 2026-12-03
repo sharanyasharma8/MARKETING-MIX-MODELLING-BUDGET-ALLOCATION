@@ -281,6 +281,13 @@ def test_exact_geo_holdout_full_period_settings_manifest_and_output(panel, tmp_p
     assert manifest["geographic_split"]["overlap_count"] == 0
     assert manifest["input_panel"]["start_date"] == "2021-01-25"
     assert manifest["input_panel"]["end_date"] == "2024-01-15"
+    assert manifest["dataset_source"]["source_commit"] == geo_validation.SOURCE_COMMIT
+    assert manifest["dataset_source"]["source_blob_sha1"] == geo_validation.SOURCE_GIT_BLOB_SHA1
+    assert manifest["dataset_source"]["blob_verification"] == "not_verified_dataframe_input"
+    fingerprint = manifest["input_panel"]["panel_fingerprint"]
+    assert len(fingerprint["sha256"]) == 64
+    assert fingerprint["row_count"] == EXPECTED_GEOS * EXPECTED_WEEKS
+    assert fingerprint["columns"] == list(REQUIRED_COLUMNS)
     assert manifest["meridian"]["paid_channels"] == list(CHANNELS)
     assert manifest["meridian"]["paid_media_columns"] == list(MEDIA_COLUMNS)
     assert manifest["meridian"]["paid_spend_columns"] == list(SPEND_COLUMNS)
@@ -335,3 +342,34 @@ def test_missing_predictive_and_per_geo_schemas_are_unavailable() -> None:
     assert frame.empty
     assert summary["status"] == "unavailable"
     assert "missing columns" in summary["reason"]
+
+
+
+def test_panel_fingerprint_is_stable_across_row_order_and_sensitive_to_values(panel) -> None:
+    validated = geo_validation.validate_geographic_panel(panel)
+    shuffled = geo_validation.validate_geographic_panel(
+        panel.sample(frac=1, random_state=17).reset_index(drop=True)
+    )
+    expected = geo_validation._panel_fingerprint(validated)
+    assert geo_validation._panel_fingerprint(shuffled) == expected
+
+    changed = validated.copy()
+    changed.loc[0, "conversions"] += 0.25
+    assert geo_validation._panel_fingerprint(changed)["sha256"] != expected["sha256"]
+
+
+def test_dataset_provenance_verifies_pinned_blob_and_rejects_mismatch(tmp_path, monkeypatch) -> None:
+    source = tmp_path / "geo_all_channels.csv"
+    source.write_text("source fixture", encoding="utf-8")
+    monkeypatch.setattr(
+        geo_validation, "git_blob_sha1",
+        lambda payload: geo_validation.SOURCE_GIT_BLOB_SHA1,
+    )
+    verified = geo_validation._dataset_provenance(source)
+    assert verified["blob_verification"] == "verified"
+    assert verified["actual_git_blob_sha1"] == geo_validation.SOURCE_GIT_BLOB_SHA1
+    assert verified["source_repository"] == "google/meridian"
+
+    monkeypatch.setattr(geo_validation, "git_blob_sha1", lambda payload: "0" * 40)
+    with pytest.raises(ValueError, match="does not match the pinned Meridian revision"):
+        geo_validation._dataset_provenance(source)
