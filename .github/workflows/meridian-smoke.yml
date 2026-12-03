@@ -40,6 +40,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+
       - name: Detect model-code changes in this event
         id: model_changes
         shell: bash
@@ -71,67 +72,45 @@ jobs:
 
           echo "Files changed in this event:"
           printf '%s\n' "$CHANGED_FILES"
-          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml)
-        with:
-          python-version: "3.11"
-          cache: pip
-      - name: Install the full Meridian extra
-        if: steps.model_changes.outputs.run_model == 'true'
-        run: python -m pip install -e ".[mmm,dev]"
-      - name: Verify framework version
-        if: steps.model_changes.outputs.run_model == 'true'
-        run: python -c "import meridian; print('Google Meridian', meridian.__version__)"
-      - name: Run Bayesian MMM
-        if: steps.model_changes.outputs.run_model == 'true'
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            PROFILE="${{ inputs.profile }}"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            PROFILE="standard"
-          else
-            PROFILE="smoke"
-          fi
-          echo "Sampling profile: $PROFILE"
-          mmm-lab run --profile "$PROFILE" --output "artifacts/meridian-$PROFILE"
-      - name: Upload model, diagnostics and allocation artifacts
-        if: always() && steps.model_changes.outputs.run_model == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: meridian-model-${{ github.run_id }}
-          path: artifacts/meridian-*/
-          if-no-files-found: warn
-          retention-days: 30
-; then
+          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml)$'; then
             echo "run_model=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_model=false" >> "$GITHUB_OUTPUT"
           fi
+
       - name: Skip fit when model code is unchanged
         if: steps.model_changes.outputs.run_model != 'true'
         run: echo "No Meridian model-code change in this event; skipping the expensive fit."
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
+
       - name: Install the full Meridian extra
+        if: steps.model_changes.outputs.run_model == 'true'
         run: python -m pip install -e ".[mmm,dev]"
+
       - name: Verify framework version
+        if: steps.model_changes.outputs.run_model == 'true'
         run: python -c "import meridian; print('Google Meridian', meridian.__version__)"
+
       - name: Run Bayesian MMM
+        if: steps.model_changes.outputs.run_model == 'true'
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             PROFILE="${{ inputs.profile }}"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
             PROFILE="standard"
           else
             PROFILE="smoke"
           fi
           echo "Sampling profile: $PROFILE"
           mmm-lab run --profile "$PROFILE" --output "artifacts/meridian-$PROFILE"
+
       - name: Upload model, diagnostics and allocation artifacts
-        if: always()
+        if: always() && steps.model_changes.outputs.run_model == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: meridian-model-${{ github.run_id }}
