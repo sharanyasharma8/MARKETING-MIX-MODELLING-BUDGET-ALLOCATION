@@ -547,11 +547,30 @@ def _run_scenario(
     except Exception as exc:
         errors.append(f"Budget optimization: {type(exc).__name__}: {exc}")
 
+    health_label = (
+        str(health_summary.get("overall_status", ""))
+        .rsplit(".", maxsplit=1)[-1]
+        .strip()
+        .casefold()
+    )
+    health_passed = health_label in {"pass", "passed", "healthy", "good"}
+    convergence_passed = (
+        rhat_summary["status"] == "rhat_within_threshold"
+        and rhat_summary["parameters_over_threshold"] == 0
+        and rhat_summary["divergences"] == 0
+    )
+    decision_evidence_eligible = bool(
+        sampling.decision_grade and health_passed and convergence_passed and not errors
+    )
+
     status = "complete" if not errors else "partial"
     scenario_record = {
         **asdict(scenario),
         "scenario_id": scenario.scenario_id,
         "status": status,
+        "health_passed": health_passed,
+        "convergence_passed": convergence_passed,
+        "decision_evidence_eligible": decision_evidence_eligible,
         "errors": errors,
         "sampling_profile": profile_name,
         "decision_grade_sampling_profile": sampling.decision_grade,
@@ -702,8 +721,8 @@ def _write_analysis_report(
         [
             "## Scenario execution",
             "",
-            "| Scenario | Adstock | Lag | Saturation | ROI prior | Status | Health | Max R-hat |",
-            "|---|---:|---:|---|---|---|---|---:|",
+            "| Scenario | Adstock | Lag | Saturation | ROI prior | Status | Health | Max R-hat | Evidence eligible |",
+            "|---|---:|---:|---|---|---|---|---:|---|",
         ]
     )
     for item in scenario_results:
@@ -711,7 +730,7 @@ def _write_analysis_report(
         convergence = manifest.get("convergence", {})
         lines.append(
             "| {scenario_id} | {adstock} | {max_lag} | {saturation} | "
-            "LogNormal({loc}, {scale}) | {status} | {health} | {rhat} |".format(
+            "LogNormal({loc}, {scale}) | {status} | {health} | {rhat} | {eligible} |".format(
                 scenario_id=manifest["scenario_id"],
                 adstock=manifest["adstock"],
                 max_lag=manifest["max_lag"],
@@ -721,6 +740,7 @@ def _write_analysis_report(
                 status=manifest["status"],
                 health=manifest.get("health", {}).get("overall_status", "unknown"),
                 rhat=convergence.get("max_rhat", "not available"),
+                eligible=manifest.get("decision_evidence_eligible", False),
             )
         )
 
@@ -728,7 +748,10 @@ def _write_analysis_report(
     if run_manifest["profile"] == "smoke":
         lines.append("No channel robustness conclusion is drawn from smoke-sampled posterior results.")
     elif stability.empty:
-        lines.append("No channel-level ranking/allocation comparison was available from the completed runs.")
+        lines.append(
+            "No scenario met the standard-sampling, Meridian-health and convergence acceptance gate; "
+            "no channel robustness classification is emitted."
+        )
     else:
         lines.extend(
             [
@@ -899,15 +922,20 @@ def run_sensitivity_analysis(
         else:
             frame_to_write.to_csv(output / filename, index=False)
 
+    eligible_scenarios = {
+        item["manifest"]["scenario_id"]
+        for item in results
+        if item["manifest"].get("decision_evidence_eligible", False)
+    }
     stable_roi = (
-        roi.loc[roi["scenario_status"].eq("complete")].copy()
-        if not roi.empty and "scenario_status" in roi.columns
-        else roi
+        roi.loc[roi["scenario_id"].isin(eligible_scenarios)].copy()
+        if not roi.empty
+        else pd.DataFrame()
     )
     stable_allocations = (
-        allocations.loc[allocations["scenario_status"].eq("complete")].copy()
-        if not allocations.empty and "scenario_status" in allocations.columns
-        else allocations
+        allocations.loc[allocations["scenario_id"].isin(eligible_scenarios)].copy()
+        if not allocations.empty
+        else pd.DataFrame()
     )
     stability = _stability_table(stable_roi, stable_allocations)
     if stability.empty:
@@ -925,6 +953,9 @@ def run_sensitivity_analysis(
         "scenario_count": len(scenarios),
         "completed_scenarios": sum(item["manifest"]["status"] == "complete" for item in results),
         "partial_scenarios": sum(item["manifest"]["status"] == "partial" for item in results),
+        "decision_evidence_eligible_scenarios": sum(
+            item["manifest"].get("decision_evidence_eligible", False) for item in results
+        ),
         "failed_scenarios": failed,
         "panel_sha256": panel_hash,
         "source_commit": SOURCE_COMMIT,
