@@ -26,10 +26,10 @@ FINGERPRINT_COLUMNS = tuple(REQUIRED_COLUMNS)
 # comparison handoff. Its archived manifest records the immutable source blob and
 # panel dimensions, but predates publication of the canonical panel SHA-256.
 PRIMARY_MODEL_REFERENCE: dict[str, Any] = {
-    "run_id": 47153400053,
+    "run_id": 47153434057,
     "run_url": (
         "https://github.com/sharanyasharma8/"
-        "MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153400053"
+        "MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057"
     ),
     "branch": "account-2/meridian-runtime",
     "commit": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
