@@ -1,0 +1,73 @@
+# Account 4 — Standard-run allocation evidence review
+
+**Disposition: `review_required`.** The existing allocation audit ran successfully. This is not model approval or a business recommendation.
+
+## Evidence and provenance
+
+- Standard Meridian workflow [run 47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057), completed successfully.
+- Model commit: `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`.
+- Artifact `meridian-model-47153434057`, ID `15753848694`; SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`.
+- Google Meridian 2.2.2; standard profile: 4 chains, 1,000 adaptation, 500 burn-in and 1,000 retained draws per chain, 500 prior draws, seed 2026.
+- Dataset `google/meridian`, commit `4229a279581b11ee09ad6f616324f90778480a25`, source blob SHA-1 `855e25fe5f76cc895d458f456f7a1d45ba5d87b8`; 6,240 rows, 40 geographies, 156 weeks, 2021-01-25–2024-01-15.
+- Canonical panel fingerprint (the geo runner's REQUIRED_COLUMNS order, geo/time sort, ISO dates and 17-significant-digit float convention): SHA-256 `371cab56d9dfe88d05a2a30e6ac0ee9b3c3cdefebd083b0f016ef72d370fa2dc`.
+- Audit API source: `audit_allocation()` from [PR #3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3), commit `ab12da7f69926f90c832e01c8ddf5b6d5055d982`, file blob `69d3fc6cb5fb198b20515dcc63f3d02a3d991356`. PR #3 is still open and unmerged; this review executed that source snapshot without duplicating the module.
+
+## Inputs and constraints
+
+Inputs were `budget_nonoptimized.csv`, `budget_optimized.csv`, `analyzer_summary_metrics.csv`, and the pinned historical panel. The panel slice matches the manifest's inclusive optimization window, 2021-01-25–2023-10-16: 5,720 geo-week records aggregated across 40 geographies into 143 weekly channel-total rows. Weekly spend inputs were rounded to cents before passing to the API; the existing audit computes min/max, q05/q95 and reconciliation from these totals.
+
+The manifest records fixed-budget optimization, per-channel 70%–130% spend bounds (±30%), and Meridian 2.2.2 grid `gtol=0.0001`. The audit's grid rounding unit is $100,000.
+
+## Results
+
+- Baseline/nonoptimized total: **$198.70M**
+- Optimized total: **$198.70M**
+- Budget delta: **$0 (0.000%)**; within the 0.5% tolerance.
+- All five channels pass the supplied ±30% bound after Meridian optimizer-grid rounding.
+- All five optimized average weekly spends remain within the historical q05–q95 support.
+- Audit status: **`review_required`**, with **10 warnings**.
+
+| Channel | Nonoptimized | Optimized | Spend change | Share change | Bound | Weekly support |
+|---|---:|---:|---:|---:|---|---|
+| Channel0 | $36.70M | $41.70M | +13.62% | +2.52 pp | Pass | Within q05–q95 |
+| Channel1 | $28.10M | $24.30M | -13.52% | -1.91 pp | Pass | Within q05–q95 |
+| Channel2 | $10.60M | $13.80M | +30.19% | +1.61 pp | Pass* | Within q05–q95 |
+| Channel3 | $79.90M | $62.50M | -21.78% | -8.76 pp | Pass | Within q05–q95 |
+| Channel4 | $43.40M | $56.40M | +29.95% | +6.54 pp | Pass | Within q05–q95 |
+
+*Channel2's export is +30.19%, but Meridian 2.2.2 rounds the raw $13.78M upper bound to $13.80M on its $100,000 optimizer grid. The audit records both raw and rounded bounds; the $13.80M export is within the rounded bound.
+
+The baseline spend-weighted mROI point estimate is 0.8185 for the receiving channels (Channel0/2/4) versus 0.4580 for the funding channels (Channel1/3). This directional screen supports the reallocation only under baseline point estimates; it is not a joint-posterior optimality test.
+
+### Posterior uncertainty
+
+These are **baseline posterior ROI/mROI summaries**, not optimized-allocation credible intervals:
+
+| Channel | ROI mean [90% interval] | mROI mean [90% interval] |
+|---|---:|---:|
+| Channel0 | 1.289 [0.349, 2.693] | 0.621 [0.139, 1.366] |
+| Channel1 | 0.981 [0.264, 2.152] | 0.485 [0.112, 1.091] |
+| Channel2 | 1.512 [0.585, 2.733] | 0.847 [0.299, 1.581] |
+| Channel3 | 0.905 [0.321, 1.695] | 0.448 [0.139, 0.855] |
+| Channel4 | 1.812 [0.518, 3.483] | 0.877 [0.220, 1.654] |
+
+All ten intervals are positive, but each ROI and mROI interval width is at least as large as its absolute mean. The ten audit warnings are therefore uncertainty-width warnings (one ROI and one mROI per channel). The optimizer exports do not contain draw-level optimized-allocation intervals; none are claimed here.
+
+The audit's feasibility-only scenario checks show the current proposal passes ±30% and ±50% bounds, fails ±15% bounds for Channel2/3/4, and an equal-weight allocation fails for Channel1/2/3. No scenario reruns Meridian or forecasts alternative returns.
+
+## Model and causal limitations
+
+The standard run's ModelReviewer status was `PASS` with reviews required; its goodness-of-fit check was `REVIEW`, national temporal Test R² was -4.875208, and it recorded 62 divergent transitions (1.55% of 4,000 retained draws). The panel is simulated. Predictive fit and this allocation review do not identify causal media effects or justify a live budget decision. No-flag results are not approval.
+
+## Geographic holdout execution status
+
+The deterministic split is 32/8 with seed 2026. Held-out geographies: `Geo0, Geo11, Geo14, Geo20, Geo21, Geo24, Geo3, Geo34`. Training geographies: `Geo1, Geo10, Geo12, Geo13, Geo15, Geo16, Geo17, Geo18, Geo19, Geo2, Geo22, Geo23, Geo25, Geo26, Geo27, Geo28, Geo29, Geo30, Geo31, Geo32, Geo33, Geo35, Geo36, Geo37, Geo38, Geo39, Geo4, Geo5, Geo6, Geo7, Geo8, Geo9`.
+
+The exact Meridian 2.2.2 source at tag `v2.2.2` was checked: `GeoHoldoutSpec` accepts `geos` plus `date_ranges`; `HoldoutSpec` accepts a sequence of `GeoHoldoutSpec` or a sequence of global `DateRange`, and those sequence forms are mutually exclusive. The implementation uses one `HoldoutSpec(spec=[GeoHoldoutSpec(...)])` over the full 2021-01-25–2024-01-15 window. This is separate from the primary model's global 13-week temporal holdout and in-sample fit.
+
+**No geographic MCMC was run.** The available interpreter is Python 3.13.5, outside the project's supported 3.11/3.12 versions, and Meridian is not installed there. CI mocks the Meridian API and does not produce posterior results. Therefore geographic Test metrics and geographic convergence diagnostics remain unavailable; this work does not claim the geographic generalization outcome is assessed.
+
+## Integration dependencies
+
+- PR #3 (allocation audit) and PR #1 (Account 2 Meridian runtime) remain open and unmerged.
+- No Account 1 post-fit runner branch was visible during review. No CLI ownership, `reporting.py`, `governance.py`, `review_pipeline.py`, or `pyproject.toml` files were changed.
