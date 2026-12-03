@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.metadata
 import json
 from collections.abc import Sequence
@@ -14,6 +15,7 @@ import pandas as pd
 from mmm_decision_lab.config import (
     CHANNELS,
     CONTROL_COLUMNS,
+    DATASET_URL,
     DEFAULT_MAX_LAG_WEEKS,
     EXPECTED_GEOS,
     EXPECTED_WEEKS,
@@ -24,10 +26,14 @@ from mmm_decision_lab.config import (
     PROFILES,
     REQUIRED_COLUMNS,
     REVENUE_PER_KPI_COLUMN,
+    SOURCE_COMMIT,
+    SOURCE_GIT_BLOB_SHA1,
+    SOURCE_PATH,
+    SOURCE_REPOSITORY,
     SPEND_COLUMNS,
     TIME_COLUMN,
 )
-from mmm_decision_lab.data import download_dataset, load_dataset
+from mmm_decision_lab.data import download_dataset, git_blob_sha1, load_dataset
 from mmm_decision_lab.meridian_model import _meridian_imports, build_meridian_input
 
 MERIDIAN_VERSION = "2.2.2"
@@ -138,6 +144,54 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, default=_json_default, allow_nan=False),
                     encoding="utf-8")
+
+
+def _panel_fingerprint(frame: pd.DataFrame) -> dict[str, Any]:
+    """Hash the exact normalized panel in a stable column and row order."""
+    canonical = frame.loc[:, list(REQUIRED_COLUMNS)].copy()
+    canonical = canonical.sort_values([GEO_COLUMN, TIME_COLUMN]).reset_index(drop=True)
+    canonical[TIME_COLUMN] = pd.to_datetime(canonical[TIME_COLUMN]).dt.strftime("%Y-%m-%d")
+    payload = canonical.to_csv(
+        index=False,
+        lineterminator="\n",
+        float_format="%.17g",
+        na_rep="<NA>",
+    ).encode("utf-8")
+    return {
+        "algorithm": "sha256(canonical UTF-8 CSV; REQUIRED_COLUMNS order; geo/time sort)",
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "row_count": int(len(canonical)),
+        "columns": list(REQUIRED_COLUMNS),
+    }
+
+
+def _dataset_provenance(dataset_path: str | Path | None) -> dict[str, Any]:
+    """Record the pinned upstream source and verify a supplied raw CSV when possible."""
+    result: dict[str, Any] = {
+        "source_repository": SOURCE_REPOSITORY,
+        "source_commit": SOURCE_COMMIT,
+        "source_path": SOURCE_PATH,
+        "source_url": DATASET_URL,
+        "source_blob_sha1": SOURCE_GIT_BLOB_SHA1,
+        "local_dataset_path": str(dataset_path) if dataset_path is not None else None,
+        "actual_git_blob_sha1": None,
+        "blob_verification": "not_verified_dataframe_input",
+    }
+    if dataset_path is None:
+        return result
+
+    path = Path(dataset_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Dataset source file not found for provenance: {path}")
+    actual_sha = git_blob_sha1(path.read_bytes())
+    result["actual_git_blob_sha1"] = actual_sha
+    if actual_sha != SOURCE_GIT_BLOB_SHA1:
+        raise ValueError(
+            "Dataset source blob does not match the pinned Meridian revision: "
+            f"expected {SOURCE_GIT_BLOB_SHA1}, received {actual_sha}."
+        )
+    result["blob_verification"] = "verified"
+    return result
 
 
 def _to_frame(value: Any) -> pd.DataFrame:
@@ -319,11 +373,14 @@ def _health(reviewer_module: Any, model: Any, output: Path) -> dict[str, Any]:
 
 
 def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
-                       profile_name: str = "standard", seed: int = DEFAULT_SEED) -> dict[str, Any]:
+                       profile_name: str = "standard", seed: int = DEFAULT_SEED,
+                       dataset_path: str | Path | None = None) -> dict[str, Any]:
     """Fit a single 32/8 geography holdout and save a separate manifest/report."""
     if profile_name not in PROFILES:
         raise ValueError(f"Unknown sampling profile: {profile_name}")
     data = validate_geographic_panel(frame)
+    dataset_source = _dataset_provenance(dataset_path)
+    panel_fingerprint = _panel_fingerprint(data)
     geos = sorted(data[GEO_COLUMN].unique().tolist())
     training, heldout = select_geo_split(geos, seed=seed, holdout_count=HOLDOUT_COUNT)
     if len(training) != 32 or len(heldout) != HOLDOUT_COUNT or set(training) & set(heldout):
@@ -345,6 +402,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     manifest: dict[str, Any] = {
         "assessment_type": "geographic_generalisation_holdout", "run_status": "initialized",
         "profile": profile_name, "profile_is_decision_grade": sampling.decision_grade,
+        "dataset_source": dataset_source,
         "sampling": {"chains": sampling.chains, "adapt_draws_per_chain": sampling.adapt,
                      "burnin_draws_per_chain": sampling.burnin, "kept_draws_per_chain": sampling.draws,
                      "prior_draws": sampling.prior_draws, "sampling_seed": int(seed)},
@@ -355,7 +413,8 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             "overlap_count": 0,
         },
         "input_panel": {"geo_count": len(geos), "week_count": len(dates), "row_count": len(data),
-                        "start_date": start, "end_date": end, "time_coverage": "full input period inclusive"},
+                        "start_date": start, "end_date": end, "time_coverage": "full input period inclusive",
+                        "panel_fingerprint": panel_fingerprint},
         "meridian": {
             "version_pin": MERIDIAN_VERSION, "runtime_version": version or "not installed/detected",
             "settings_reference": "src/mmm_decision_lab/meridian_model.py",
@@ -480,7 +539,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         download_dataset(args.data, force=args.force_data)
     frame = load_dataset(args.data, parquet_cache=args.parquet_cache)
     run_dir = args.output_root / f"geo-holdout-{args.profile}-seed-{args.seed}"
-    report = run_geo_validation(frame, run_dir, profile_name=args.profile, seed=args.seed)
+    report = run_geo_validation(
+        frame, run_dir, profile_name=args.profile, seed=args.seed, dataset_path=args.data
+    )
     print(json.dumps({"run_status": "completed", "output_dir": str(run_dir),
                       "training_count": report["training_geographies"]["count"],
                       "heldout_count": report["heldout_geographies"]["count"],
