@@ -1,0 +1,306 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from mmm_decision_lab import sensitivity
+from mmm_decision_lab.config import CHANNELS
+
+
+def test_sensitivity_matrix_is_one_factor_at_a_time() -> None:
+    scenarios = sensitivity.build_sensitivity_matrix()
+    assert len(scenarios) == 7
+    reference = scenarios[0]
+    assert (reference.adstock, reference.max_lag, reference.saturation) == (
+        "geometric",
+        8,
+        "hill",
+    )
+    assert reference.prior == sensitivity.DEFAULT_ROI_PRIOR
+
+    expected = {
+        "binomial_lag8_hill_default_prior": {"adstock"},
+        "geometric_lag4_hill_default_prior": {"max_lag"},
+        "geometric_lag12_hill_default_prior": {"max_lag"},
+        "geometric_lag8_no_saturation_default_prior": {"saturation"},
+        "geometric_lag8_hill_lower_centre_prior": {"prior"},
+        "geometric_lag8_hill_wider_prior": {"prior"},
+    }
+    for scenario in scenarios[1:]:
+        changed = set()
+        if scenario.adstock != reference.adstock:
+            changed.add("adstock")
+        if scenario.max_lag != reference.max_lag:
+            changed.add("max_lag")
+        if scenario.saturation != reference.saturation:
+            changed.add("saturation")
+        if scenario.prior != reference.prior:
+            changed.add("prior")
+        assert changed == expected[scenario.scenario_id]
+
+
+def test_matrix_covers_required_lags_and_shapes() -> None:
+    scenarios = sensitivity.build_sensitivity_matrix()
+    assert {scenario.adstock for scenario in scenarios} == {"geometric", "binomial"}
+    assert {scenario.max_lag for scenario in scenarios} == {4, 8, 12}
+    assert {scenario.saturation for scenario in scenarios} == {"hill", "none"}
+    assert {scenario.prior.name for scenario in scenarios} == {
+        "default",
+        "lower_centre",
+        "wider",
+    }
+
+
+def _summary_fixture() -> pd.DataFrame:
+    rows = []
+    for index, channel in enumerate(CHANNELS):
+        for distribution, offset in (("prior", 0.0), ("posterior", 0.2 + index * 0.1)):
+            for metric, bump in (("mean", 0.0), ("ci_lo", -0.5), ("ci_hi", 0.5)):
+                rows.append(
+                    {
+                        "channel": channel,
+                        "metric": metric,
+                        "distribution": distribution,
+                        "roi": 1.0 + offset + bump,
+                        "mroi": 0.8 + offset + bump,
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def test_channel_metrics_include_interval_movement_and_ranks() -> None:
+    scenario = sensitivity.build_sensitivity_matrix()[0]
+    result = sensitivity._channel_metrics(_summary_fixture(), scenario)
+    assert len(result) == len(CHANNELS)
+    first = result.loc[result["channel"] == CHANNELS[0]].iloc[0]
+    assert first["prior_roi_mean"] == pytest.approx(1.0)
+    assert first["posterior_roi_mean"] == pytest.approx(1.2)
+    assert first["roi_prior_to_posterior_shift"] == pytest.approx(0.2)
+    assert first["roi_prior_ci_width"] == pytest.approx(1.0)
+    assert first["roi_posterior_ci_width"] == pytest.approx(1.0)
+    assert first["roi_ci_width_change_pct"] == pytest.approx(0.0)
+    assert first["roi_rank"] == len(CHANNELS)
+
+
+def test_stability_table_flags_material_rank_or_allocation_movement() -> None:
+    roi = pd.DataFrame(
+        [
+            {"scenario_id": "a", "channel": "Channel0", "posterior_roi_mean": 5, "posterior_mroi_mean": 4, "roi_rank": 1, "mroi_rank": 1},
+            {"scenario_id": "b", "channel": "Channel0", "posterior_roi_mean": 2, "posterior_mroi_mean": 1, "roi_rank": 3, "mroi_rank": 2},
+        ]
+    )
+    allocations = pd.DataFrame(
+        [
+            {"scenario_id": "a", "channel": "Channel0", "allocation_share": 0.40, "allocation_rank": 1},
+            {"scenario_id": "b", "channel": "Channel0", "allocation_share": 0.52, "allocation_rank": 1},
+        ]
+    )
+    result = sensitivity._stability_table(roi, allocations)
+    assert result.loc[0, "roi_rank_range"] == pytest.approx(2.0)
+    assert result.loc[0, "allocation_share_range"] == pytest.approx(0.12)
+    assert result.loc[0, "stability_label"] == "sensitive"
+
+
+def test_data_fingerprint_is_independent_of_input_row_order(panel) -> None:
+    assert sensitivity._data_fingerprint(panel) == sensitivity._data_fingerprint(
+        panel.sample(frac=1.0, random_state=4)
+    )
+
+
+class FakeRhatDataset:
+    data_vars = {"beta_m": np.asarray([1.00, 1.02])}
+
+    def __getitem__(self, key):
+        return self.data_vars[key]
+
+    def to_dataframe(self):
+        return pd.DataFrame({"beta_m": [1.00, 1.02]})
+
+
+class FakeArviz:
+    @staticmethod
+    def rhat(inference_data, method):
+        assert method == "rank"
+        return FakeRhatDataset()
+
+
+class FakeModel:
+    instances = []
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.inference_data = SimpleNamespace(
+            sample_stats={"diverging": np.asarray([[False, False], [False, False]])}
+        )
+        self.prior_call = None
+        self.posterior_call = None
+        self.__class__.instances.append(self)
+
+    def sample_prior(self, n_draws, seed):
+        self.prior_call = (n_draws, seed)
+
+    def sample_posterior(self, **kwargs):
+        self.posterior_call = kwargs
+
+
+class FakeMediaSummary:
+    def __init__(self, model, **kwargs):
+        self.selected_times = kwargs["selected_times"]
+        self.confidence_level = kwargs["confidence_level"]
+
+    def get_paid_summary_metrics(self, aggregate_times):
+        assert aggregate_times is True
+        return _summary_fixture()
+
+    def summary_table(self, **kwargs):
+        return pd.DataFrame(
+            {"channel": list(CHANNELS), "formatted_roi": ["1.0"] * len(CHANNELS)}
+        )
+
+
+class FakeDiagnostics:
+    def __init__(self, model):
+        self.model = model
+
+    def predictive_accuracy_table(self):
+        return pd.DataFrame({"split": ["train", "test"], "rmse": [2.0, 3.0]})
+
+
+class FakeReviewerResult:
+    overall_status = "WARN"
+    summary_message = "Synthetic test health status."
+    health_score = 75.0
+    checks_status = {"convergence": "WARN"}
+    channel_calibration_status = {}
+
+
+class FakeReviewer:
+    def __init__(self, model):
+        self.model = model
+
+    def run(self):
+        return FakeReviewerResult()
+
+
+class FakeOptimizer:
+    def __init__(self, model):
+        self.model = model
+
+    def optimize(self, **kwargs):
+        assert kwargs["fixed_budget"] is True
+        assert kwargs["end_date"] == "2023-07-03"
+        spend = np.arange(1, len(CHANNELS) + 1, dtype=float)
+        frame = pd.DataFrame(
+            {
+                "channel": list(CHANNELS),
+                "spend": spend,
+                "pct_of_spend": spend / spend.sum(),
+            }
+        )
+        return SimpleNamespace(optimized_data=frame, nonoptimized_data=frame)
+
+
+class FakeSpec:
+    @staticmethod
+    def DateRange(**kwargs):
+        return kwargs
+
+    @staticmethod
+    def HoldoutSpec(**kwargs):
+        return kwargs
+
+    @staticmethod
+    def ModelSpec(**kwargs):
+        return kwargs
+
+
+class FakePrior:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+def _fake_components():
+    return SimpleNamespace(
+        arviz=FakeArviz(),
+        tfp_jax=SimpleNamespace(
+            distributions=SimpleNamespace(LogNormal=lambda *args, **kwargs: (args, kwargs))
+        ),
+        constants=SimpleNamespace(ROI_M="roi_m"),
+        optimizer=SimpleNamespace(BudgetOptimizer=FakeOptimizer),
+        visualizer=SimpleNamespace(
+            MediaSummary=FakeMediaSummary,
+            ModelDiagnostics=FakeDiagnostics,
+        ),
+        reviewer=SimpleNamespace(ModelReviewer=FakeReviewer),
+        data_frame_input_data_builder=object(),
+        model=SimpleNamespace(Meridian=FakeModel),
+        prior_distribution=SimpleNamespace(PriorDistribution=FakePrior),
+        spec=FakeSpec,
+    )
+
+
+def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_path, monkeypatch) -> None:
+    FakeModel.instances.clear()
+    monkeypatch.setattr(sensitivity, "_load_meridian_components", _fake_components)
+    monkeypatch.setattr(
+        sensitivity,
+        "build_meridian_input",
+        lambda frame, builder: {"rows": len(frame)},
+    )
+
+    selected = [scenario.scenario_id for scenario in sensitivity.build_sensitivity_matrix()]
+    result = sensitivity.run_sensitivity_analysis(
+        panel,
+        tmp_path,
+        profile_name="smoke",
+        holdout_weeks=5,
+        seed=41,
+        scenario_ids=selected,
+    )
+
+    assert result["manifest"]["scenario_count"] == 7
+    assert result["manifest"]["holdout_start"] == "2023-07-10"
+    assert result["manifest"]["holdout_end"] == "2023-08-07"
+    assert result["manifest"]["training_end"] == "2023-07-03"
+    assert result["manifest"]["seed"] == 41
+    assert result["manifest"]["completed_scenarios"] == 7
+    assert result["manifest"]["decision_evidence_eligible_scenarios"] == 0
+    assert result["stability"].empty
+    assert all(
+        not item["manifest"]["decision_evidence_eligible"]
+        for item in result["scenario_results"]
+    )
+    assert all(model.prior_call == (200, 41) for model in FakeModel.instances)
+    assert all(model.posterior_call["seed"] == 41 for model in FakeModel.instances)
+    assert all(
+        model.kwargs["model_spec"]["holdout"]["spec"][0]["start_date"] == "2023-07-10"
+        for model in FakeModel.instances
+    )
+    assert {model.kwargs["model_spec"]["max_lag"] for model in FakeModel.instances} == {4, 8, 12}
+    assert {
+        model.kwargs["model_spec"]["adstock_decay_spec"] for model in FakeModel.instances
+    } == {"geometric", "binomial"}
+    assert {
+        model.kwargs["model_spec"]["saturation_spec"] for model in FakeModel.instances
+    } == {"hill", "none"}
+    assert len(result["roi_metrics"]) == 7 * len(CHANNELS)
+    assert len(result["allocations"]) == 7 * len(CHANNELS)
+    assert "Smoke-only evidence" in (tmp_path / "sensitivity_report.md").read_text()
+    assert (tmp_path / "sensitivity_matrix.csv").exists()
+    assert (tmp_path / "sensitivity_ranking_stability.csv").exists()
+    for scenario_id in selected:
+        assert (tmp_path / "scenarios" / scenario_id / "scenario_manifest.json").exists()
+        assert (tmp_path / "scenarios" / scenario_id / "channel_roi_mroi.csv").exists()
+
+
+def test_unknown_scenario_id_is_rejected(panel, tmp_path) -> None:
+    with pytest.raises(ValueError, match="Unknown scenario IDs"):
+        sensitivity.run_sensitivity_analysis(panel, tmp_path, scenario_ids=["not-a-real-scenario"])
+
+
+def test_holdout_must_leave_training_weeks(panel, tmp_path) -> None:
+    with pytest.raises(ValueError, match="shorter than the available history"):
+        sensitivity.run_sensitivity_analysis(panel, tmp_path, holdout_weeks=32)
