@@ -1,0 +1,78 @@
+# Meridian runtime and sampling guide
+
+## Runtime contract
+
+The Bayesian pipeline uses Google Meridian 2.2.2 on Python 3.11 or 3.12. Install the optional modelling and development dependencies with:
+
+\`\`\`bash
+python -m pip install -e ".[mmm,dev]"
+\`\`\`
+
+The package pins \`google-meridian[schema]==2.2.2\`. Meridian's JAX backend is used for prior and posterior sampling. The GitHub Actions Meridian workflow currently runs on \`ubuntu-latest\`; it does not provision a GPU. CPU execution can take substantially longer than published GPU examples, and sampling memory depends on the model's number of geographies, channels, parameters, chains and retained draws.
+
+## Sampling profiles
+
+The exact values are defined in \`src/mmm_decision_lab/config.py\`. Adaptation, burn-in and retained draws are per chain.
+
+| Setting | Smoke | Standard |
+|---|---:|---:|
+| Chains | 2 | 4 |
+| Adapt draws per chain | 100 | 1,000 |
+| Burn-in draws per chain | 100 | 500 |
+| Retained posterior draws per chain | 200 | 1,000 |
+| Prior draws | 200 | 500 |
+| Decision-grade profile flag | false | true |
+
+Smoke is only a plumbing check. Its low draw count is not evidence of convergence, stable ROI or decision-grade budget recommendations. Standard is the full configured profile, not an automatic approval gate. Its current GitHub Actions job timeout is 180 minutes. A timeout, out-of-memory termination or sampling exception must be reported as a failed/incomplete run rather than as a model result.
+
+Run locally with:
+
+\`\`\`bash
+mmm-lab run --profile smoke
+mmm-lab run --profile standard
+\`\`\`
+
+The separate GitHub Actions workflow is named **Meridian model fit**. It accepts a \`smoke\` or \`standard\` profile through \`workflow_dispatch\`. The pull-request event uses the standard profile so the full sampler can be exercised against the proposed runtime branch; a push to \`main\` continues to use smoke.
+
+## Training, holdout and optimization boundary
+
+The source panel has 156 weekly observations for each of 40 simulated geographies. The runtime resolves the final \`holdout_weeks\` (13 by default) from the sorted, consecutive weekly timeline and records exact dates in the run manifest.
+
+Meridian's deterministic \`HoldoutSpec(DateRange)\` uses inclusive date bounds and excludes the holdout KPI observations from the model likelihood. The media series in the holdout remains available because it contributes to the adstock context; that is a Meridian requirement, not use of the holdout KPI for fitting. The generated predictive-accuracy table distinguishes the training and held-out evaluation sets.
+
+Budget optimization is a separate step and uses only the dates from the first training week through the final training week. The held-out final 13 weeks are not included in the optimizer's \`start_date\` / \`end_date\` window. The run manifest records both boundaries, the holdout size, and the fact that holdout KPI values are excluded from the likelihood.
+
+The optimizer uses a fixed total budget. A \`spend_constraint\` of 0.30 means each paid-media channel is constrained to 70%–130% of its historical allocation within the chosen training window. This is a configured scenario constraint, not evidence that all points inside the feasible range are empirically supported.
+
+## Outputs to inspect
+
+A completed run writes files beneath the selected output directory. Important evidence includes:
+
+| Artifact | What it contains |
+|---|---|
+| \`meridian_model.binpb\` | Serialized input data, model specification and fitted inference data |
+| \`model_health.html\`, \`model_health.json\` | Meridian reviewer report, overall status, health score, individual checks and channel calibration flags |
+| \`posterior_summary.csv\` | Numeric parameter means, uncertainty intervals, Monte Carlo errors, effective sample sizes and R-hat |
+| \`rhat_by_parameter.csv\`, \`posterior_diagnostics.json\` | Numeric R-hat summary, chain/draw counts and sampler divergence counts/rates |
+| \`rhat_diagnostics.html\` | Meridian's R-hat plot, when the framework can generate it |
+| \`predictive_accuracy.csv\`, \`analyzer_predictive_accuracy.csv\` | Predictive accuracy metrics, including train/test evaluation sets when present |
+| \`prior_posterior_roi.html\` | Prior and posterior ROI distributions |
+| \`response_curves.html\`, \`response_curves.csv\` | Posterior response curves and associated ROI data |
+| \`adstock_decay.html\`, \`adstock_decay.csv\` | Geometric adstock decay summaries |
+| \`hill_saturation_*.html\`, \`hill_curves.csv\` | Hill saturation curves and tabular summaries |
+| \`channel_summary.csv\`, \`roi_by_channel.html\`, \`roi_vs_mroi.html\` | Contribution, ROI and marginal ROI summaries |
+| \`budget_optimization.html\`, \`budget_optimized.csv\`, \`budget_nonoptimized.csv\` | Constrained training-window allocation and baseline scenario |
+
+The numeric posterior summaries are produced from the actual inference data. R-hat values above 1.01 or 1.05 are exposed as counts for review, not converted into an approval flag. If Meridian refuses to create its R-hat plot because sampling did not converge, the runtime records the exception in \`rhat_plot_unavailable.json\` and retains the numeric posterior diagnostics; unrelated plotting exceptions still fail the run.
+
+## Review and interpretation
+
+1. Confirm the sampling profile, seed, chain count, adaptation/burn-in/kept draws and exact holdout/optimization dates in \`run_manifest.json\`.
+2. Read the complete \`model_health.json\` status and check map, then compare it with Meridian's HTML health card. A health score is a diagnostic summary, not a model-use approval.
+3. Review maximum and per-parameter R-hat, effective sample sizes, Monte Carlo errors and divergent transitions. A successful process exit does not establish convergence.
+4. Inspect training and held-out predictive accuracy separately. Predictive accuracy is not causal validation.
+5. Inspect prior/posterior movement and uncertainty for ROI, response curves, Hill saturation and adstock. Do not infer robust channel ranking from posterior means alone.
+6. Inspect optimizer ranges and the distance between proposed spend and historically observed support. Treat the allocation as a scenario conditional on model assumptions.
+7. Preserve the generated model file and full Actions artifact for traceability. Never replace missing run output with hand-entered metrics.
+
+No experimental lift-test calibration is supplied. The source data are simulated, so the resulting contribution, ROI, mROI and budget allocation are methodological outputs for the simulated panel only. They are not real advertiser outcomes, causal proof, production recommendations or evidence of model approval.
