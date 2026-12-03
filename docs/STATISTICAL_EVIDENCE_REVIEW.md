@@ -29,6 +29,7 @@ The run uses the `standard` profile selected for pull-request events by `.github
 | Burn-in draws per chain | 500 |
 | Retained posterior draws per chain | 1,000 |
 | Prior draws | 500 |
+| Configured decision-grade profile flag | true (configuration only; not an approval) |
 | Seed | 2026 |
 | Adstock | Geometric |
 | Saturation | Hill |
@@ -48,7 +49,7 @@ The runtime creates an inclusive Meridian `HoldoutSpec` for the final 13 weeks. 
 - `start_date=windows["start_date"]`
 - `end_date=windows["training_end"]`
 
-The prior smoke manifest recorded `optimization_start=2021-01-25` and `optimization_end=2023-10-16`. Code inspection confirms that the final 13 holdout weeks are not passed into the optimizer. The standard run's actual manifest and output inventory still need inspection when its artifact becomes available.
+The prior smoke manifest recorded `optimization_start=2021-01-25` and `optimization_end=2023-10-16`. Code inspection confirms that the final 13 holdout weeks are not passed into the optimizer. The standard run's actual manifest and output inventory still need inspection when its artifact becomes available. Its actual wall-clock runtime cannot yet be reported because the workflow has not completed; the current in-progress elapsed time is not a final model runtime.
 
 ## 2. Previous smoke run — diagnostic reference, not standard evidence
 
