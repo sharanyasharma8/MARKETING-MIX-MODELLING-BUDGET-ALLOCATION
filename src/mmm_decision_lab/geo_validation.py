@@ -4,17 +4,28 @@ from __future__ import annotations
 import argparse
 import importlib.metadata
 import json
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from mmm_decision_lab.config import (
-    CHANNELS, CONTROL_COLUMNS, DEFAULT_MAX_LAG_WEEKS, EXPECTED_GEOS,
-    EXPECTED_WEEKS, GEO_COLUMN, MEDIA_COLUMNS, NON_MEDIA_TREATMENTS,
-    ORGANIC_MEDIA_COLUMNS, PROFILES, REQUIRED_COLUMNS, REVENUE_PER_KPI_COLUMN,
-    SPEND_COLUMNS, TIME_COLUMN,
+    CHANNELS,
+    CONTROL_COLUMNS,
+    DEFAULT_MAX_LAG_WEEKS,
+    EXPECTED_GEOS,
+    EXPECTED_WEEKS,
+    GEO_COLUMN,
+    MEDIA_COLUMNS,
+    NON_MEDIA_TREATMENTS,
+    ORGANIC_MEDIA_COLUMNS,
+    PROFILES,
+    REQUIRED_COLUMNS,
+    REVENUE_PER_KPI_COLUMN,
+    SPEND_COLUMNS,
+    TIME_COLUMN,
 )
 from mmm_decision_lab.data import download_dataset, load_dataset
 from mmm_decision_lab.meridian_model import _meridian_imports, build_meridian_input

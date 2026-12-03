@@ -8,9 +8,18 @@ import pytest
 
 import mmm_decision_lab.geo_validation as geo_validation
 from mmm_decision_lab.config import (
-    CHANNELS, CONTROL_COLUMNS, EXPECTED_GEOS, EXPECTED_WEEKS, GEO_COLUMN,
-    MEDIA_COLUMNS, NON_MEDIA_TREATMENTS, ORGANIC_MEDIA_COLUMNS, REQUIRED_COLUMNS,
-    REVENUE_PER_KPI_COLUMN, SPEND_COLUMNS, TIME_COLUMN,
+    CHANNELS,
+    CONTROL_COLUMNS,
+    EXPECTED_GEOS,
+    EXPECTED_WEEKS,
+    GEO_COLUMN,
+    MEDIA_COLUMNS,
+    NON_MEDIA_TREATMENTS,
+    ORGANIC_MEDIA_COLUMNS,
+    REQUIRED_COLUMNS,
+    REVENUE_PER_KPI_COLUMN,
+    SPEND_COLUMNS,
+    TIME_COLUMN,
 )
 
 
@@ -126,7 +135,7 @@ class FakeInferenceData:
 FakeSpec.ModelSpec = FakeModelSpec
 
 class FakeModel:
-    instances: list["FakeModel"] = []
+    instances: list[FakeModel] = []
     fail_sampling = False
     last_split: tuple[list[str], list[str]] = ([], [])
 
