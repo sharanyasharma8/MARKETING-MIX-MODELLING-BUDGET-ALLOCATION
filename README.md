@@ -85,6 +85,11 @@ A smoke profile exists only for plumbing checks. Its posterior estimates are mar
 
 The default optimizer preserves the historical total paid-media budget and constrains each paid channel to 70%–130% of its historical allocation. The optimization window ends before the final holdout, so the reserved evaluation period is not used to set the recommended mix. This is an explicit extrapolation guardrail, not proof that every feasible spend point is supported by data.
 
+
+### Bayesian model workflow
+
+The separate **Meridian model fit** workflow runs a short smoke-profile posterior after changes to the model pipeline. To run the full four-chain standard profile, open GitHub Actions → Meridian model fit → Run workflow and select `standard`. The full run is compute-intensive and its health/convergence outputs must be reviewed before interpreting ROI or allocation. Workflow artifacts contain the generated HTML, CSV, JSON and serialized model files.
+
 ## Outputs
 
 Files are written under artifacts/ (ignored by Git):
