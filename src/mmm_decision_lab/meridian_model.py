@@ -94,7 +94,9 @@ def _resolve_time_windows(frame: pd.DataFrame, holdout_weeks: int) -> dict[str, 
     if TIME_COLUMN not in frame:
         raise ValueError(f"Input frame is missing the required {TIME_COLUMN!r} column")
 
-    times = pd.to_datetime(frame[TIME_COLUMN], errors="raise").dropna()
+    times = pd.to_datetime(frame[TIME_COLUMN], errors="raise")
+    if times.isna().any():
+        raise ValueError("Meridian input cannot contain missing weekly dates")
     dates = pd.DatetimeIndex(times.unique()).sort_values()
     if len(dates) <= holdout_weeks:
         raise ValueError("holdout_weeks must be shorter than the available history")
