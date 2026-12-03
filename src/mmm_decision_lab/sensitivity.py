@@ -153,7 +153,8 @@ def _load_meridian_components() -> SimpleNamespace:
         from meridian.analysis import optimizer, visualizer
         from meridian.analysis.review import reviewer
         from meridian.data import data_frame_input_data_builder
-        from meridian.model import constants, model, prior_distribution, spec
+        from meridian import constants
+        from meridian.model import model, prior_distribution, spec
     except ImportError as exc:  # pragma: no cover - depends on optional heavy extra
         raise RuntimeError(
             "Google Meridian is not installed. Use Python 3.11/3.12 and run "
