@@ -16,7 +16,7 @@
 
 Inputs were `budget_nonoptimized.csv`, `budget_optimized.csv`, `analyzer_summary_metrics.csv`, and the pinned historical panel. The panel slice matches the manifest's inclusive optimization window, 2021-01-25–2023-10-16: 5,720 geo-week records aggregated across 40 geographies into 143 weekly channel-total rows. Weekly spend inputs were rounded to cents before passing to the API; the existing audit computes min/max, q05/q95 and reconciliation from these totals.
 
-The manifest records fixed-budget optimization, per-channel 70%–130% spend bounds (±30%), and Meridian 2.2.2 grid `gtol=0.0001`. The audit's grid rounding unit is $100,000.
+The run manifest records fixed-budget optimization and per-channel 70%–130% spend bounds (±30%). The audit call explicitly supplied `meridian_grid_gtol=0.0001`, matching the existing PR #3 audit module's default for Meridian 2.2.2; this parameter is not separately serialized in the Account 2 run manifest. The audit's calculated grid rounding unit is $100,000.
 
 ## Results
 
