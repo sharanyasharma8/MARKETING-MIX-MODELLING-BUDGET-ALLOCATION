@@ -155,7 +155,7 @@ def canonical_panel_provenance(frame: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def compare_with_primary_model(
+def build_primary_model_comparison(
     panel_provenance: dict[str, Any],
     *,
     holdout_weeks: int,
