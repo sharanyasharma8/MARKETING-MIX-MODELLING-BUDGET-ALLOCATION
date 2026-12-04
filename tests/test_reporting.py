@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+
 from mmm_decision_lab.reporting import generate_stakeholder_report
 
 
