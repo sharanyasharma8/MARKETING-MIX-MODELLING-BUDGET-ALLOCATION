@@ -455,6 +455,7 @@ def main() -> int:
     status_records: list[dict[str, Any]] = []
     failure_register: list[dict[str, Any]] = []
     run_manifests: list[dict[str, Any]] = []
+    scenario_executions: list[dict[str, Any]] = []
     roi_frames: list[pd.DataFrame] = []
     predictive_frames: list[pd.DataFrame] = []
     allocation_frames: list[pd.DataFrame] = []
@@ -465,6 +466,8 @@ def main() -> int:
             args.sensitivity_input, scenario_id
         )
         execution = details.get("execution")
+        if isinstance(execution, dict):
+            scenario_executions.append(execution)
         artifact_root = details.get("artifact_root")
         run_manifest = (
             _read_json(artifact_root / "sensitivity_run_manifest.json")
@@ -552,6 +555,11 @@ def main() -> int:
         if not report_manifest.get("errors"):
             report_manifest["errors"] = reasons
         report_manifest["aggregation_status"] = status
+        execution_provenance = execution.get("panel_provenance") if isinstance(execution, dict) else None
+        if not isinstance(report_manifest.get("panel_provenance"), dict) and isinstance(execution_provenance, dict):
+            report_manifest["panel_provenance"] = execution_provenance
+        if report_manifest.get("panel_sha256") is None and isinstance(execution, dict):
+            report_manifest["panel_sha256"] = execution.get("panel_sha256")
         if status != "COMPLETE":
             report_manifest["decision_evidence_eligible"] = False
         scenario_manifest_path = scenario_output / "scenario_manifest.json"
@@ -626,7 +634,31 @@ def main() -> int:
         )
         for item in run_manifests
     }
-    known_mismatch = len(hashes) > 1 or len(commits) > 1 or len(control_sets) > 1
+    started_hashes = {
+        item.get("panel_provenance", {}).get("canonical_panel_sha256")
+        for item in scenario_executions
+        if isinstance(item.get("panel_provenance"), dict)
+        and item["panel_provenance"].get("canonical_panel_sha256")
+    }
+    started_commits = {item.get("commit") for item in scenario_executions if item.get("commit")}
+    started_controls = {
+        (
+            item.get("profile"),
+            item.get("seed"),
+            item.get("holdout_weeks"),
+            json.dumps(item.get("sampling_profile"), sort_keys=True),
+            json.dumps(item.get("sampling_execution"), sort_keys=True),
+            str(item.get("run_id")),
+            str(item.get("run_attempt")),
+        )
+        for item in scenario_executions
+    }
+    known_mismatch = (
+        len(hashes | started_hashes) > 1
+        or len(commits | started_commits) > 1
+        or len(control_sets) > 1
+        or len(started_controls) > 1
+    )
     if known_mismatch:
         cross_sensitivity_status = "blocked_mismatch"
         cross_sensitivity_message = "Scenario runs differ in panel hash, analysis commit or standard execution controls."
@@ -659,6 +691,39 @@ def main() -> int:
         (item for item in run_manifests if isinstance(item.get("panel_provenance"), dict)),
         {},
     )
+    if not base:
+        started = next(
+            (
+                item for item in scenario_executions
+                if isinstance(item.get("panel_provenance"), dict)
+            ),
+            None,
+        )
+        if started is not None:
+            provenance_from_start = started["panel_provenance"]
+            panel_end = pd.to_datetime(provenance_from_start["panel_end"])
+            holdout_start = panel_end - pd.Timedelta(weeks=args.holdout_weeks - 1)
+            training_end = holdout_start - pd.Timedelta(weeks=1)
+            base = {
+                "profile": started.get("profile", "standard"),
+                "seed": started.get("seed", args.seed),
+                "holdout_weeks": started.get("holdout_weeks", args.holdout_weeks),
+                "training_end": training_end.date().isoformat(),
+                "holdout_start": holdout_start.date().isoformat(),
+                "holdout_end": panel_end.date().isoformat(),
+                "panel_provenance": provenance_from_start,
+                "panel_sha256": started.get("panel_sha256"),
+                "source_commit": provenance_from_start.get("source_commit"),
+                "source_git_blob_sha1": provenance_from_start.get("source_git_blob_sha1"),
+                "row_count": provenance_from_start.get("row_count"),
+                "geography_count": provenance_from_start.get("geography_count"),
+                "geography_ids": provenance_from_start.get("geography_ids"),
+                "week_count": provenance_from_start.get("week_count"),
+                "panel_start": provenance_from_start.get("panel_start"),
+                "panel_end": provenance_from_start.get("panel_end"),
+                "analysis_code_commit": started.get("commit"),
+                "workflow_run_id": started.get("run_id"),
+            }
     provenance = base.get("panel_provenance") if isinstance(base.get("panel_provenance"), dict) else None
     primary_comparison = base.get("primary_model_comparison")
     if not isinstance(primary_comparison, dict):

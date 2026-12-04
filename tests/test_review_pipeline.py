@@ -6,7 +6,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from mmm_decision_lab.review_pipeline import run_review_pipeline
+from mmm_decision_lab.review_pipeline import (
+    _compare_evidence_provenance,
+    _falsification_stage,
+    run_review_pipeline,
+)
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -353,3 +357,73 @@ def test_historical_panel_geography_id_mismatch_blocks_lineage(tmp_path: Path) -
 def test_missing_source_directory_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(Exception, match="does not exist"):
         run_review_pipeline(tmp_path / "absent", tmp_path / "review")
+
+
+def test_falsification_provenance_treats_geography_ids_as_list_not_count() -> None:
+    expected_ids = ["Geo0", "Geo1"]
+    expected = {
+        "source_commit": "source-commit",
+        "source_git_blob_sha1": "source-blob",
+        "row_count": 8,
+        "geography_count": 2,
+        "geography_ids": expected_ids,
+        "week_count": 4,
+        "panel_start": "2021-01-04",
+        "panel_end": "2021-01-25",
+        "canonical_panel_sha256": "a" * 64,
+        "fingerprint_version": "mmm-panel-fingerprint-v1",
+    }
+    evidence = {
+        "panel": {"geographies": expected_ids, "n_geographies": 2, "weeks_in_full_panel": 4},
+        "panel_provenance": expected,
+    }
+    status, mismatches, warnings, observed = _compare_evidence_provenance(
+        evidence,
+        {
+            "dataset_source_commit": "source-commit",
+            "dataset_git_blob_sha1": "source-blob",
+            "dataset_rows": 8,
+        },
+        {"geographies": 2, "weeks": 4, "start_date": "2021-01-04", "end_date": "2021-01-25"},
+        expected,
+    )
+    assert status == "PASS"
+    assert mismatches == []
+    assert warnings == []
+    assert observed["geography_count"] == 2
+    assert observed["geography_ids"] == expected_ids
+
+
+def test_falsification_summary_reads_nested_lead_and_placebo_p_values(tmp_path: Path) -> None:
+    payload = {
+        "overall_status": "warning",
+        "diagnostic_status": "potential_falsification_warning",
+        "lineage_status": "warning_primary_hash_unavailable",
+        "panel_provenance": {
+            "source_commit": "source-commit",
+            "source_git_blob_sha1": "source-blob",
+            "row_count": 8,
+            "geography_count": 2,
+            "geography_ids": ["Geo0", "Geo1"],
+            "week_count": 4,
+            "panel_start": "2021-01-04",
+            "panel_end": "2021-01-25",
+        },
+        "future_media_lead_test": {"joint_test_all_leads": {"p_value": 0.00187}},
+        "temporal_circular_shift_placebo": {"empirical_upper_tail_probability": 0.6088},
+    }
+    _write_json(tmp_path / "falsification_results.json", payload)
+    stage, consumed = _falsification_stage(
+        tmp_path,
+        {
+            "dataset_source_commit": "source-commit",
+            "dataset_git_blob_sha1": "source-blob",
+            "dataset_rows": 8,
+        },
+        {"geographies": 2, "weeks": 4, "start_date": "2021-01-04", "end_date": "2021-01-25"},
+        None,
+    )
+    assert consumed["diagnostic_status"] == "potential_falsification_warning"
+    assert stage["status"] == "WARNING"
+    assert "future-media lead p=0.00187" in stage["summary"]
+    assert "placebo empirical p=0.6088" in stage["summary"]

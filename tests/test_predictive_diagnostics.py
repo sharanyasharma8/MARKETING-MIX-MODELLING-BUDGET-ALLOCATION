@@ -323,6 +323,10 @@ def test_review_outputs_are_idempotent_and_include_ols_comparison(tmp_path):
     assert second["provenance"]["artifact_id"] == 2
     assert second["dispositions"]["provenance"] == "WARNING"
     assert second["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert first["provenance"]["row_count"] == 312
+    assert first["provenance"]["geography_count"] == 2
+    assert first["provenance"]["week_count"] is None
+
 
 
 def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):

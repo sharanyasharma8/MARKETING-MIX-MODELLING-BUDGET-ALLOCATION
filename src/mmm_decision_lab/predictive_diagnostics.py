@@ -879,6 +879,19 @@ def run_review(
             "dataset_url": manifest.get("dataset_url"),
             "dataset_source_commit": manifest.get("dataset_source_commit"),
             "dataset_git_blob_sha1": manifest.get("dataset_git_blob_sha1"),
+            "row_count": manifest.get("dataset_rows"),
+            "geography_count": (
+                manifest.get("data_profile", {}).get("geographies")
+                if isinstance(manifest.get("data_profile"), dict) else None
+            ),
+            "week_count": (
+                manifest.get("data_profile", {}).get("weeks")
+                if isinstance(manifest.get("data_profile"), dict) else None
+            ),
+            "geography_ids": (
+                manifest.get("data_profile", {}).get("geography_ids")
+                if isinstance(manifest.get("data_profile"), dict) else None
+            ),
             "manifest_created_at_utc": manifest.get("created_at_utc"),
             "package_version": manifest.get("package_version"),
             "meridian_version": manifest.get("meridian", {}).get("framework_version"),

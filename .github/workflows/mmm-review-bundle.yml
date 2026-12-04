@@ -8,6 +8,9 @@ on:
       - ".github/workflows/mmm-review-bundle.yml"
       - "src/mmm_decision_lab/predictive_diagnostics.py"
       - "scripts/prepare_review_bundle_inputs.py"
+      - "scripts/aggregate_account3_evidence.py"
+      - "src/mmm_decision_lab/review_pipeline.py"
+      - "src/mmm_decision_lab/predictive_diagnostics.py"
   workflow_dispatch:
     inputs:
       model_run_id:
