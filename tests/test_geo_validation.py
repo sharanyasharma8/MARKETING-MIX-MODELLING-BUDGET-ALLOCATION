@@ -423,26 +423,28 @@ def test_numeric_convergence_includes_mcse_ess_rhat_and_divergences(monkeypatch)
     import sys
     from types import SimpleNamespace
 
-    class FakeDiagnostic:
-        def __init__(self, values):
-            self.values = values
+    class FakeArray:
+        values = np.zeros((2, 4, 2), dtype=float)
+        dims = ("chain", "draw", "parameter")
+        coords = {"parameter": SimpleNamespace(values=["alpha", "beta"])}
 
-        def to_dataframe(self, name=None):
-            return pd.DataFrame(
-                {name: self.values},
-                index=pd.Index(["alpha", "beta"], name="parameter"),
-            )
+    class FakePosterior:
+        data_vars = {"coefficients": FakeArray()}
+
+        def __getitem__(self, key):
+            return self.data_vars[key]
 
     class FakeInference:
-        sample_stats = {"diverging": [[False, True], [False, False]]}
+        posterior = FakePosterior()
+        sample_stats = {"diverging": [[False, True, False, False], [False, False, False, False]]}
 
-        def groups(self):
+        def groups(self) -> list[str]:
             return ["posterior", "sample_stats"]
 
     fake_arviz = SimpleNamespace(
-        rhat=lambda *_args, **_kwargs: FakeDiagnostic([1.0, 1.02]),
-        ess=lambda *_args, **_kwargs: FakeDiagnostic([800.0, 240.0]),
-        mcse=lambda *_args, **_kwargs: FakeDiagnostic([0.01, 0.04]),
+        rhat=lambda *_args, **_kwargs: np.asarray([1.0, 1.02]),
+        ess=lambda *_args, **_kwargs: np.asarray([800.0, 240.0]),
+        mcse=lambda *_args, **_kwargs: np.asarray([0.01, 0.04]),
     )
     monkeypatch.setitem(sys.modules, "arviz", fake_arviz)
 
