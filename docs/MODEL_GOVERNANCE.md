@@ -47,6 +47,24 @@ A `FAIL` gate takes precedence over warnings. Otherwise, any `WARNING` or
 `NOT_ASSESSED` gate results in `REVIEW_REQUIRED`. The decision-use status remains
 blocked independently of technical readiness.
 
+## Integrated review stage statuses
+
+The post-fit workflow uses a separate stage vocabulary:
+
+| Status | Meaning |
+|---|---|
+| `PASS` | The stage's declared checks completed successfully. This is not campaign-use approval. |
+| `WARNING` | Evidence was consumed but has limitations or needs reviewer attention. |
+| `NOT_ASSESSED` | The stage could not be assessed or evidence was not supplied; it is not a pass. |
+| `NOT_RUN` | The stage was not executed; it is not a pass. |
+| `BLOCKED` | Required inputs are missing, contradictory or fail a mandatory prerequisite. |
+| `FAILED` | Stage execution or validation raised an error. |
+
+The integrated review's overall status is `BLOCKED` when any stage is `BLOCKED` or
+`FAILED`; otherwise it is `WARNING` when any stage is `WARNING` or
+`NOT_ASSESSED`; it is `PASS` only when every stage passes. These workflow statuses
+do not override the governance decision-use status.
+
 ## Evidence gates
 
 | Gate | Required evidence and fail-closed behavior |
@@ -77,7 +95,7 @@ sensitivity eligibility contract; it does not recalculate that contract.
 
 ## Findings register
 
-Each finding must have a unique identifier, severity, category, description/title,
+Each finding must have a unique identifier, severity, category, explicit description,
 evidence reference, impact, recommended remediation and status. Supported severities
 are `CRITICAL`, `HIGH`, `MODERATE`, `LOW` and `INFO`. Findings are emitted to JSON
 and CSV, and the Markdown summary includes every finding and explicitly counts
