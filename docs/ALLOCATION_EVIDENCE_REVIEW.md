@@ -10,7 +10,7 @@
 - Google Meridian 2.2.2; standard profile: 4 chains, 1,000 adaptation, 500 burn-in and 1,000 retained draws per chain, 500 prior draws, seed 2026.
 - Dataset `google/meridian`, commit `4229a279581b11ee09ad6f616324f90778480a25`, source blob SHA-1 `855e25fe5f76cc895d458f456f7a1d45ba5d87b8`; 6,240 rows, 40 geographies, 156 weeks, 2021-01-25–2024-01-15.
 - Canonical panel fingerprint (the geo runner's REQUIRED_COLUMNS order, geo/time sort, ISO dates and 17-significant-digit float convention): SHA-256 `371cab56d9dfe88d05a2a30e6ac0ee9b3c3cdefebd083b0f016ef72d370fa2dc`.
-- Audit API source: `audit_allocation()` from [PR #3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3), commit `ab12da7f69926f90c832e01c8ddf5b6d5055d982`, file blob `69d3fc6cb5fb198b20515dcc63f3d02a3d991356`. PR #3 is still open and unmerged; this review executed that source snapshot without duplicating the module.
+- Audit API source: `audit_allocation()` originated in [PR #3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3), commit `ab12da7f69926f90c832e01c8ddf5b6d5055d982`, file blob `69d3fc6cb5fb198b20515dcc63f3d02a3d991356`. PR #3 is now merged into `main`; this review executed that exact source snapshot without duplicating the module.
 
 ## Inputs and constraints
 
@@ -77,7 +77,14 @@ The geographic predictive evidence demonstrates a material generalisation gap on
 
 The allocation evidence status remains `review_required`, with ten uncertainty-width warnings. The geographic holdout does not convert the allocation audit into an approval or live-budget recommendation.
 
-## Integration dependencies
+## Integration status (updated 2026-12-04)
 
-- PR #3 (allocation audit) and PR #1 (Account 2 Meridian runtime) remain open and unmerged.
-- No Account 1 post-fit runner branch was visible during review. No CLI ownership, `reporting.py`, `governance.py`, `review_pipeline.py`, or `pyproject.toml` files were changed.
+The earlier dependency note above described the repository before the final integrations. The current state is:
+
+- Account 2 Meridian runtime PR [#1](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1) is merged into `main` at `91032384dd64c6eb25a09fbcd36bb369edbe3132`.
+- The independent allocation-audit PR [#3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3) is merged into `main` at `492d2fa6c222a802ad2e1624e6cd394387373660`.
+- Geographic validation PR [#7](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/7) is merged into `main` at `d4b9aa8783aba94a6e178736749620a94611ba7f`.
+- At main head `0ef27d1342c1298444936d5fd5f8991db6604d15`, CI run [#47348970014](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47348970014) passed on Python 3.11 and 3.12. Both jobs passed Ruff, reported 165 passed / 1 skipped / 1 warning, validated the pinned panel, ran the chronological OLS benchmark and completed the training-period identifiability assessment.
+- The integrated saved-evidence review [#47348969905](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47348969905) completed and uploaded artifact `15849691470`. It downloaded and consumed the saved geographic predictive, native-health and numeric-convergence artifacts; it did not refit the geographic model. Its overall status is `WARNING`: the geographic stage retained a warning for held-out performance (geo R-squared 0.550751; national R-squared -2.661479), the allocation audit remains `review_required` with 10 warnings, and governance reports `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+
+A successful CI or review workflow run means the checks and evidence assembly completed; it does not mean the model or allocation is approved for campaign use. The original geographic holdout remains one deterministic split on simulated geographies, and the separate allocation-audit disposition remains `review_required`.
