@@ -37,11 +37,11 @@ R_HAT_THRESHOLD = 1.01
 ALLOCATION_SHARE_TOLERANCE = 0.05
 ROI_RANK_TOLERANCE = 1
 
-# Meridian's supported sequential-chain mode reduces peak sampler memory while
-# preserving the total number of chains and draws in the standard profile.
+# Meridian's supported batching controls cap temporary prior/posterior tensors.
+# The standard profile still requests the same four chains and draw counts.
 POSTERIOR_CHAIN_BATCH_SIZE = 1
-PRIOR_SAMPLE_BATCH_SIZE = 10
-POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 5
+PRIOR_SAMPLE_BATCH_SIZE = 5
+POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 1
 POSTERIOR_PARALLEL_ITERATIONS = 1
 
 
@@ -195,6 +195,20 @@ def _frame_from_result(value: Any) -> pd.DataFrame:
         return pd.DataFrame()
     if isinstance(value, pd.DataFrame):
         return value.reset_index(drop=True).copy()
+    if hasattr(value, "data_vars"):
+        data_vars = getattr(value, "data_vars", {})
+        if data_vars and all(
+            np.asarray(value[name]).ndim == 0 for name in data_vars
+        ):
+            # ArviZ may return a scalar xarray Dataset for a scalar posterior
+            # parameter (chain/draw are the only input dimensions). xarray's
+            # to_dataframe() rejects a zero-dimensional object, so retain the
+            # scalar as a one-row record instead of failing the full diagnostic.
+            return pd.DataFrame(
+                [{name: np.asarray(value[name]).item() for name in data_vars}]
+            )
+    if getattr(value, "ndim", None) == 0:
+        return pd.DataFrame([{"value": np.asarray(value).item()}])
     if hasattr(value, "to_dataframe"):
         frame = value.to_dataframe()
         if isinstance(frame.index, pd.MultiIndex) or frame.index.name:
