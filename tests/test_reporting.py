@@ -311,7 +311,7 @@ def test_report_with_missing_artifacts_is_self_contained_and_explicit(tmp_path: 
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
     assert "Unavailable" in content
     assert "sensitivity_run_manifest.json" in content
-    assert "No advertiser-specific" in content
+    assert "not advertiser-specific" in content
 
 
 def test_report_renders_complete_recorded_evidence_without_approving_campaign_use(tmp_path: Path) -> None:
