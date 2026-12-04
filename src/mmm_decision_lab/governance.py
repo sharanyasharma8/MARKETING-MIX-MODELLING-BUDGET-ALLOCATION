@@ -555,7 +555,14 @@ def assess_run(
     # Primary model artifacts are required evidence, not optional presentation files.
     missing_primary = [
         name for name in _PRIMARY_MODEL_FILES
-        if not (root / name).is_file() or (root / name).stat().st_size == 0
+        if (
+            not (root / name).is_file()
+            or (root / name).stat().st_size == 0
+            or (
+                name.endswith(".csv")
+                and not _csv_has_data(root / name)
+            )
+        )
     ]
     profile, profile_error = _read_json(root / "data_profile.json")
     if missing_primary:
@@ -602,20 +609,21 @@ def assess_run(
 
     # Check consistency between the run-level manifest, data profile and model inventory.
     consistency_errors: list[str] = []
+    consistency_unassessed: list[str] = []
     if manifest is None or profile is None:
-        consistency_errors.append("run_manifest.json or data_profile.json is unavailable.")
+        consistency_unassessed.append("run_manifest.json or data_profile.json is unavailable.")
     else:
         dimensions = ("rows", "geographies", "weeks", "start_date", "end_date")
         for field in dimensions:
             if profile.get(field) in (None, ""):
-                consistency_errors.append(f"data_profile.json omits {field}.")
+                consistency_unassessed.append(f"data_profile.json omits {field}.")
         if manifest.get("dataset_rows") is None or profile.get("rows") is None:
-            consistency_errors.append("Dataset row count is missing from the run manifest or data profile.")
+            consistency_unassessed.append("Dataset row count is missing from the run manifest or data profile.")
         elif manifest.get("dataset_rows") != profile.get("rows"):
             consistency_errors.append("run_manifest dataset_rows conflicts with data_profile.json rows.")
         manifest_profile = manifest.get("data_profile")
         if not isinstance(manifest_profile, dict):
-            consistency_errors.append("run_manifest.json has no data_profile object.")
+            consistency_unassessed.append("run_manifest.json has no data_profile object.")
         else:
             for field in dimensions:
                 if field in profile and manifest_profile.get(field) != profile.get(field):
@@ -627,11 +635,11 @@ def assess_run(
                     consistency_errors.append(f"data_quality.json {field} conflicts with data_profile.json.")
         meridian_manifest = manifest.get("meridian")
         if not isinstance(meridian_manifest, dict):
-            consistency_errors.append("run_manifest.json has no Meridian model manifest.")
+            consistency_unassessed.append("run_manifest.json has no Meridian model manifest.")
         else:
             inventory = meridian_manifest.get("artifacts")
             if not isinstance(inventory, list):
-                consistency_errors.append("Meridian manifest artifact inventory is missing or malformed.")
+                consistency_unassessed.append("Meridian manifest artifact inventory is missing or malformed.")
             else:
                 absent_inventory = [name for name in _MODEL_INVENTORY_FILES if name not in inventory]
                 if absent_inventory:
@@ -639,25 +647,34 @@ def assess_run(
                         "Meridian manifest artifact inventory omits required files: "
                         + ", ".join(absent_inventory)
                     )
+    consistency_status = (
+        "FAIL" if consistency_errors
+        else "NOT_ASSESSED" if consistency_unassessed
+        else "PASS"
+    )
+    consistency_summary = (
+        "Model manifest, data profile, data-quality dimensions and artifact inventory are consistent."
+        if consistency_status == "PASS"
+        else "Model manifest consistency checks failed: " + "; ".join(consistency_errors)
+        if consistency_status == "FAIL"
+        else "Model manifest consistency cannot be assessed: " + "; ".join(consistency_unassessed)
+    )
     gates.append(
         _gate(
             "manifest_consistency",
-            "FAIL" if consistency_errors else "PASS",
-            (
-                "Model manifest, data profile, data-quality dimensions and artifact inventory are consistent."
-                if not consistency_errors
-                else "Model manifest consistency checks failed: " + "; ".join(consistency_errors)
-            ),
+            consistency_status,
+            consistency_summary,
             ["run_manifest.json", "data_profile.json", "data_quality.json"],
         )
     )
-    if consistency_errors:
+    if consistency_status != "PASS":
         _finding(
-            findings, "GOV-018", "CRITICAL", "Manifest integrity",
+            findings, "GOV-018", "CRITICAL" if consistency_status == "FAIL" else "HIGH",
+            "Manifest integrity",
             "Model and dataset manifests are missing or inconsistent",
-            "; ".join(consistency_errors),
+            "; ".join(consistency_errors + consistency_unassessed),
             "Conflicting run identity or panel metadata can attach valid-looking outputs to the wrong model/data run.",
-            "Recreate the complete evidence bundle from one run; align manifest dimensions and model artifact inventory before review.",
+            "Restore or recreate the complete evidence bundle from one run; align manifest dimensions and model artifact inventory before review.",
         )
 
     # Benchmark metrics: existence is not interpreted as acceptable performance.
@@ -939,7 +956,7 @@ def assess_run(
                 )
             )
 
-    posterior_status, posterior_summary, posterior_evidence, posterior_details = _posterior_diagnostics(root)
+    posterior_status, posterior_summary, posterior_evidence, _posterior_details = _posterior_diagnostics(root)
     gates.append(
         _gate(
             "posterior_diagnostics",
