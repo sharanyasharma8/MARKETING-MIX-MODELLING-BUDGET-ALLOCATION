@@ -195,17 +195,31 @@ PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sh
 The corrected standard-profile replacement is [workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621), launched from main commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`.
 
 At the latest inspection:
-- The authoritative-main guard passed.
-- The pinned-panel falsification job completed successfully and uploaded its evidence.
-- `reference_geometric_lag8_hill_default_prior` was in progress in the MCMC step.
-- The other six standard-profile scenario jobs were queued.
-- No final scenario result or final aggregate had yet been produced; therefore current scenario counts, convergence status and channel-ranking stability remain NOT_ASSESSED.
+- The authoritative-main guard passed and the pinned-panel falsification job completed successfully.
+- `reference_geometric_lag8_hill_default_prior` completed its standard-profile fit and uploaded a result artifact. Its execution status is COMPLETE, but its health/convergence gates failed and it is not decision-evidence eligible.
+- `binomial_lag8_hill_default_prior` is running; the other five standard-profile scenario jobs are queued.
+- The seven-scenario aggregate is not terminal. Cross-scenario stability and matrix-wide eligibility remain NOT_ASSESSED.
+
+### First corrected scenario result
+
+The first result artifact, [15880504526](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621/artifacts/15880504526), contains a complete standard-profile fit and terminal scenario manifest for `reference_geometric_lag8_hill_default_prior`. The execution record has exit code 0, 4 chains × 1,000 retained draws, 1,000 adaptation, 500 burn-in, 500 prior draws, seed 2026, and the 13-week holdout. The panel fingerprint is `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`, with no provenance mismatches.
+
+The fit is **not decision-evidence eligible**:
+- Meridian native model health: `Status.FAIL`; convergence check FAIL; goodness-of-fit REVIEW.
+- Max rank-normalized R-hat: **1.09012**; median 1.00546; **330** parameters above 1.01.
+- **749** R-hat values assessed; **7** undefined for zero-variance parameters.
+- **97** divergent transitions across 4,000 retained draws.
+- Bulk ESS assessed for 756 parameters; minimum **31.45**, median **884.34**.
+
+The scalar-safe output path now records the diagnostic values and undefined status instead of aborting the scenario. These are genuine convergence/health warnings from the fit, not an export-format failure. Because the thresholds fail, do not interpret this scenario's ROI, mROI, budget allocations or channel ranking as decision-grade.
+
+The saved `memory_telemetry.log` recorded process `VmHWM` peak **3,509,740 kB (3.35 GiB)** and `VmRSS` peak 3,442,628 kB (3.28 GiB). Host `MemAvailable` remained at least 11.37 GiB during sampling. Cgroup usage/limit was not exposed by the runner. This is useful process-level evidence for the next memory review; it does not prove all runner resource constraints are known.
 
 The standard sampling contract remains four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The current main workflow records posterior chain batches `[1,1,1,1]`, prior batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`. PR #51 proposed lower prior/reconstruction batch sizes but was closed as superseded while the corrected matrix was active. No batch-size change was merged; the current run retains prior batch size 10 and posterior reconstruction batch size 5. Its per-process VmRSS/VmHWM telemetry will inform whether a separate tuning change is justified after the run reaches a terminal state.
 
-Main-branch engineering checks on the corrected commit passed:
-- [CI run #47408638599](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638599): Python 3.11 and 3.12 each reported 203 passed, 1 optional Meridian-dependent test skipped; Ruff passed.
-- [Packaging run #47408638862](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638862): wheel and source distribution built, metadata validated, and both distributions installed and smoke-tested in clean environments on Python 3.11 and 3.12.
+Main-branch engineering checks on the current post-merge documentation revision `aabb1cf28c234d85c8a2b8386630eaa894f43822` passed:
+- [CI run #47410885317](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885317): Python 3.11 and 3.12 each reported 203 passed, 1 optional Meridian-dependent test skipped; Ruff passed.
+- [Packaging run #47410885501](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885501): wheel and source distribution built, metadata validated, and both distributions installed and smoke-tested in clean environments on Python 3.11 and 3.12.
 
 These engineering checks do not establish that the new MCMC run converged. Refresh this section only from terminal job states, scenario manifests, final diagnostics, and the aggregate artifact. A workflow success alone is not analytical acceptance.
 
