@@ -103,13 +103,13 @@ jobs:
           # Persist periodic cgroup, host and process peak-RSS readings beside each
           # scenario's evidence as well as in the Actions log. Observability only.
           set +e
-          scenario_output="artifacts/sensitivity-one/\${{ matrix.scenario }}"
+          scenario_output="artifacts/sensitivity-one/${{ matrix.scenario }}"
           mkdir -p "$scenario_output"
           memory_log="$scenario_output/memory_telemetry.log"
           echo "timestamp_utc cgroup_source cgroup_current_bytes cgroup_limit_bytes host_mem_total_kb host_mem_available_kb swap_total_kb swap_free_kb fit_vmrss_kb fit_vmhwm_kb fit_vmsize_kb fit_vmdata_kb" > "$memory_log"
 
           python scripts/run_one_sensitivity_scenario.py \
-            --scenario-id "\${{ matrix.scenario }}" \
+            --scenario-id "${{ matrix.scenario }}" \
             --output "$scenario_output" \
             --holdout-weeks 13 \
             --seed 2026 &
