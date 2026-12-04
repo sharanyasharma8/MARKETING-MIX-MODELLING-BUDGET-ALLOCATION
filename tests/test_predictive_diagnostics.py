@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from mmm_decision_lab import predictive_diagnostics
 from mmm_decision_lab.predictive_diagnostics import (
     _load_accuracy_exports,
     _load_model_fit_series,
@@ -333,3 +334,27 @@ def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
     panel.to_csv(panel_path, index=False)
     with pytest.raises(ValueError, match="does not cover"):
         run_review(artifact, output, panel_path)
+
+def test_artifact_run_association_passes_only_for_exact_listing_match(tmp_path, monkeypatch):
+    artifact, output = _make_artifact(tmp_path)
+    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_WORKFLOW_RUN_ID", 1)
+    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_ARTIFACT_ID", 2)
+    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_ARTIFACT_SHA256", "archive-sha256")
+
+    result = run_review(
+        artifact,
+        output,
+        workflow_run_id=1,
+        artifact_id=2,
+        artifact_sha256="archive-sha256",
+    )
+    assert result["provenance"]["artifact_run_association_status"] == "PASS"
+
+    mismatch = run_review(
+        artifact,
+        output,
+        workflow_run_id=1,
+        artifact_id=3,
+        artifact_sha256="archive-sha256",
+    )
+    assert mismatch["provenance"]["artifact_run_association_status"] == "WARNING"

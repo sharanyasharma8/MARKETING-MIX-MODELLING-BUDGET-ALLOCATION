@@ -191,6 +191,7 @@ jobs:
           from mmm_decision_lab import predictive_diagnostics
 
           # Exact workflow-run artifact listing identity and downloaded archive SHA-256.
+          predictive_diagnostics.RUN_LISTED_WORKFLOW_RUN_ID = 47153434057
           predictive_diagnostics.RUN_LISTED_ARTIFACT_ID = 15753848694
           predictive_diagnostics.RUN_LISTED_ARTIFACT_SHA256 = (
               "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"

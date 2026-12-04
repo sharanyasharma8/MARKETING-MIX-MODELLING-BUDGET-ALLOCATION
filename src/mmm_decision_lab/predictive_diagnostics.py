@@ -20,6 +20,7 @@ DEFAULT_ARTIFACT_ID = 15753848694
 DEFAULT_MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
 DEFAULT_RUN_HEAD_SHA = "c945e995c26a7973024a04e30bca00f6d5e2fe2b"
 DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+RUN_LISTED_WORKFLOW_RUN_ID = 47153400053
 RUN_LISTED_ARTIFACT_ID = 15751398903
 RUN_LISTED_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
 
@@ -838,6 +839,21 @@ def run_review(
         "optimized_allocation_uncertainty": "NOT_ASSESSED",
         "campaign_use_approval": "BLOCKED",
     }
+    artifact_run_association_matches = (
+        int(workflow_run_id) == int(RUN_LISTED_WORKFLOW_RUN_ID)
+        and int(artifact_id) == int(RUN_LISTED_ARTIFACT_ID)
+        and str(artifact_sha256) == str(RUN_LISTED_ARTIFACT_SHA256)
+    )
+    artifact_run_association_note = (
+        "The workflow run ID, artifact ID and downloaded archive SHA-256 all match the saved "
+        "Actions artifact listing."
+        if artifact_run_association_matches
+        else (
+            "The requested model archive does not match all three identifiers in the saved "
+            "Actions artifact listing (workflow run ID, artifact ID and archive SHA-256)."
+        )
+    )
+
     review: dict[str, Any] = {
         "review_title": "Independent Bayesian model and predictive adequacy review",
         "review_version": "1.0.0",
@@ -847,12 +863,13 @@ def run_review(
             "artifact_id": artifact_id,
             "artifact_name": f"meridian-model-{workflow_run_id}",
             "downloaded_archive_sha256": artifact_sha256,
+            "run_artifact_listing_run_id": RUN_LISTED_WORKFLOW_RUN_ID,
             "run_artifact_listing_id": RUN_LISTED_ARTIFACT_ID,
             "run_artifact_listing_sha256": RUN_LISTED_ARTIFACT_SHA256,
-            "artifact_run_association_status": "WARNING",
-            "artifact_run_association_note": (
-                "The exact requested archive ID was downloaded and inspected, but the workflow-run artifact listing returned a different artifact ID with the same display name. The exact-ID-to-run association could not be independently verified from the available listing response."
+            "artifact_run_association_status": (
+                "PASS" if artifact_run_association_matches else "WARNING"
             ),
+            "artifact_run_association_note": artifact_run_association_note,
             "original_model_commit": original_model_commit,
             "workflow_head_sha": workflow_head_sha,
             "dataset_url": manifest.get("dataset_url"),
