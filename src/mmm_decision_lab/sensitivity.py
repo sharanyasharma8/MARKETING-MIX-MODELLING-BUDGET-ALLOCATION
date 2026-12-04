@@ -405,28 +405,69 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
         for variable_name, target in _posterior_diagnostic_targets(inference_data):
             rhat_dataset = arviz.rhat(target, method="rank")
             for name in getattr(rhat_dataset, "data_vars", {}):
-                variable_values = np.asarray(rhat_dataset[name], dtype=float).ravel()
-                values.extend(variable_values.tolist())
-                frame = _frame_from_result(rhat_dataset)
-                if not frame.empty and name in frame.columns:
-                    frame = frame.rename(columns={name: "r_hat"})
-                    frame.insert(0, "variable", variable_name or name)
-                    rhat_records.extend(frame.to_dict(orient="records"))
+                data_array = rhat_dataset[name]
+                variable_values = np.asarray(data_array, dtype=float)
+                values.extend(variable_values.ravel().tolist())
+
+                # Do not convert an xarray Dataset to a DataFrame here. ArviZ
+                # legitimately returns scalar (0-D) variables for global
+                # parameters, and xarray Dataset.to_dataframe() raises
+                # "no valid index for a 0-dimensional object" for that case.
+                # Emit one row per value directly, retaining coordinate labels
+                # whenever the diagnostic variable has named dimensions.
+                dimensions = tuple(getattr(data_array, "dims", ()))
+                if len(dimensions) != variable_values.ndim:
+                    dimensions = tuple(
+                        f"index_{axis}" for axis in range(variable_values.ndim)
+                    )
+                coordinates = getattr(data_array, "coords", {})
+                indices = np.ndindex(variable_values.shape) if variable_values.ndim else [()]
+                for index in indices:
+                    record: dict[str, Any] = {"variable": variable_name or name}
+                    for axis, position in enumerate(index):
+                        dimension = dimensions[axis]
+                        coordinate_value: Any = int(position)
+                        try:
+                            coordinate_values = np.asarray(coordinates[dimension]).reshape(-1)
+                            if position < len(coordinate_values):
+                                coordinate_value = coordinate_values[position]
+                        except (KeyError, TypeError, ValueError, IndexError):
+                            pass
+                        if hasattr(coordinate_value, "item"):
+                            coordinate_value = coordinate_value.item()
+                        if not isinstance(coordinate_value, (str, int, float, bool)):
+                            coordinate_value = str(coordinate_value)
+                        record[dimension] = coordinate_value
+
+                    raw_rhat = float(variable_values[index]) if variable_values.ndim else float(variable_values)
+                    record["r_hat"] = raw_rhat if np.isfinite(raw_rhat) else None
+                    record["rhat_status"] = "assessed" if np.isfinite(raw_rhat) else "undefined"
+                    rhat_records.append(record)
+
             # Release the variable-specific diagnostic arrays before moving on.
             del rhat_dataset, target
 
         finite = np.asarray([value for value in values if np.isfinite(value)], dtype=float)
+        result["rhat_parameters_assessed"] = int(finite.size)
+        result["rhat_parameters_unassessed"] = int(len(values) - finite.size)
         if finite.size:
             result["max_rhat"] = float(finite.max())
             result["median_rhat"] = float(np.median(finite))
             result["parameters_over_threshold"] = int(np.sum(finite > R_HAT_THRESHOLD))
+        else:
+            result["reason"] = "ArviZ returned no finite rank-normalized R-hat values."
 
         sample_stats = getattr(inference_data, "sample_stats", None)
         if sample_stats is not None and "diverging" in sample_stats:
             result["divergences"] = int(np.asarray(sample_stats["diverging"]).sum())
 
         if result["max_rhat"] is not None:
-            if result["max_rhat"] <= R_HAT_THRESHOLD and result["divergences"] in (0, None):
+            if (
+                result["max_rhat"] <= R_HAT_THRESHOLD
+                and result["parameters_over_threshold"] == 0
+                and result["rhat_parameters_unassessed"] == 0
+                and result["divergences"] == 0
+            ):
                 result["status"] = "rhat_within_threshold"
             else:
                 result["status"] = "review_required"
