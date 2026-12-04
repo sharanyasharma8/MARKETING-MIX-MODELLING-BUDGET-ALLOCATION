@@ -344,23 +344,11 @@ def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
             if values.ndim < 2 or values.shape[0] < 2 or values.shape[1] < 4:
                 variable_errors[str(variable)] = "Expected at least two chains and four draws."
                 continue
-            try:
-                # Array-level calls avoid materializing diagnostics for the full
-                # posterior dataset simultaneously. ArviZ applies the same rank
-                # R-hat, bulk ESS and mean-MCSE definitions to each parameter.
-                rhat_values = np.asarray(az.rhat(values, method="rank"), dtype=float).reshape(-1)
-                ess_values = np.asarray(az.ess(values, method="bulk"), dtype=float).reshape(-1)
-                mcse_values = np.asarray(az.mcse(values, method="mean"), dtype=float).reshape(-1)
-            except Exception as exc:
-                variable_errors[str(variable)] = f"{type(exc).__name__}: {exc}"
-                continue
 
             trailing_shape = values.shape[2:]
             trailing_dims = tuple(data_array.dims[2:])
             parameter_indices = list(np.ndindex(trailing_shape)) if trailing_shape else [()]
-            if not trailing_shape:
-                parameter_indices = [()]
-            for flat_index, index in enumerate(parameter_indices):
+            for index in parameter_indices:
                 labels = []
                 for dim, coordinate_index in zip(trailing_dims, index, strict=False):
                     try:
@@ -373,11 +361,19 @@ def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
                 parameter = str(variable)
                 if labels:
                     parameter += "[" + ",".join(labels) + "]"
+                parameter_values = values[(slice(None), slice(None)) + index]
+                try:
+                    rhat_value = float(np.asarray(az.rhat(parameter_values, method="rank")).item())
+                    ess_value = float(np.asarray(az.ess(parameter_values, method="bulk")).item())
+                    mcse_value = float(np.asarray(az.mcse(parameter_values, method="mean")).item())
+                except Exception as exc:
+                    variable_errors[parameter] = f"{type(exc).__name__}: {exc}"
+                    continue
                 rows.append({
                     "parameter": parameter,
-                    "r_hat": float(rhat_values[flat_index]) if flat_index < len(rhat_values) else np.nan,
-                    "ess_bulk": float(ess_values[flat_index]) if flat_index < len(ess_values) else np.nan,
-                    "mcse_mean": float(mcse_values[flat_index]) if flat_index < len(mcse_values) else np.nan,
+                    "r_hat": rhat_value,
+                    "ess_bulk": ess_value,
+                    "mcse_mean": mcse_value,
                 })
 
         table = pd.DataFrame(rows, columns=["parameter", "r_hat", "ess_bulk", "mcse_mean"])
