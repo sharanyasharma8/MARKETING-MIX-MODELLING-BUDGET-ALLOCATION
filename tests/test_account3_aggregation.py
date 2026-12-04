@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from mmm_decision_lab.sensitivity import build_sensitivity_matrix
 from scripts.aggregate_account3_evidence import _scenario_artifact, main
