@@ -10,7 +10,7 @@
 - Google Meridian 2.2.2; standard profile: 4 chains, 1,000 adaptation, 500 burn-in and 1,000 retained draws per chain, 500 prior draws, seed 2026.
 - Dataset `google/meridian`, commit `4229a279581b11ee09ad6f616324f90778480a25`, source blob SHA-1 `855e25fe5f76cc895d458f456f7a1d45ba5d87b8`; 6,240 rows, 40 geographies, 156 weeks, 2021-01-25–2024-01-15.
 - Canonical panel fingerprint (the geo runner's REQUIRED_COLUMNS order, geo/time sort, ISO dates and 17-significant-digit float convention): SHA-256 `371cab56d9dfe88d05a2a30e6ac0ee9b3c3cdefebd083b0f016ef72d370fa2dc`.
-- Audit API source: `audit_allocation()` from [PR #3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3), commit `ab12da7f69926f90c832e01c8ddf5b6d5055d982`, file blob `69d3fc6cb5fb198b20515dcc63f3d02a3d991356`. PR #3 is still open and unmerged; this review executed that source snapshot without duplicating the module.
+- Audit API source: `audit_allocation()` originated in [PR #3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3), commit `ab12da7f69926f90c832e01c8ddf5b6d5055d982`, file blob `69d3fc6cb5fb198b20515dcc63f3d02a3d991356`. PR #3 is now merged into `main`; this review executed that exact source snapshot without duplicating the module.
 
 ## Inputs and constraints
 
