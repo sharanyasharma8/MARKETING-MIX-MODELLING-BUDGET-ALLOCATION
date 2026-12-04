@@ -23,7 +23,7 @@ The exact values are defined in `src/mmm_decision_lab/config.py`. Adaptation, bu
 | Prior draws | 200 | 500 |
 | Decision-grade profile flag | false | true |
 
-Smoke is only a plumbing check. Its low draw count is not evidence of convergence, stable ROI or decision-grade budget recommendations. Standard is the full configured profile, not an automatic approval gate. Its current GitHub Actions job timeout is 180 minutes. A timeout, out-of-memory termination or sampling exception must be reported as a failed/incomplete run rather than as a model result.
+Smoke is only a plumbing check. Its low draw count is not evidence of convergence, stable ROI or decision-grade budget recommendations. Standard is the full configured profile, not an automatic approval gate. Its current GitHub Actions job timeout is 360 minutes. A timeout, out-of-memory termination or sampling exception must be reported as a failed/incomplete run rather than as a model result.
 
 Run locally with:
 
@@ -32,7 +32,7 @@ mmm-lab run --profile smoke
 mmm-lab run --profile standard
 ```
 
-The separate GitHub Actions workflow is named **Meridian model fit**. It accepts a `smoke` or `standard` profile through `workflow_dispatch`. The pull-request event uses the standard profile so the full sampler can be exercised against the proposed runtime branch; a push to `main` continues to use smoke.
+The separate GitHub Actions workflow is named **Meridian model fit**. It accepts a `smoke` or `standard` profile through `workflow_dispatch`. Pull-request and push events run the smoke profile to validate the code path; a full standard fit must be deliberately dispatched after the serialized seven-scenario sensitivity workflow has finished.
 
 ## Training, holdout and optimization boundary
 
@@ -92,6 +92,12 @@ This run is an execution proof, not a successful model review:
 
 The smoke artifact predates the explicit numeric posterior-diagnostic exports added to this runtime branch; its R-hat counts above were calculated from the data embedded in Meridian's saved R-hat HTML chart. The updated runtime writes parameter-level posterior summaries, R-hat and sampler-divergence metrics directly. Treat the generated channel ROI, mROI and allocation outputs from this smoke run as uninterpretable for decision use while convergence fails. The standard-profile pull-request run must be reviewed independently; increasing iterations does not guarantee convergence.
 
+
+## Sensitivity runner memory telemetry
+
+Each standard sensitivity scenario writes a `memory_telemetry.log` beside its other scenario artifacts and emits matching GitHub Actions notices every 30 seconds. The trace records cgroup v1/v2 memory usage and limit when exposed by the runner, host total and available memory, swap totals/free, and the Python fit process's `VmRSS`, peak resident high-water mark (`VmHWM`), `VmSize` and `VmData` from `/proc/<pid>/status`. The trace is diagnostic only; it does not change Meridian, sampling counts, model assumptions or eligibility criteria.
+
+A runner shutdown may prevent the final artifact-upload step from running. In that case, the Actions log remains the primary telemetry evidence and a started-only scenario must stay PARTIAL; no complete model result or convergence pass may be inferred.
 
 ## Runtime progress and failure capture
 

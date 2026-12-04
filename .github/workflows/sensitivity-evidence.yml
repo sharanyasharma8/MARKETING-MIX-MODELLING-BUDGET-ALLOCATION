@@ -100,12 +100,17 @@ jobs:
           TF_NUM_INTRAOP_THREADS: "1"
           TF_NUM_INTEROP_THREADS: "1"
         run: |
-          # Keep a lightweight cgroup/RSS trace in the job log. This distinguishes
-          # a memory ceiling from an external runner shutdown without changing MCMC.
+          # Persist periodic cgroup, host and process peak-RSS readings beside each
+          # scenario's evidence as well as in the Actions log. Observability only.
           set +e
+          scenario_output="artifacts/sensitivity-one/${{ matrix.scenario }}"
+          mkdir -p "$scenario_output"
+          memory_log="$scenario_output/memory_telemetry.log"
+          echo "timestamp_utc cgroup_source cgroup_current_bytes cgroup_limit_bytes host_mem_total_kb host_mem_available_kb swap_total_kb swap_free_kb fit_vmrss_kb fit_vmhwm_kb fit_vmsize_kb fit_vmdata_kb" > "$memory_log"
+
           python scripts/run_one_sensitivity_scenario.py \
             --scenario-id "${{ matrix.scenario }}" \
-            --output "artifacts/sensitivity-one/${{ matrix.scenario }}" \
+            --output "$scenario_output" \
             --holdout-weeks 13 \
             --seed 2026 &
           fit_pid=$!
@@ -129,8 +134,21 @@ jobs:
               mem_available_kb="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo unavailable)"
               swap_total_kb="$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo unavailable)"
               swap_free_kb="$(awk '/^SwapFree:/ {print $2}' /proc/meminfo 2>/dev/null || echo unavailable)"
+              fit_vmrss_kb="unavailable"
+              fit_vmhwm_kb="unavailable"
+              fit_vmsize_kb="unavailable"
+              fit_vmdata_kb="unavailable"
+              if [ -r "/proc/$fit_pid/status" ]; then
+                fit_vmrss_kb="$(awk '$1 == "VmRSS:" {print $2}' "/proc/$fit_pid/status" 2>/dev/null || echo unavailable)"
+                fit_vmhwm_kb="$(awk '$1 == "VmHWM:" {print $2}' "/proc/$fit_pid/status" 2>/dev/null || echo unavailable)"
+                fit_vmsize_kb="$(awk '$1 == "VmSize:" {print $2}' "/proc/$fit_pid/status" 2>/dev/null || echo unavailable)"
+                fit_vmdata_kb="$(awk '$1 == "VmData:" {print $2}' "/proc/$fit_pid/status" 2>/dev/null || echo unavailable)"
+              fi
 
-              echo "::notice::MMM runner memory telemetry: source=$memory_source cgroup_current_bytes=$current_bytes cgroup_limit_bytes=$limit_bytes host_mem_total_kb=$mem_total_kb host_mem_available_kb=$mem_available_kb swap_total_kb=$swap_total_kb swap_free_kb=$swap_free_kb"
+              timestamp_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              telemetry="$timestamp_utc $memory_source $current_bytes $limit_bytes $mem_total_kb $mem_available_kb $swap_total_kb $swap_free_kb $fit_vmrss_kb $fit_vmhwm_kb $fit_vmsize_kb $fit_vmdata_kb"
+              echo "$telemetry" | tee -a "$memory_log"
+              echo "::notice::MMM runner memory telemetry: $telemetry"
               echo "::notice::MMM runner cgroup membership: $(tr '\n' ';' < /proc/self/cgroup 2>/dev/null || echo unavailable)"
               ps -eo pid,ppid,rss,comm --sort=-rss | head -n 8 || true
               sleep 30
