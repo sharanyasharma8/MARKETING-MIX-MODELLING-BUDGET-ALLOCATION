@@ -9,9 +9,20 @@ or workflow files change.
 
 - Seven serialized matrix jobs call the existing
   `run_sensitivity_analysis()` API with one scenario each, all using Google Meridian
-  2.2.2 and the standard profile: four chains, 1,000 adaptation steps, 500 burn-in
-  draws and 1,000 retained draws per chain, plus 500 prior draws. Every scenario
-  uses seed 2026 and the final 13-week holdout.
+  2.2.2 and the standard profile: four total chains, 1,000 adaptation steps per
+  chain, 500 burn-in draws per chain and 1,000 retained draws per chain, plus 500
+  prior draws. Every scenario uses seed 2026 and the final 13-week holdout.
+- Meridian's documented sequential-chain mode runs those four chains as
+  `n_chains=[1, 1, 1, 1]`. Its RNG handler advances between batches, so each chain
+  uses a distinct sampler seed. Prior draws are processed in batches of 50, and
+  posterior deterministic reconstruction in batches of 25. These batching controls
+  lower peak working memory; they do not lower the number of chains or prior,
+  adaptation, burn-in or retained posterior draws. The original diagnostics and
+  eligibility thresholds remain unchanged. The smaller per-batch chain groups can
+  require more adaptation for convergence, so every scenario must still pass the
+  same recorded R-hat, divergence, bulk-ESS and health gates. See the
+  [Meridian 2.2.2 sampler API](https://github.com/google/meridian/blob/v2.2.2/meridian/model/model.py)
+  and [memory troubleshooting guidance](https://developers.google.com/meridian/docs/post-modeling/model-debugging#gpu-oom-error).
 - One parallel job calls `run_falsification_checks()` on the same pinned source
   panel with 1-, 4- and 8-week future-media leads, 500 circular shifts, seed 2026,
   an eight-week carryover horizon and alpha 0.05.
@@ -134,3 +145,12 @@ one newest pending run; a branch update does not kill a standard MCMC fit alread
 in progress. Changes to the workflow definition itself should be validated through
 `workflow_dispatch` after merge, rather than automatically launching an additional
 seven-fit matrix on the same commit.
+
+
+## Memory profile update
+
+The run manifest records a separate `sampling_execution` object. The aggregator
+checks it against the exact expected batch layout (`[1, 1, 1, 1]`), prior batch
+size (50) and posterior reconstruction batch size (25). The standard profile
+(`chains=4`, `adapt=1000`, `burnin=500`, `draws=1000`, `prior_draws=500`)
+remains independent of these execution controls.

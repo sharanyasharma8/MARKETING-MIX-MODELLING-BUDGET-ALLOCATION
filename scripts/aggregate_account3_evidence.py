@@ -41,6 +41,11 @@ EXPECTED_SAMPLING = {
     "draws": 1000,
     "prior_draws": 500,
 }
+EXPECTED_SAMPLING_EXECUTION = {
+    "posterior_chain_batches": [1, 1, 1, 1],
+    "prior_sampling_batch_size": 50,
+    "posterior_reconstruction_batch_size": 25,
+}
 ROI_COLUMNS = (
     "prior_roi_mean", "prior_roi_ci_lo", "prior_roi_ci_hi",
     "posterior_roi_mean", "posterior_roi_ci_lo", "posterior_roi_ci_hi",
@@ -268,6 +273,13 @@ def _validate_complete_scenario(
     settings = execution.get("sampling_profile")
     if settings != EXPECTED_SAMPLING or run_manifest.get("sampling_settings") != EXPECTED_SAMPLING:
         errors.append("The MCMC settings do not match the required standard sampling profile.")
+    sampling_execution = execution.get("sampling_execution")
+    if (
+        sampling_execution != EXPECTED_SAMPLING_EXECUTION
+        or run_manifest.get("sampling_execution") != EXPECTED_SAMPLING_EXECUTION
+        or scenario_manifest.get("sampling_execution") != EXPECTED_SAMPLING_EXECUTION
+    ):
+        errors.append("The sampler execution does not match the verified sequential memory-control profile.")
     for key, expected in (
         ("chains", EXPECTED_SAMPLING["chains"]),
         ("adapt_draws_per_chain", EXPECTED_SAMPLING["adapt"]),
@@ -582,6 +594,7 @@ def main() -> int:
             "started_at": (execution or {}).get("started_at"),
             "updated_at": (execution or {}).get("updated_at"),
             "sampling_settings": (execution or {}).get("sampling_profile", source_manifest.get("sampling_settings")),
+            "sampling_execution": (execution or {}).get("sampling_execution", source_manifest.get("sampling_execution")),
             "spend_constraint_relative": (
                 run_manifest.get("spend_constraint_relative") if isinstance(run_manifest, dict) else None
             ),
@@ -609,6 +622,7 @@ def main() -> int:
             item.get("holdout_end"),
             item.get("spend_constraint_relative"),
             json.dumps(item.get("sampling_settings"), sort_keys=True),
+            json.dumps(item.get("sampling_execution"), sort_keys=True),
         )
         for item in run_manifests
     }

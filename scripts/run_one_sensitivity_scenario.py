@@ -13,7 +13,13 @@ from mmm_decision_lab.config import DEFAULT_HOLDOUT_WEEKS, PROFILES
 from mmm_decision_lab.data import download_dataset, load_dataset
 from mmm_decision_lab.provenance import canonical_panel_provenance
 from mmm_decision_lab.quality import validate_panel
-from mmm_decision_lab.sensitivity import build_sensitivity_matrix, run_sensitivity_analysis
+from mmm_decision_lab.sensitivity import (
+    POSTERIOR_RECONSTRUCTION_BATCH_SIZE,
+    PRIOR_SAMPLE_BATCH_SIZE,
+    build_sensitivity_matrix,
+    posterior_chain_batches,
+    run_sensitivity_analysis,
+)
 
 
 def _now() -> str:
@@ -33,6 +39,14 @@ def _sampling_settings() -> dict[str, int]:
         "burnin": profile.burnin,
         "draws": profile.draws,
         "prior_draws": profile.prior_draws,
+    }
+
+
+def _sampling_execution_settings() -> dict[str, Any]:
+    return {
+        "posterior_chain_batches": posterior_chain_batches(PROFILES["standard"].chains),
+        "prior_sampling_batch_size": PRIOR_SAMPLE_BATCH_SIZE,
+        "posterior_reconstruction_batch_size": POSTERIOR_RECONSTRUCTION_BATCH_SIZE,
     }
 
 
@@ -68,6 +82,7 @@ def _execution_record(
         "status": status,
         "profile": "standard",
         "sampling_profile": _sampling_settings(),
+        "sampling_execution": _sampling_execution_settings(),
         "seed": args.seed,
         "holdout_weeks": args.holdout_weeks,
         "panel_provenance": provenance,
@@ -207,6 +222,7 @@ def main() -> int:
                 "workflow_run_id": identity["run_id"],
                 "workflow_run_attempt": identity["run_attempt"],
                 "sampling_settings": sampling,
+                "sampling_execution": _sampling_execution_settings(),
                 "profile": "standard",
                 "seed": args.seed,
                 "holdout_weeks": args.holdout_weeks,
@@ -251,6 +267,7 @@ def main() -> int:
             {
                 "profile": "standard",
                 "sampling_settings": sampling,
+                "sampling_execution": _sampling_execution_settings(),
                 "holdout_weeks": args.holdout_weeks,
                 "panel_provenance": provenance,
                 "panel_sha256": provenance["canonical_panel_sha256"],
