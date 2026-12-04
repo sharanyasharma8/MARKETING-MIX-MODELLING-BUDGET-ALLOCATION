@@ -540,7 +540,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         raise RuntimeError("Expected a disjoint 32/8 geographic split.")
     output = Path(output_dir)
     checkpoint_manifest_path = output / "run_manifest.json"
-    if stage == "analyze":
+    if stage in {"analyze", "predictive"}:
         if not output.is_dir() or not checkpoint_manifest_path.is_file():
             raise FileNotFoundError("Cannot analyze: sampler checkpoint manifest is missing.")
     else:
