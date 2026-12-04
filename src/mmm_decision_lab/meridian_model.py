@@ -149,10 +149,15 @@ def _select_training_only_knots(
     if raw_knots is None:
         raise ValueError("Meridian AKS did not return knot locations.")
 
-    knot_values = np.asarray(raw_knots, dtype=int).reshape(-1)
-    knots = sorted({int(value) for value in knot_values.tolist()})
+    knot_values = np.asarray(raw_knots)
+    if knot_values.ndim != 1 or not np.issubdtype(knot_values.dtype, np.integer):
+        raise ValueError("Meridian AKS must return a one-dimensional integer knot array.")
+    knots = [int(value) for value in knot_values.tolist()]
     if not knots:
         raise ValueError("Meridian AKS returned an empty knot selection.")
+    if len(knots) != len(set(knots)):
+        raise ValueError("Meridian AKS returned duplicate knot locations.")
+    knots = sorted(knots)
     if knots[0] < 0 or knots[-1] >= len(training_dates):
         raise ValueError(
             "Meridian AKS returned a knot outside the pre-holdout training period."
@@ -348,6 +353,14 @@ def run_meridian(
             int(value)
             for value in np.asarray(actual_knot_locations, dtype=int).reshape(-1).tolist()
         ]
+    full_dates = pd.DatetimeIndex(
+        pd.to_datetime(frame[TIME_COLUMN]).unique()
+    ).sort_values()
+    if actual_knot_locations is not None:
+        actual_knot_locations = [
+            int(value)
+            for value in np.asarray(actual_knot_locations, dtype=int).reshape(-1).tolist()
+        ]
     sampling = PROFILES[profile_name]
 
     progress_bar = progress.TqdmProgressBar()
@@ -512,6 +525,14 @@ def run_meridian(
                 "training_only_automatic_a_spline" if train_only_aks else "meridian_geo_default"
             ),
             "selected_knot_locations": actual_knot_locations,
+            "selected_knot_dates": (
+                [
+                    pd.Timestamp(full_dates[index]).date().isoformat()
+                    for index in actual_knot_locations
+                ]
+                if train_only_aks and actual_knot_locations is not None
+                else None
+            ),
             "training_selection_end": windows["training_end"] if train_only_aks else None,
             "holdout_kpi_used_for_selection": False if train_only_aks else None,
         },
