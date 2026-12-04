@@ -18,19 +18,28 @@ NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
 
 ## Evidence freshness and presentation status — 5 December 2026
 
-The stakeholder HTML is a renderer of saved evidence, not a source of new diagnostics. The latest
-sensitivity attempt, [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179),
-records all seven scenarios as PARTIAL and zero as decision-evidence eligible. Each scenario's
-R-hat export encountered the same scalar xarray conversion error; R-hat and divergence results
-are unavailable, and ranking stability is withheld. The consolidated evidence is artifact
-[15879817211](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211).
+The stakeholder HTML is a renderer of saved evidence, not a source of new diagnostics. The last
+completed pre-fix sensitivity attempt, [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179),
+recorded all seven scenarios as PARTIAL because scalar ArviZ R-hat export raised a zero-dimensional
+xarray conversion error. That run has been superseded by PR #50's merged scalar-safe diagnostic
+implementation; its missing R-hat values and empty ranking-stability output must not be presented as
+current evidence.
 
-The latest available integrated review, [run #47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100),
-predates that sensitivity attempt. It is historical evidence only and must not be presented as
-the current integrated review. No authoritative stakeholder HTML has yet been regenerated from
-the latest sensitivity/falsification evidence. Regenerate it only after the scalar-diagnostic
-correction is verified, a new standard matrix has been run, and the exact-run evidence has been
-integrated. A report-generation success is not an analytical acceptance or campaign-use approval.
+The corrected replacement matrix is now running as
+[workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621).
+At the latest inspection, the pinned-panel falsification job had succeeded, the reference MCMC
+scenario was in progress and the remaining six scenarios were queued. No terminal seven-scenario
+results or current integrated post-fit review were available. The latest available integrated review,
+[run #47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100),
+predates both sensitivity attempts and is historical only.
+
+No authoritative stakeholder HTML has yet been verified from the corrected run. Regenerate the
+integrated review and HTML only after the corrected matrix reaches terminal states, all scenario
+manifests and diagnostics have been inspected, and the exact-run lineage checks pass. Verify that
+the HTML's scenario counts, convergence table, falsification findings, lineage warnings, missing
+evidence and intended-use restrictions agree with the machine-readable manifest and Markdown
+assessment. A successful report-generation workflow is not analytical acceptance or campaign-use
+approval.
 
 ## Generate the report
 
