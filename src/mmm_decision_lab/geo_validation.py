@@ -673,6 +673,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
                 status="available",
                 inference_data_artifact="geo_inference_data.nc",
                 inference_data_groups=list(inference_data.groups()),
+                reason=None,
                 inference_data_size_bytes=inference_path.stat().st_size,
                 inference_data_sha256=hashlib.sha256(inference_path.read_bytes()).hexdigest(),
             )
