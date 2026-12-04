@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from mmm_decision_lab.reporting import generate_stakeholder_report
 
@@ -26,12 +25,12 @@ SECTIONS = (
 )
 
 
-def _write_json(path: Path, value: object) -> None:
+def _write_json(path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
-def _write_csv(path: Path, value: str) -> None:
+def _write_csv(path, value: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(value, encoding="utf-8")
 
@@ -40,7 +39,7 @@ def _stage(name: str, status: str = "PASS", summary: str = "Recorded test stage.
     return {"name": name, "status": status, "summary": summary, "details": {}}
 
 
-def _seed_complete_evidence(root: Path) -> None:
+def _seed_complete_evidence(root) -> None:
     scenario_ids = [
         "reference_geometric_lag8_hill_default_prior",
         "binomial_lag8_hill_default_prior",
@@ -297,7 +296,7 @@ def _seed_complete_evidence(root: Path) -> None:
     )
 
 
-def test_report_with_missing_artifacts_is_self_contained_and_explicit(tmp_path: Path) -> None:
+def test_report_with_missing_artifacts_is_self_contained_and_explicit(tmp_path) -> None:
     target = generate_stakeholder_report(tmp_path)
     content = target.read_text(encoding="utf-8")
 
@@ -312,7 +311,7 @@ def test_report_with_missing_artifacts_is_self_contained_and_explicit(tmp_path: 
     assert "not advertiser-specific" in content
 
 
-def test_report_renders_complete_recorded_evidence_without_approving_campaign_use(tmp_path: Path) -> None:
+def test_report_renders_complete_recorded_evidence_without_approving_campaign_use(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     target = generate_stakeholder_report(tmp_path)
     content = target.read_text(encoding="utf-8")
@@ -329,7 +328,7 @@ def test_report_renders_complete_recorded_evidence_without_approving_campaign_us
     assert "potential_falsification_warning" in content
 
 
-def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path: Path) -> None:
+def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     manifest = json.loads((tmp_path / "sensitivity_run_manifest.json").read_text())
     manifest["completed_scenarios"] = 6
@@ -349,7 +348,7 @@ def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path:
     assert "blocked_incomplete" in content
 
 
-def test_warning_and_blocked_review_stages_drive_final_disposition(tmp_path: Path) -> None:
+def test_warning_and_blocked_review_stages_drive_final_disposition(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     pipeline = json.loads((tmp_path / "review_pipeline.json").read_text())
     pipeline["stages"][2]["status"] = "WARNING"
@@ -364,7 +363,7 @@ def test_warning_and_blocked_review_stages_drive_final_disposition(tmp_path: Pat
     assert "BLOCKED" in blocked_report
 
 
-def test_all_passing_stages_are_not_overridden_by_preliminary_warning_placeholder(tmp_path: Path) -> None:
+def test_all_passing_stages_are_not_overridden_by_preliminary_warning_placeholder(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     pipeline = json.loads((tmp_path / "review_pipeline.json").read_text())
     pipeline["overall_status"] = "WARNING"
@@ -376,7 +375,7 @@ def test_all_passing_stages_are_not_overridden_by_preliminary_warning_placeholde
     assert "BLOCKED" not in content
 
 
-def test_failed_model_health_is_shown_as_failed_not_passed(tmp_path: Path) -> None:
+def test_failed_model_health_is_shown_as_failed_not_passed(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     _write_json(
         tmp_path / "model_health.json",
@@ -389,7 +388,7 @@ def test_failed_model_health_is_shown_as_failed_not_passed(tmp_path: Path) -> No
     assert "FAIL" in content
 
 
-def test_untrusted_input_values_are_html_escaped(tmp_path: Path) -> None:
+def test_untrusted_input_values_are_html_escaped(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     manifest = json.loads((tmp_path / "run_manifest.json").read_text())
     manifest["dataset_url"] = '<img src=x onerror="alert(1)">'
@@ -404,7 +403,7 @@ def test_untrusted_input_values_are_html_escaped(tmp_path: Path) -> None:
     assert "&lt;script&gt;" in content
 
 
-def test_no_experiment_evidence_is_explicit_and_never_claimed(tmp_path: Path) -> None:
+def test_no_experiment_evidence_is_explicit_and_never_claimed(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     _write_json(
         tmp_path / "calibration_readiness.json",
@@ -424,7 +423,7 @@ def test_no_experiment_evidence_is_explicit_and_never_claimed(tmp_path: Path) ->
     assert "Experimental calibration claimed" in content
 
 
-def test_report_build_pass_does_not_imply_campaign_approval(tmp_path: Path) -> None:
+def test_report_build_pass_does_not_imply_campaign_approval(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)
     content = generate_stakeholder_report(tmp_path).read_text()
 
@@ -433,7 +432,7 @@ def test_report_build_pass_does_not_imply_campaign_approval(tmp_path: Path) -> N
     assert "does not approve any real campaign decision" in content
 
 
-def test_final_disposition_preserves_non_pass_stage_statuses(tmp_path: Path) -> None:
+def test_final_disposition_preserves_non_pass_stage_statuses(tmp_path) -> None:
     for stage_status, expected in (
         ("WARNING", "WARNING"),
         ("NOT_ASSESSED", "WARNING"),
