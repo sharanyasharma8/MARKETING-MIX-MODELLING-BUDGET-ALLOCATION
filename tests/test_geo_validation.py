@@ -302,8 +302,8 @@ def test_exact_geo_holdout_full_period_settings_manifest_and_output(panel, tmp_p
         "predictive_accuracy.csv", "geo_predictive_accuracy.csv",
         "model_health.json", "geo_model_health.json",
         "convergence_diagnostics.json", "geo_convergence_diagnostics.json",
-        "geo_sampler_evidence.json", "geo_validation_report.md",
-        "geographic_validation_report.json",
+        "geo_sampler_evidence.json", "geo_expected_vs_actual.csv",
+        "geo_validation_report.md", "geographic_validation_report.json",
     ):
         assert (output / name).is_file()
     per_geo = pd.read_csv(output / "per_geo_metrics.csv")
@@ -311,6 +311,8 @@ def test_exact_geo_holdout_full_period_settings_manifest_and_output(panel, tmp_p
     assert (per_geo.cohort == "heldout").sum() == 8
     assert (per_geo.cohort == "training").sum() == 32
     assert per_geo.wmape.notna().all()
+    assert per_geo.mae.notna().all()
+    assert per_geo.rmse.notna().all()
 
 
 def test_missing_predictive_metrics_are_explicitly_unavailable(panel, tmp_path, monkeypatch) -> None:

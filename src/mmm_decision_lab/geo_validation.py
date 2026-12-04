@@ -450,7 +450,9 @@ def _render_markdown_report(report: dict[str, Any], per_geo: pd.DataFrame) -> st
     for metric, details in metrics.items():
         for granularity, values in details.get("by_geo_granularity", {}).items():
             any_metric = True
-            fmt = lambda value: "unavailable" if value is None else f"{float(value):.6g}"
+            def fmt(value: Any) -> str:
+                return "unavailable" if value is None else f"{float(value):.6g}"
+
             lines.append(
                 f"| {metric} | {granularity} | {fmt(values.get('training'))} | "
                 f"{fmt(values.get('heldout'))} | {fmt(values.get('heldout_minus_training'))} |"
@@ -510,7 +512,7 @@ def _render_markdown_report(report: dict[str, Any], per_geo: pd.DataFrame) -> st
     else:
         lines.append("- None recorded by the runner; reviewer interpretation is still required.")
     lines.append("")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
@@ -653,6 +655,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     except Exception as exc:
         accuracy = {"status": "unavailable",
                     "reason": f"predictive_accuracy failed: {type(exc).__name__}: {exc}", "metrics": {}}
+    per_geo = pd.DataFrame()
     try:
         expected_actual = model_analyzer.expected_vs_actual_data(
             aggregate_geos=False, aggregate_times=False, use_kpi=True,
