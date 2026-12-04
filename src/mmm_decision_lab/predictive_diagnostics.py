@@ -267,10 +267,10 @@ def run_review(
     holdout["absolute_pct_error"] = np.abs(holdout.error / holdout.mean_actual) * 100
     holdout["squared_error"] = holdout.error**2
     holdout["sse_share_pct"] = holdout.squared_error / holdout.squared_error.sum() * 100
-    holdout["actual_inside_ci90"] = (holdout.mean_actual >= holdout.ci_lo_actual) & (holdout.mean_actual <= holdout.ci_hi_actual)
+    holdout["actual_inside_ci90"] = (holdout.mean_actual >= holdout.ci_lo_expected) & (holdout.mean_actual <= holdout.ci_hi_expected)
     weekly = holdout.rename(columns={
         "time": "week", "mean_actual": "actual_revenue", "mean_expected": "meridian_expected_revenue",
-        "ci_lo_actual": "meridian_ci90_low", "ci_hi_actual": "meridian_ci90_high",
+        "ci_lo_expected": "meridian_ci90_low", "ci_hi_expected": "meridian_ci90_high",
     })[["week", "actual_revenue", "meridian_expected_revenue", "meridian_ci90_low", "meridian_ci90_high", "error", "absolute_pct_error", "sse_share_pct", "actual_inside_ci90"]]
     baseline = pd.read_csv(source / "baseline_predictions.csv")
     baseline["time"] = pd.to_datetime(baseline.time, errors="raise")
@@ -314,8 +314,8 @@ def run_review(
         "largest_week_sse_share_pct": float(holdout.sse_share_pct.max()),
         "top_two_week_sse_share_pct": float(holdout.nlargest(2, "sse_share_pct").sse_share_pct.sum()),
         "actuals_inside_native_90pct_interval": int(holdout.actual_inside_ci90.sum()),
-        "mean_interval_width": float((holdout.ci_hi_actual - holdout.ci_lo_actual).mean()),
-        "mean_interval_width_to_actual_mean": float((holdout.ci_hi_actual - holdout.ci_lo_actual).mean() / holdout.mean_actual.mean()),
+        "mean_interval_width": float((holdout.ci_hi_expected - holdout.ci_lo_expected).mean()),
+        "mean_interval_width_to_actual_mean": float((holdout.ci_hi_expected - holdout.ci_lo_expected).mean() / holdout.mean_actual.mean()),
         "geographic_error_attribution": "NOT_ASSESSED: the artifact exports national posterior-mean series, not geo-by-week Meridian posterior means.",
         "metric_reconciliation": metric_diffs,
     }
