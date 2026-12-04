@@ -16,6 +16,22 @@ or a real advertiser dataset. No report status authorises the use of results for
 decisions. The governance assessment is expected to retain
 NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
 
+## Evidence freshness and presentation status — 5 December 2026
+
+The stakeholder HTML is a renderer of saved evidence, not a source of new diagnostics. The latest
+sensitivity attempt, [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179),
+records all seven scenarios as PARTIAL and zero as decision-evidence eligible. Each scenario's
+R-hat export encountered the same scalar xarray conversion error; R-hat and divergence results
+are unavailable, and ranking stability is withheld. The consolidated evidence is artifact
+[15879817211](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211).
+
+The latest available integrated review, [run #47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100),
+predates that sensitivity attempt. It is historical evidence only and must not be presented as
+the current integrated review. No authoritative stakeholder HTML has yet been regenerated from
+the latest sensitivity/falsification evidence. Regenerate it only after the scalar-diagnostic
+correction is verified, a new standard matrix has been run, and the exact-run evidence has been
+integrated. A report-generation success is not an analytical acceptance or campaign-use approval.
+
 ## Generate the report
 
 From the repository root, install the package and development dependencies:
