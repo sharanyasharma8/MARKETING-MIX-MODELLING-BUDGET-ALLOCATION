@@ -2,7 +2,7 @@
 
 **Repository:** `sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION`  
 **Audit date:** 2026-12-04  
-**Audited main commit:** `1498ceab32b69aa3b9123ad72064cae763869780`  
+**Audited main commit:** `19eb475947f3bcc6bda6737cf72d82e70ed72f1e`  
 **Disposition:** `BLOCKED — NOT READY FOR v1.0.0 RELEASE`  
 **Decision-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`
 
@@ -26,8 +26,8 @@ Release engineering is materially improved. Current-main CI on Python 3.11/3.12 
 - Integrated PRs include #27 (allocation robustness review), #28 (fail-closed governance), #30 (project neutrality/workflow integration), #32 (sampling memory/ESS hardening), #34 (stakeholder report integration), #36 (scenario failure/interruption recovery), #39 (CLI checks), #40 (release packaging verification), #41 (opt-in training-only AKS time-knot experiment), and #42 (cgroup v1/v2 plus host memory/swap telemetry fallback).
 - PR #42 is now merged as commit [`19eb475947f3bcc6bda6737cf72d82e70ed72f1e`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/commit/19eb475947f3bcc6bda6737cf72d82e70ed72f1e). Its exact-head CI run `47378821686` passed on Python 3.11 and 3.12. It adds cgroup v1/v2 fallback and host MemAvailable/swap telemetry without changing sampling. The active/stale matrix run `47372528953` predates this merge, so the new telemetry has not yet been validated on a fresh MCMC attempt.
 - PR #38 (the prior interim acceptance snapshot) was merged in commit `82632845294cf6ea367d326294cc88055262207c`. This refresh updates that report for the later PR #41/#42 integrations and latest `main`. PRs #31, #35 and #37 are superseded/closed; they are not outstanding release dependencies.
-- Current main CI: [run #47381235214](https://github.com/sharanyasharma8/MARKETING-MIX-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47381235214), on commit `19eb475947f3bcc6bda6737cf72d82e70ed72f1e`, passed on Python 3.11 and 3.12 (199 passed, 1 skipped each; Ruff, pinned-data validation, OLS benchmark, identifiability, CLI smoke and evidence upload passed).
-- Current main packaging verification: [run #47379798810](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798810), passed on Python 3.11 and 3.12.
+- Current main CI: [run #47381235214](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47381235214), on commit `19eb475947f3bcc6bda6737cf72d82e70ed72f1e`, passed on Python 3.11 and 3.12 (199 passed, 1 skipped each; Ruff, pinned-data validation, OLS benchmark, identifiability, CLI smoke and evidence upload passed).
+- Latest full main-branch packaging verification: [run #47379798810](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798810), passed on Python 3.11 and 3.12 on the immediately preceding main commit `1498ceab32b69aa3b9123ad72064cae763869780`; PR #42 changed only sensitivity telemetry/workflow code.
 - Main-branch Meridian smoke run [#47379798383](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798383) remains pending on earlier main commit `1498ceab32b69aa3b9123ad72064cae763869780` behind the shared compute concurrency lane. It is configured for the smoke profile with the merged training-only AKS option; it is not a full standard candidate.
 - No `v1.0.0` tag or GitHub release has been created.
 
@@ -122,8 +122,7 @@ The previous legacy run #18 (`47353511700`) has been manually cancelled and no l
 | COMPLETE | 0 |
 | PARTIAL / interrupted or cancelled before terminal record | 2 |
 | FAILED with a terminal model/process record | 0 |
-| In progress with a live fit step | 0 confirmed |
-| Queued | 5 |
+| Queued / not started | 5 |
 | Decision-evidence eligible | 0 / 7 |
 
 The run has only two started markers (reference and binomial) plus the completed falsification artifact. The fit steps for both started scenarios were cancelled without uploaded final manifests/recovery records. There are no final R-hat, bulk ESS, divergence, model-health, ROI/mROI, predictive or allocation outputs.
@@ -202,7 +201,7 @@ Packaging, wheel/sdist installs and CLI smoke checks are now PASS; the end-to-en
 | Current Account 3 sensitivity/falsification | [47372528953](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372528953) | Falsification artifact 15862207741; two scenario-start artifacts; no final scenario manifests yet |
 | Current post-fit review available | [47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100) | Artifact 15860212631; overall BLOCKED; based on older no-scenario input |
 | AKS smoke candidate | [47378289941](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47378289941) | Artifact 15863251607; 2 chains × 200 draws; 62 training-only knots; max R-hat 1.22; 13 divergences |
-| Main CI | [47379798369](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798369) | PASS; 199 passed / 1 skipped on Python 3.11 and 3.12 |
+| Main CI | [47381235214](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47381235214) | PASS; 199 passed / 1 skipped on Python 3.11 and 3.12 |
 | Main packaging verification | [47379798810](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798810) | PASS; wheel/sdist, twine, clean venv install, pip check and CLI smoke on both Python versions |
 
 Generated model/review outputs are workflow artifacts, not committed model binaries. The historical primary model artifact does not contain a canonical panel SHA-256 in its original manifest; current falsification carries a canonical fingerprint but direct primary-hash equality is unavailable.
