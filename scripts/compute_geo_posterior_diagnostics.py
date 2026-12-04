@@ -37,7 +37,7 @@ def _parameter_labels(data_array: Any, trailing_shape: tuple[int, ...]) -> list[
     labels: list[str] = []
     for index in np.ndindex(trailing_shape):
         parts = []
-        for dim, coordinate_index in zip(data_array.dims[2:], index):
+        for dim, coordinate_index in zip(data_array.dims[2:], index, strict=False):
             try:
                 item = data_array.coords[dim].values[coordinate_index]
                 if isinstance(item, bytes):
