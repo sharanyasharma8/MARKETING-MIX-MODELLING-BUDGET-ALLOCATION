@@ -196,7 +196,22 @@ def _frame_from_result(value: Any) -> pd.DataFrame:
     if isinstance(value, pd.DataFrame):
         return value.reset_index(drop=True).copy()
     if hasattr(value, "to_dataframe"):
-        frame = value.to_dataframe()
+        try:
+            frame = value.to_dataframe()
+        except ValueError:
+            # xarray cannot build a DataFrame when every variable is scalar
+            # (zero-dimensional). Keep those diagnostic values as one row so
+            # scalar posterior parameters remain visible in the R-hat export.
+            data_vars = getattr(value, "data_vars", None)
+            if not data_vars:
+                raise
+            scalar_values: dict[str, Any] = {}
+            for name, data in data_vars.items():
+                array = np.asarray(data)
+                if array.ndim != 0:
+                    raise
+                scalar_values[str(name)] = array.item()
+            frame = pd.DataFrame([scalar_values])
         if isinstance(frame.index, pd.MultiIndex) or frame.index.name:
             return frame.reset_index()
         return frame.reset_index(drop=True)
