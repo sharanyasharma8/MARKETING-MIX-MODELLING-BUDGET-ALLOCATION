@@ -6,7 +6,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from mmm_decision_lab.review_pipeline import _compare_evidence_provenance, _falsification_stage, run_review_pipeline
+from mmm_decision_lab.review_pipeline import (
+    _compare_evidence_provenance,
+    _falsification_stage,
+    run_review_pipeline,
+)
 
 
 def _write_json(path: Path, value: dict) -> None:
