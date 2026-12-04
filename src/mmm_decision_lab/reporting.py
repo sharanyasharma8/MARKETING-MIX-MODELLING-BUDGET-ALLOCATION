@@ -311,6 +311,8 @@ def generate_stakeholder_report(
             ]
         )
         + _dict_table(stage_counts, empty="No integrated stage register is available.")
+        + "<h3>Integrated review pipeline</h3>"
+        + _status_table(list(stages.values()))
         + "<p>The report is a presentation of saved evidence, not a fresh model fit or independent re-analysis. "
         "A successful HTML build means only that the report was rendered. It does not change the analytical "
         "disposition or approve any real campaign decision.</p>"
