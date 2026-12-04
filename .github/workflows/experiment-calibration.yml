@@ -1,0 +1,35 @@
+name: Experiment calibration validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/mmm_decision_lab/experiments.py"
+      - "tests/test_experiments.py"
+      - "docs/EXPERIMENT_CALIBRATION.md"
+      - ".github/workflows/experiment-calibration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install pinned Meridian and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+      - name: Verify pinned Meridian version
+        run: python -c "import meridian; assert meridian.__version__ == '2.2.2'; print('Google Meridian', meridian.__version__)"
+      - name: Ruff (experiment calibration files)
+        run: ruff check src/mmm_decision_lab/experiments.py tests/test_experiments.py
+      - name: Unit and pinned Meridian integration tests
+        run: pytest -q
