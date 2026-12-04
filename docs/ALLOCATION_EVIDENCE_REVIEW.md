@@ -77,7 +77,14 @@ The geographic predictive evidence demonstrates a material generalisation gap on
 
 The allocation evidence status remains `review_required`, with ten uncertainty-width warnings. The geographic holdout does not convert the allocation audit into an approval or live-budget recommendation.
 
-## Integration dependencies
+## Integration status (updated 2026-12-04)
 
-- PR #3 (allocation audit) and PR #1 (Account 2 Meridian runtime) remain open and unmerged.
-- No Account 1 post-fit runner branch was visible during review. No CLI ownership, `reporting.py`, `governance.py`, `review_pipeline.py`, or `pyproject.toml` files were changed.
+The earlier dependency note above described the repository before the final integrations. The current state is:
+
+- Account 2 Meridian runtime PR [#1](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1) is merged into `main` at `91032384dd64c6eb25a09fbcd36bb369edbe3132`.
+- The independent allocation-audit PR [#3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3) is merged into `main` at `492d2fa6c222a802ad2e1624e6cd394387373660`.
+- Geographic validation PR [#7](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/7) is merged into `main` at `d4b9aa8783aba94a6e178736749620a94611ba7f`.
+- At main head `0ef27d1342c1298444936d5fd5f8991db6604d15`, CI run [#47348970014](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47348970014) passed on Python 3.11 and 3.12. Both jobs passed Ruff, reported 165 passed / 1 skipped / 1 warning, validated the pinned panel, ran the chronological OLS benchmark and completed the training-period identifiability assessment.
+- The integrated saved-evidence review [#47348969905](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47348969905) completed and uploaded artifact `15849691470`. It downloaded and consumed the saved geographic predictive, native-health and numeric-convergence artifacts; it did not refit the geographic model. Its overall status is `WARNING`: the geographic stage retained a warning for held-out performance (geo R-squared 0.550751; national R-squared -2.661479), the allocation audit remains `review_required` with 10 warnings, and governance reports `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+
+A successful CI or review workflow run means the checks and evidence assembly completed; it does not mean the model or allocation is approved for campaign use. The original geographic holdout remains one deterministic split on simulated geographies, and the separate allocation-audit disposition remains `review_required`.
