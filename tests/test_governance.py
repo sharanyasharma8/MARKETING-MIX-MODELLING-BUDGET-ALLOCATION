@@ -326,10 +326,10 @@ def test_zero_variance_blank_rhat_is_explicitly_unassessed(tmp_path) -> None:
     _write_json(tmp_path / "posterior_diagnostics.json", diagnostics)
     _write_csv(
         tmp_path / "rhat_by_parameter.csv",
-        "parameter,mean,sd,ess_bulk,ess_tail,r_hat\\n"
-        "channel0,1.2,0.1,500,600,1.003\\n"
-        "channel1,1.1,0.2,450,550,1.002\\n"
-        "slope_m[Channel0],1.0,0.0,4000,4000,\\n",
+        "parameter,mean,sd,ess_bulk,ess_tail,r_hat\n"
+        "channel0,1.2,0.1,500,600,1.003\n"
+        "channel1,1.1,0.2,450,550,1.002\n"
+        "slope_m[Channel0],1.0,0.0,4000,4000,\n",
     )
 
     result = assess_run(tmp_path, write_outputs=False)
@@ -347,9 +347,9 @@ def test_blank_rhat_without_zero_variance_and_full_ess_is_not_assessed(tmp_path)
     _write_json(tmp_path / "posterior_diagnostics.json", diagnostics)
     _write_csv(
         tmp_path / "rhat_by_parameter.csv",
-        "parameter,mean,sd,ess_bulk,ess_tail,r_hat\\n"
-        "channel0,1.2,0.1,500,600,1.003\\n"
-        "slope_m[Channel0],1.0,0.1,3999,4000,\\n",
+        "parameter,mean,sd,ess_bulk,ess_tail,r_hat\n"
+        "channel0,1.2,0.1,500,600,1.003\n"
+        "slope_m[Channel0],1.0,0.1,3999,4000,\n",
     )
 
     result = assess_run(tmp_path, write_outputs=False)
