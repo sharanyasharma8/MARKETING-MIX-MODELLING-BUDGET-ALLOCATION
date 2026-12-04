@@ -77,7 +77,7 @@ The report JSON contains all five channels' posterior means, 90% interval bounds
 
 ## Remediation and non-goals
 
-The available evidence does not justify an immediate refit. The smallest evidence-led next investigation is a methodological review of the time-trend/changepoint representation and sampler geometry, with a documented hypothesis and a separately versioned alternative run only if compute budget permits. Any alternative must preserve the existing holdout dates, use unchanged metric definitions, and be reported alongside—not in place of—the original run. Do not tune to the holdout, redefine R², shorten the holdout, or relax convergence criteria to manufacture a pass.
+The available evidence does not justify silently replacing or relabelling the original fit. A separately versioned, opt-in candidate is documented in [TIME_EFFECTS_REMEDIATION.md](TIME_EFFECTS_REMEDIATION.md): test Meridian 2.2.2 Automatic Knot Selection using only pre-holdout training KPI data, then fit the full panel with the same final 13-week holdout. The original archived model remains the reference and both outputs must be inspected side by side. This experiment is not yet evidence of remediation: a full standard profile must complete, and its R-hat, bulk/tail ESS, divergences, MCSE, ModelReviewer status, predictive accuracy and channel posterior changes must be reviewed under the existing gates. Do not tune to the holdout, redefine R², shorten the holdout, or relax convergence criteria to manufacture a pass.
 
 This review does not implement the sensitivity executions, geographic-holdout analysis or channel-identifiability work assigned to other modules. It makes no claim of causal validity, experimental calibration, or campaign-use readiness.
 
