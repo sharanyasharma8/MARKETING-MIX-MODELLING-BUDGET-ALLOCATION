@@ -2,29 +2,41 @@ name: Account 3 robustness, sensitivity and falsification evidence
 
 on:
   push:
+    # The expensive standard MCMC matrix has one authoritative execution lane.
+    # Changes to the workflow definition itself do not launch another matrix.
     branches:
       - main
-      - account-3/falsification-checks
-      - account-3/standard-evidence-retry
     paths:
-      - ".github/workflows/account3-evidence.yml"
       - "src/mmm_decision_lab/sensitivity.py"
       - "src/mmm_decision_lab/falsification.py"
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
   workflow_dispatch:
 
-# Keep one full seven-scenario MCMC matrix active per ref. New pushes wait as the
-# single pending run rather than launching a second competing matrix.
+# Use the exact main-branch concurrency key already held by existing main runs.
+# This serializes future push and manual runs regardless of the selected ref.
+# Never cancel an active standard MCMC matrix automatically.
 concurrency:
-  group: account3-standard-evidence-${{ github.ref }}
+  group: account3-standard-evidence-refs/heads/main
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  validate_ref:
+    name: Require the authoritative main branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject non-main manual dispatches
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::Account 3 standard evidence must run from main. Do not dispatch a seven-scenario matrix from a feature branch."
+            exit 1
+          fi
+
   sensitivity:
+    needs: validate_ref
     name: Standard sensitivity — ${{ matrix.scenario }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
@@ -131,6 +143,7 @@ jobs:
           retention-days: 30
 
   falsification:
+    needs: validate_ref
     name: Pinned-panel falsification tests
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -164,8 +177,9 @@ jobs:
     name: Aggregate and compare Account 3 evidence
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: always()
+    if: always() && needs.validate_ref.result == 'success'
     needs:
+      - validate_ref
       - sensitivity
       - falsification
     steps:
