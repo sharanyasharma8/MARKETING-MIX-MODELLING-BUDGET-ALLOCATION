@@ -244,7 +244,10 @@ def _model_integrity_stage(
 
     listed = meridian.get("artifacts")
     if isinstance(listed, list):
-        absent_from_inventory = [name for name in _REQUIRED_MODEL_FILES if name not in listed]
+        # run_manifest.json is written by the outer CLI after run_meridian returns,
+        # so it cannot appear in the Meridian function's own output inventory.
+        inventory_required = [name for name in _REQUIRED_MODEL_FILES if name != "run_manifest.json"]
+        absent_from_inventory = [name for name in inventory_required if name not in listed]
         if absent_from_inventory:
             failures.append(
                 "The Meridian manifest artifact inventory omits required exports: "
@@ -548,13 +551,14 @@ def _optional_evidence(
         )
     payload, error = _read_json(directory / filename)
     if payload is None:
+        missing_or_invalid = "unavailable" if error == "file is absent" else "unreadable"
         return (
             _stage(
                 name,
-                "NOT_ASSESSED",
-                f"{filename} is unavailable or unreadable: {error}",
+                "BLOCKED" if error == "file is absent" else "FAILED",
+                f"{filename} is {missing_or_invalid}: {error}",
                 inputs=[str(directory)],
-                warnings=[error or "Evidence JSON is unavailable."],
+                errors=[error or "Evidence JSON is unavailable."],
             ),
             None,
         )
