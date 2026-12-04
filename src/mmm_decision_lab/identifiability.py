@@ -171,6 +171,10 @@ def _distribution(values: np.ndarray, geos: np.ndarray, weeks: np.ndarray) -> di
     weekly = panel.groupby("week", sort=False)["value"].sum().to_numpy(dtype=float)
     top = np.sort(values)[-max(1, int(np.ceil(len(values) * 0.10))):]
     centered = values - mean
+    within_variance = float(np.mean(geo_sds**2))
+    between_variance = float(np.var(geo_means))
+    total_decomposition = within_variance + between_variance
+    positive_geo_cv = [s / m for s, m in zip(geo_sds, geo_means, strict=True) if m > 0]
     return {
         "observations": len(values),
         "zero_count": int(np.count_nonzero(values == 0)),
@@ -183,11 +187,11 @@ def _distribution(values: np.ndarray, geos: np.ndarray, weeks: np.ndarray) -> di
         "skewness": float(np.mean(centered**3) / sd**3) if sd > 1e-12 else None,
         "top_decile_observation_share": float(top.sum() / values.sum()) if values.sum() > 0 else None,
         "within_geo_temporal_sd_mean": float(np.mean(geo_sds)),
-        "within_geo_temporal_cv_mean": float(np.mean([s / m for s, m in zip(geo_sds, geo_means, strict=True) if m > 0])),
+        "within_geo_temporal_cv_mean": float(np.mean(positive_geo_cv)) if positive_geo_cv else None,
         "between_geo_mean_sd": float(np.std(geo_means)),
         "between_geo_mean_cv": float(np.std(geo_means) / np.mean(geo_means)) if np.mean(geo_means) > 0 else None,
-        "within_geo_variance_share": float(np.mean(geo_sds**2) / (np.mean(geo_sds**2) + np.var(geo_means))),
-        "between_geo_variance_share": float(np.var(geo_means) / (np.mean(geo_sds**2) + np.var(geo_means))),
+        "within_geo_variance_share": float(within_variance / total_decomposition) if total_decomposition > 0 else None,
+        "between_geo_variance_share": float(between_variance / total_decomposition) if total_decomposition > 0 else None,
         "two_way_residual_sd_ratio": float(np.std(residual) / sd) if sd > 1e-12 else 0.0,
         "weekly_total_cv": float(np.std(weekly) / np.mean(weekly)) if np.mean(weekly) > 0 else None,
     }
