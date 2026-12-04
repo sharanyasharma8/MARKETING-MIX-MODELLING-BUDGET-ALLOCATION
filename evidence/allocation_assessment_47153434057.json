@@ -80,8 +80,69 @@
       "date_start": "2021-01-25",
       "date_end": "2024-01-15",
       "spec": "HoldoutSpec with GeoHoldoutSpec only; full-window DateRange",
-      "standard_mcmc_run": false,
-      "reason": "Local Python 3.13.5 unsupported by project; Meridian missing. No geo metrics claimed."
+      "standard_mcmc_run": true,
+      "sampler_workflow_run_id": 47314525104,
+      "sampler_source_revision": "971beb1a925efcafde54375e9577ce25c1e988f7",
+      "sampler_artifact_id": 15831890320,
+      "sampler_artifact_sha256": "37bf22bba9bf888e8bb52b1fbcf2dbb8a1b14a2fd76ec0b79eff78d5891b8deb",
+      "posterior_sha256": "6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04",
+      "predictive_workflow_run_id": 47317347357,
+      "predictive_artifact_id": 15832425747,
+      "predictive_accuracy": {
+        "metric_scale": "KPI",
+        "geo_granularity": {
+          "r_squared": {
+            "training": 0.7692782443741183,
+            "heldout": 0.5507511766710066
+          },
+          "mape": {
+            "training": 0.24834798490408916,
+            "heldout": 0.441481208756623
+          },
+          "wmape": {
+            "training": 0.19494760539427172,
+            "heldout": 0.3043054325169237
+          }
+        },
+        "national_granularity": {
+          "r_squared": {
+            "training": 0.9407110979961303,
+            "heldout": -2.661479224667889
+          },
+          "mape": {
+            "training": 0.014798272968141629,
+            "heldout": 0.22226585627430076
+          },
+          "wmape": {
+            "training": 0.014684516572921007,
+            "heldout": 0.20461026518904685
+          }
+        },
+        "per_geo_metrics": "Included in geo-validation-predictive artifact; 8/8 heldout geographies have negative R-squared and heldout wMAPE range 0.240605-0.416194."
+      },
+      "native_health": {
+        "workflow_run_id": 47317948464,
+        "artifact_id": 15832427049,
+        "overall_status": "Status.PASS",
+        "health_score": 98.74792115220905,
+        "checks_status": {
+          "ConvergenceCheckResult": "PASS",
+          "BaselineCheckResult": "PASS",
+          "BayesianPPPCheckResult": "PASS",
+          "GoodnessOfFitCheckResult": "REVIEW",
+          "PriorPosteriorShiftCheckResult": "PASS",
+          "ImplausibleROICheckResult": "PASS",
+          "HighVarianceCheckResult": "PASS",
+          "PotentialBiasCheckResult": "PASS"
+        },
+        "calibration_claimed": false,
+        "note": "Native reviewer output was produced and uploaded; the CLI process subsequently exited non-zero while printing a stage summary. This does not invalidate the uploaded health artifact."
+      },
+      "numeric_convergence": {
+        "status": "pending_independent_arviz_artifact",
+        "workflow_run_id": 47318903479,
+        "note": "A standalone ArviZ 0.19.0 script reads the saved posterior without Meridian/TensorFlow. Do not infer diagnostics from the mocked CI."
+      }
     },
     "optimizer": {
       "window": [
