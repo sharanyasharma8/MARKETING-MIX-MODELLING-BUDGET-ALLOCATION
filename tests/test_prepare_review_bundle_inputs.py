@@ -134,7 +134,7 @@ def test_prepare_review_inputs_rejects_geo_posterior_mismatch(tmp_path: Path) ->
     falsification = tmp_path / "falsification"
     _write_json(falsification / "falsification_results.json", {"overall_status": "warning"})
 
-    with pytest.raises(ValueError, match="different posterior exports"):
+    with pytest.raises(ValueError, match="same posterior export"):
         prepare_review_inputs(
             model_source=model,
             geo_predictive_source=predictive,
