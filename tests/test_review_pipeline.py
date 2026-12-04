@@ -233,7 +233,7 @@ def test_failed_predictive_diagnostics_are_exposed_as_warning(tmp_path: Path) ->
 
 def test_governance_findings_are_preserved_in_output(tmp_path: Path) -> None:
     artifacts = _model_artifacts(tmp_path / "model_run")
-    result = run_review_pipeline(artifacts, tmp_path / "review")
+    run_review_pipeline(artifacts, tmp_path / "review")
     assessment = json.loads((tmp_path / "review" / "evidence_view" / "governance_assessment.json").read_text(encoding="utf-8"))
     assert assessment["decision_use_status"] == "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS"
     assert assessment["findings"]
