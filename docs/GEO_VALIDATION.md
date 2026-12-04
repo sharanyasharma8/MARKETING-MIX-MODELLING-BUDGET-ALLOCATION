@@ -249,7 +249,7 @@ The primary standard model run `47153434057` is a separate global chronological 
 
 **Execution and evidence note (2026-12-04):** the standard geographic fit completed in the pinned Python 3.11.18 / Meridian 2.2.2 runtime. Workflow [47314525104](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47314525104) completed the 4-chain standard fit and uploaded sampler artifact **15831890320**. The NetCDF posterior is 26,207,048 bytes with SHA-256 `6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04`. Its manifest verifies the pinned upstream Git blob, 6,240-row panel fingerprint, seed-2026 disjoint 32/8 split, full dates and standard draws.
 
-The saved posterior was reused, not refitted, for native predictive analysis in successful workflow [47317347357](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47317347357), artifact **15832425747**. Native Meridian KPI accuracy is:
+The saved posterior was reused, not refitted, for native predictive analysis in successful workflow [47320148643](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47320148643), artifact **15832449970**. Native Meridian KPI accuracy is:
 
 | Granularity / metric | Train | Held-out | Held-out minus Train |
 |---|---:|---:|---:|
@@ -262,9 +262,9 @@ The saved posterior was reused, not refitted, for native predictive analysis in 
 
 All eight held-out geography R-squared values are negative. Per-geo wMAPE ranges from 24.06% to 41.62%; each geography has 156 weekly predictions and positive mean prediction error. The detailed values and expected-versus-actual series are in the predictive artifact's `geo_level_metrics.csv` and `geo_expected_vs_actual.csv`.
 
-Native Meridian health review was executed from the same saved posterior in successful workflow [47319953520](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47319953520), artifact **15833415826**. The native reviewer reports `Status.PASS` and health score **98.7479**, with summary “Passed with reviews: Review is needed.” The `GoodnessOfFitCheckResult` is `REVIEW`; `ConvergenceCheckResult`, baseline, Bayesian posterior predictive, prior/posterior shift, implausible ROI, high variance and potential-bias checks are `PASS`. Channel-calibration flags are false; no experimental calibration is claimed.
+Native Meridian health review was executed from the same saved posterior in successful workflow [47320126129](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47320126129), artifact **15834175163**. The native reviewer reports `Status.PASS` and health score **98.7479**, with summary “Passed with reviews: Review is needed.” The `GoodnessOfFitCheckResult` is `REVIEW`; `ConvergenceCheckResult`, baseline, Bayesian posterior predictive, prior/posterior shift, implausible ROI, high variance and potential-bias checks are `PASS`. Channel-calibration flags are false; no experimental calibration is claimed.
 
-Independent numeric sampler diagnostics were also computed against the saved NetCDF in the same successful workflow, artifact **15831494621**, using **ArviZ 0.19.0**. The script evaluates each scalar coordinate separately across the 25 posterior variables:
+Independent numeric sampler diagnostics were also computed against the saved NetCDF in the same successful workflow, artifact **15833467237**, using **ArviZ 0.19.0**. The script evaluates each scalar coordinate separately across the 25 posterior variables:
 - 756 scalar parameters were enumerated; 749 have defined rank-normalized R-hat, while 7 constant-valued parameters have undefined R-hat.
 - Defined R-hat median **1.0052**, 95th percentile **1.0299**, maximum **1.0354**; **323/749** defined values exceed 1.01 and none exceed 1.05.
 - Bulk ESS median **861**, minimum **66.37**; **338/756** parameters have bulk ESS below 400.
