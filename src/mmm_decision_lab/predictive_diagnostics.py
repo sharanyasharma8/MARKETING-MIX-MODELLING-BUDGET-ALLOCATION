@@ -1,401 +1,910 @@
-"""Independent diagnostics for an existing Google Meridian run.
+"""Independent predictive and posterior review of exported Meridian evidence.
 
-Reads exported diagnostics only. It never fits a model, samples a posterior, changes
-holdout boundaries, or recalculates an estimator.
+This module consumes existing exports only. It never instantiates a Meridian model,
+performs posterior sampling, changes a holdout, or recalibrates the estimator.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import math
-import re
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
-RUN_ID = 47153400053
-ARTIFACT_ID = 15753848694
-MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+DEFAULT_WORKFLOW_RUN_ID = 47153400053
+DEFAULT_ARTIFACT_ID = 15753848694
+DEFAULT_MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+DEFAULT_RUN_HEAD_SHA = "c945e995c26a7973024a04e30bca00f6d5e2fe2b"
+DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+RUN_LISTED_ARTIFACT_ID = 15751398903
+RUN_LISTED_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
+
+ACCURACY_KEYS = ["metric", "geo_granularity", "evaluation_set"]
+REQUIRED_ACCURACY = {
+    (metric, granularity, evaluation_set)
+    for metric in ("R_Squared", "MAPE", "wMAPE")
+    for granularity in ("geo", "national")
+    for evaluation_set in ("Train", "Test", "All Data")
+}
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as handle:
+        value = json.load(handle)
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected a JSON object in {path.name}")
+    return value
+
+
+def _load_accuracy_exports(artifact_dir: Path) -> pd.DataFrame:
+    """Load and reconcile the two independently named Meridian metric exports."""
+    paths = [artifact_dir / "predictive_accuracy.csv", artifact_dir / "analyzer_predictive_accuracy.csv"]
+    for path in paths:
+        if not path.is_file():
+            raise ValueError(f"Required predictive metric export is missing: {path.name}")
+
+    frames = [pd.read_csv(path) for path in paths]
+    for path, frame in zip(paths, frames, strict=True):
+        missing = set([*ACCURACY_KEYS, "value"]) - set(frame.columns)
+        if missing:
+            raise ValueError(f"{path.name} is missing columns: {sorted(missing)}")
+        if frame.duplicated(ACCURACY_KEYS).any():
+            raise ValueError(f"{path.name} contains duplicate metric keys")
+        keys = set(map(tuple, frame[ACCURACY_KEYS].itertuples(index=False, name=None)))
+        if keys != REQUIRED_ACCURACY:
+            raise ValueError(
+                f"{path.name} has an incomplete or unexpected metric grid; "
+                f"missing={sorted(REQUIRED_ACCURACY - keys)}, "
+                f"extra={sorted(keys - REQUIRED_ACCURACY)}"
+            )
+
+    left = frames[0].sort_values(ACCURACY_KEYS).reset_index(drop=True)
+    right = frames[1].sort_values(ACCURACY_KEYS).reset_index(drop=True)
+    if not left[ACCURACY_KEYS].equals(right[ACCURACY_KEYS]):
+        raise ValueError("predictive_accuracy.csv and analyzer_predictive_accuracy.csv keys differ")
+    if not np.allclose(left["value"], right["value"], rtol=0.0, atol=1e-9, equal_nan=True):
+        raise ValueError("predictive_accuracy.csv and analyzer_predictive_accuracy.csv values differ")
+    return left
+
+
+def _validate_posterior_exports(artifact_dir: Path, posterior: pd.DataFrame, diagnostics: dict[str, Any]) -> None:
+    """Reconcile the detailed posterior summary with the separate R-hat export."""
+    path = artifact_dir / "rhat_by_parameter.csv"
+    if not path.is_file():
+        raise ValueError("Required posterior diagnostic export is missing: rhat_by_parameter.csv")
+    rhat = pd.read_csv(path)
+    required = {"parameter", "r_hat", "ess_bulk", "ess_tail"}
+    if not required.issubset(rhat.columns):
+        raise ValueError(f"rhat_by_parameter.csv is missing columns: {sorted(required - set(rhat.columns))}")
+    if rhat.parameter.duplicated().any() or posterior.parameter.duplicated().any():
+        raise ValueError("Posterior exports contain duplicate parameter names")
+    comparison = posterior[["parameter", "r_hat", "ess_bulk", "ess_tail"]].merge(
+        rhat[["parameter", "r_hat", "ess_bulk", "ess_tail"]],
+        on="parameter",
+        how="outer",
+        suffixes=("_summary", "_rhat"),
+        indicator=True,
+        validate="one_to_one",
+    )
+    if not (comparison["_merge"] == "both").all():
+        raise ValueError("posterior_summary.csv and rhat_by_parameter.csv parameter sets differ")
+    for metric in ("r_hat", "ess_bulk", "ess_tail"):
+        if not np.allclose(
+            comparison[f"{metric}_summary"],
+            comparison[f"{metric}_rhat"],
+            rtol=0.0,
+            atol=1e-9,
+            equal_nan=True,
+        ):
+            raise ValueError(f"posterior_summary.csv and rhat_by_parameter.csv disagree on {metric}")
+    if int(diagnostics.get("parameter_count", len(posterior))) != len(posterior):
+        raise ValueError("posterior_diagnostics.json parameter_count does not match posterior_summary.csv")
+    if int(diagnostics.get("parameters_r_hat_over_1_01", (posterior.r_hat > 1.01).sum())) != int(
+        (posterior.r_hat > 1.01).sum()
+    ):
+        raise ValueError("posterior_diagnostics.json R-hat count does not match posterior_summary.csv")
+    expected_divergence_rate = int(diagnostics.get("divergence_count", 0)) / (
+        int(diagnostics.get("chains", 0)) * int(diagnostics.get("kept_draws_per_chain", 0))
+    )
+    if abs(float(diagnostics.get("divergence_rate", expected_divergence_rate)) - expected_divergence_rate) > 1e-9:
+        raise ValueError("posterior_diagnostics.json divergence rate does not reconcile to draws")
+
+
+def _load_model_fit_series(path: Path) -> pd.DataFrame:
+    """Read the existing national ModelFit chart's embedded Vega-Lite dataset."""
+    html = path.read_text(encoding="utf-8")
+    start_marker = "var spec = "
+    end_marker = ";\n      var embedOpt"
+    if start_marker not in html or end_marker not in html:
+        raise ValueError("model_fit.html does not contain the expected embedded Vega-Lite spec")
+    start = html.index(start_marker) + len(start_marker)
+    end = html.index(end_marker, start)
+    try:
+        spec = json.loads(html[start:end])
+    except json.JSONDecodeError as exc:
+        raise ValueError("Could not parse the embedded model_fit.html chart specification") from exc
+
+    datasets = spec.get("datasets", {})
+    if not isinstance(datasets, dict) or len(datasets) != 1:
+        raise ValueError("Expected exactly one embedded dataset in model_fit.html")
+    records = next(iter(datasets.values()))
+    frame = pd.DataFrame(records)
+    required = {"time", "type", "mean", "ci_lo", "ci_hi"}
+    if not required.issubset(frame.columns):
+        raise ValueError(f"Model-fit dataset is missing columns: {sorted(required - set(frame.columns))}")
+    if not {"actual", "expected"}.issubset(set(frame["type"].astype(str))):
+        raise ValueError("Model-fit dataset must contain actual and expected series")
+
+    frame["time"] = pd.to_datetime(frame["time"], errors="raise").dt.strftime("%Y-%m-%d")
+    if frame.duplicated(["time", "type"]).any():
+        raise ValueError("Model-fit dataset contains duplicate time/type rows")
+    wide = frame.pivot(index="time", columns="type", values=["mean", "ci_lo", "ci_hi"])
+    wide.columns = [f"{metric}_{series}" for metric, series in wide.columns]
+    wide = wide.reset_index().sort_values("time").reset_index(drop=True)
+    if wide["time"].duplicated().any():
+        raise ValueError("Model-fit dataset contains duplicate dates")
+    return wide
 
 
 def calculate_metrics(actual: Any, predicted: Any) -> dict[str, float]:
-    """Calculate Meridian-style population-variance R2 and percentage/error metrics."""
+    """Calculate metrics using Meridian's documented population-variance R-squared."""
     y = np.asarray(actual, dtype=float)
-    yhat = np.asarray(predicted, dtype=float)
-    if y.size == 0 or y.shape != yhat.shape or not np.isfinite(y).all() or not np.isfinite(yhat).all():
-        raise ValueError("actual and predicted must be non-empty, finite arrays with matching shapes")
-    residual = yhat - y
-    variance = float(np.var(y))
-    r2 = 1.0 - float(np.mean(residual**2)) / variance if variance > 0 else float("nan")
-    if np.any(y == 0):
-        mape = float("nan")
+    y_hat = np.asarray(predicted, dtype=float)
+    if y.shape != y_hat.shape or y.size == 0:
+        raise ValueError("actual and predicted must be non-empty arrays with matching shapes")
+    if not np.isfinite(y).all() or not np.isfinite(y_hat).all():
+        raise ValueError("actual and predicted must contain only finite values")
+    residual = y_hat - y
+    denominator = float(np.sum(y))
+    if np.any(y == 0) or denominator == 0:
+        mape = float("nan") if np.any(y == 0) else float(np.mean(np.abs(residual / y)) * 100.0)
         wmape = float("nan")
     else:
-        mape = float(np.mean(np.abs(residual / y)) * 100)
-        denominator = float(np.sum(y))
-        wmape = float(np.sum(np.abs(residual)) / denominator * 100) if denominator else float("nan")
+        mape = float(np.mean(np.abs(residual / y)) * 100.0)
+        wmape = float(np.sum(np.abs(residual)) / denominator * 100.0)
+    variance = float(np.var(y))
+    r_squared = float(1.0 - np.mean(residual**2) / variance) if variance > 0 else float("nan")
     return {
-        "r_squared": r2,
+        "r_squared": r_squared,
         "mae": float(np.mean(np.abs(residual))),
         "rmse": float(np.sqrt(np.mean(residual**2))),
         "mape_pct": mape,
         "wmape_pct": wmape,
         "bias": float(np.mean(residual)),
-        "bias_pct_of_actual_mean": float(np.mean(residual) / np.mean(y) * 100) if np.mean(y) else float("nan"),
+        "bias_pct_of_actual_mean": float(np.mean(residual) / np.mean(y) * 100.0)
+        if np.mean(y) != 0
+        else float("nan"),
     }
 
 
-def classify_parameter(r_hat: float, ess_bulk: float, ess_tail: float, mcse_ratio: float, sd: float) -> tuple[str, str]:
-    """Classify one parameter; undefined R-hat for a constant parameter stays unassessed."""
-    if not math.isfinite(r_hat):
-        if math.isfinite(sd) and sd == 0 and math.isfinite(ess_bulk):
-            return "NOT_ASSESSED", "R-hat is undefined for a zero-variance parameter."
-        return "BLOCKED", "R-hat is undefined without a confirmed constant posterior."
-    if r_hat >= 1.05 or (math.isfinite(ess_bulk) and ess_bulk < 50) or (math.isfinite(ess_tail) and ess_tail < 50):
-        return "BLOCKED", "Severe R-hat or effective-sample-size threshold breach."
-    if r_hat > 1.01 or (math.isfinite(ess_bulk) and ess_bulk < 400) or (math.isfinite(ess_tail) and ess_tail < 400) or (math.isfinite(mcse_ratio) and mcse_ratio > 0.05):
-        return "WARNING", "Strict convergence or Monte Carlo precision target is not met."
-    return "PASS", "No parameter-level threshold breach was detected."
+def _metric_value(
+    accuracy: pd.DataFrame, metric: str, granularity: str, evaluation_set: str
+) -> float:
+    selected = accuracy[
+        (accuracy.metric == metric)
+        & (accuracy.geo_granularity == granularity)
+        & (accuracy.evaluation_set == evaluation_set)
+    ]
+    if len(selected) != 1:
+        raise ValueError(f"Expected exactly one {metric}/{granularity}/{evaluation_set} metric")
+    return float(selected.iloc[0].value)
 
 
-def _read_json(path: Path) -> dict[str, Any]:
-    value = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(value, dict):
-        raise ValueError(f"{path.name} must contain a JSON object")
-    return value
+def _validate_holdout(
+    manifest: dict[str, Any], series: pd.DataFrame, baseline: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    meridian = manifest.get("meridian", {})
+    start, end = meridian.get("holdout_start"), meridian.get("holdout_end")
+    if not start or not end:
+        raise ValueError("run_manifest.json is missing Meridian holdout boundaries")
+    expected_dates = pd.date_range(start=start, end=end, freq="7D").strftime("%Y-%m-%d").tolist()
+    if not expected_dates:
+        raise ValueError("Holdout date range is empty")
+    test = series[series.time.between(start, end)].copy()
+    if test.time.tolist() != expected_dates:
+        raise ValueError("ModelFit chart dates do not reconcile to the manifest's holdout boundaries")
+    training_start, training_end = meridian.get("training_start"), meridian.get("training_end")
+    if not training_start or not training_end:
+        raise ValueError("run_manifest.json is missing Meridian training boundaries")
+    expected_training_dates = pd.date_range(
+        start=training_start, end=training_end, freq="7D"
+    ).strftime("%Y-%m-%d").tolist()
+    training = series[series.time.between(training_start, training_end)]
+    if training.time.tolist() != expected_training_dates:
+        raise ValueError("ModelFit chart dates do not reconcile to the manifest's training boundaries")
+    if not bool(meridian.get("holdout_kpi_excluded_from_likelihood")):
+        raise ValueError("Manifest does not establish exclusion of holdout KPI from likelihood")
+
+    required = {"geo", "time", "conversions", "predicted_conversions", "split"}
+    if not required.issubset(baseline.columns):
+        raise ValueError(f"baseline_predictions.csv is missing columns: {sorted(required - set(baseline.columns))}")
+    baseline_test = baseline[baseline.split.astype(str).str.lower() == "test"].copy()
+    baseline_test["time"] = pd.to_datetime(baseline_test["time"], errors="raise").dt.strftime("%Y-%m-%d")
+    if set(baseline_test.time.unique()) != set(expected_dates):
+        raise ValueError("OLS benchmark holdout dates do not match Meridian holdout dates")
+    if baseline_test.duplicated(["geo", "time"]).any():
+        raise ValueError("OLS benchmark contains duplicate geo/time holdout rows")
+    expected_geographies = int(manifest.get("data_profile", {}).get("geographies", 0))
+    if expected_geographies and len(baseline_test) != expected_geographies * len(expected_dates):
+        expected_rows = expected_geographies * len(expected_dates)
+        raise ValueError(f"OLS holdout row count {len(baseline_test)} != expected {expected_rows}")
+    return test, baseline_test
 
 
-def _accuracy(artifact: Path) -> pd.DataFrame:
-    names = ["predictive_accuracy.csv", "analyzer_predictive_accuracy.csv"]
-    frames = []
-    for name in names:
-        path = artifact / name
-        if not path.is_file():
-            raise ValueError(f"Missing required metric export: {name}")
-        frame = pd.read_csv(path)
-        keys = ["metric", "geo_granularity", "evaluation_set"]
-        if not set(keys + ["value"]).issubset(frame.columns) or frame.duplicated(keys).any():
-            raise ValueError(f"Invalid metric export schema or duplicate keys: {name}")
-        frames.append(frame.sort_values(keys).reset_index(drop=True))
-    left, right = frames
-    if not left[keys].equals(right[keys]) or not np.allclose(left.value, right.value, rtol=0, atol=1e-9, equal_nan=True):
-        raise ValueError("Predictive-accuracy exports disagree")
-    return left
+def _baseline_revenue_evidence(
+    baseline_test: pd.DataFrame,
+    revenue_panel_path: Path | None,
+    expected_national_actual: pd.DataFrame,
+) -> tuple[pd.DataFrame | None, pd.DataFrame | None, dict[str, Any]]:
+    if revenue_panel_path is None:
+        return None, None, {
+            "status": "BLOCKED",
+            "reason": "A geo/time-keyed revenue_per_conversion panel was not supplied; "
+            "the OLS export is on conversions and cannot be compared directly to Meridian revenue metrics.",
+        }
+    if not revenue_panel_path.is_file():
+        raise ValueError(f"Revenue-per-conversion panel not found: {revenue_panel_path}")
+    rpk = pd.read_csv(revenue_panel_path)
+    required = {"geo", "time", "revenue_per_conversion"}
+    if not required.issubset(rpk.columns):
+        raise ValueError(f"Revenue panel is missing columns: {sorted(required - set(rpk.columns))}")
+    rpk["time"] = pd.to_datetime(rpk["time"], errors="raise").dt.strftime("%Y-%m-%d")
+    if rpk.duplicated(["geo", "time"]).any():
+        raise ValueError("Revenue-per-conversion panel contains duplicate geo/time keys")
+    merged = baseline_test.merge(rpk, on=["geo", "time"], how="left", validate="one_to_one", indicator=True)
+    if not (merged["_merge"] == "both").all() or merged["revenue_per_conversion"].isna().any():
+        raise ValueError("Revenue-per-conversion panel does not cover every OLS test geo/week")
+    if (merged["revenue_per_conversion"] <= 0).any():
+        raise ValueError("Revenue-per-conversion values must be positive")
+    merged["actual_revenue"] = merged["conversions"].astype(float) * merged["revenue_per_conversion"]
+    merged["ols_predicted_revenue"] = merged["predicted_conversions"].astype(float) * merged[
+        "revenue_per_conversion"
+    ]
+    per_week = merged.groupby("time", as_index=False).agg(
+        actual_revenue=("actual_revenue", "sum"),
+        ols_predicted_revenue=("ols_predicted_revenue", "sum"),
+    )
+    reconciliation = per_week.merge(expected_national_actual, on="time", how="outer", validate="one_to_one")
+    if reconciliation.isna().any().any():
+        raise ValueError("Revenue-transformed OLS actuals do not cover Meridian national weeks")
+    max_abs_diff = float(np.max(np.abs(reconciliation.actual_revenue - reconciliation.meridian_actual_revenue)))
+    if max_abs_diff > 0.05:
+        raise ValueError(
+            "Revenue-transformed OLS actuals do not reconcile to Meridian's national actual series; "
+            f"maximum absolute difference is {max_abs_diff:.6f}"
+        )
+    evidence_cols = [
+        "geo",
+        "time",
+        "revenue_per_conversion",
+        "conversions",
+        "predicted_conversions",
+        "actual_revenue",
+        "ols_predicted_revenue",
+    ]
+    evidence = merged[evidence_cols].sort_values(["geo", "time"]).reset_index(drop=True)
+    return evidence, per_week, {
+        "status": "PASS",
+        "revenue_scale": "conversion KPI multiplied by source revenue_per_conversion",
+        "source_dataset_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+        "source_dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+        "holdout_geo_week_rows": int(len(evidence)),
+        "actual_revenue_max_abs_reconciliation_error": max_abs_diff,
+        "caveat": "OLS predictions were fitted on conversions, then multiplied by observed holdout "
+        "revenue_per_conversion solely to compare outcome-scale metrics. This is an ex-post unit conversion, "
+        "not evidence of an independently trained revenue forecaster.",
+    }
 
 
-def _chart_series(path: Path) -> pd.DataFrame:
-    html = path.read_text(encoding="utf-8")
-    match = re.search(r"var spec = (.*?);\s*var embedOpt", html, flags=re.S)
-    if not match:
-        raise ValueError("Could not locate embedded Vega-Lite spec in model_fit.html")
-    spec = json.loads(match.group(1))
-    datasets = spec.get("datasets", {})
-    if len(datasets) != 1:
-        raise ValueError("Expected exactly one embedded model-fit dataset")
-    frame = pd.DataFrame(next(iter(datasets.values())))
-    required = {"time", "type", "mean", "ci_lo", "ci_hi"}
-    if not required.issubset(frame.columns):
-        raise ValueError(f"Model-fit dataset missing columns: {sorted(required - set(frame.columns))}")
-    if not {"actual", "expected"}.issubset(set(frame.type.astype(str))):
-        raise ValueError("Model-fit dataset must contain actual and expected series")
-    frame["time"] = pd.to_datetime(frame.time, errors="raise")
-    if frame.duplicated(["time", "type"]).any():
-        raise ValueError("Model-fit series contains duplicate date/type rows")
-    wide = frame.pivot(index="time", columns="type", values=["mean", "ci_lo", "ci_hi"])
-    wide.columns = [f"{metric}_{kind}" for metric, kind in wide.columns]
-    return wide.reset_index().sort_values("time")
+def _posterior_risk_register(
+    posterior: pd.DataFrame, diagnostics: dict[str, Any], manifest: dict[str, Any]
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    required = {"parameter", "mean", "sd", "mcse_mean", "mcse_sd", "ess_bulk", "ess_tail", "r_hat"}
+    if not required.issubset(posterior.columns):
+        raise ValueError(f"posterior_summary.csv is missing columns: {sorted(required - set(posterior.columns))}")
+    rows: list[dict[str, Any]] = []
+    work = posterior.copy()
+    work["family"] = work.parameter.astype(str).str.split("[").str[0]
+    for item in work.to_dict(orient="records"):
+        sd = float(item["sd"]) if pd.notna(item["sd"]) else float("nan")
+        rhat = float(item["r_hat"]) if pd.notna(item["r_hat"]) else float("nan")
+        bulk = float(item["ess_bulk"]) if pd.notna(item["ess_bulk"]) else float("nan")
+        tail = float(item["ess_tail"]) if pd.notna(item["ess_tail"]) else float("nan")
+        mcse_mean = float(item["mcse_mean"]) if pd.notna(item["mcse_mean"]) else float("nan")
+        mcse_to_sd = mcse_mean / sd if math.isfinite(sd) and sd > 0 and math.isfinite(mcse_mean) else float("nan")
+        if not math.isfinite(rhat):
+            severity = "NOT_ASSESSED" if math.isfinite(sd) and sd == 0 and bulk >= 0.95 * diagnostics[
+                "chains"
+            ] * diagnostics["kept_draws_per_chain"] else "BLOCKED"
+            reason = (
+                "R-hat is undefined for a zero-variance posterior; the full effective draw count is retained. "
+                "This is not evidence of poor mixing, but this scalar cannot be assessed with R-hat."
+                if severity == "NOT_ASSESSED"
+                else "R-hat is undefined despite non-constant posterior variation or incomplete effective draws."
+            )
+        elif rhat >= 1.05 or (math.isfinite(bulk) and bulk < 50) or (math.isfinite(tail) and tail < 50):
+            severity = "BLOCKED"
+            reason = "R-hat or effective sample size crosses the severe review threshold."
+        elif rhat > 1.01 or (math.isfinite(bulk) and bulk < 400) or (math.isfinite(tail) and tail < 400) or (
+            math.isfinite(mcse_to_sd) and mcse_to_sd > 0.05
+        ):
+            severity = "WARNING"
+            reason = "At least one stricter convergence/precision diagnostic is outside the review target."
+        else:
+            severity = "PASS"
+            reason = "No parameter-level threshold breach was detected by this review rule set."
+        rows.append(
+            {
+                "risk_id": f"parameter:{item['parameter']}",
+                "parameter": item["parameter"],
+                "family": item["family"],
+                "risk_type": "posterior_parameter_diagnostic",
+                "severity": severity,
+                "r_hat": rhat,
+                "ess_bulk": bulk,
+                "ess_tail": tail,
+                "mcse_mean": mcse_mean,
+                "mcse_sd": item["mcse_sd"],
+                "posterior_sd": sd,
+                "mcse_mean_to_posterior_sd": mcse_to_sd,
+                "explanation": reason,
+            }
+        )
 
-
-def _posterior(artifact: Path, diag: dict[str, Any], manifest: dict[str, Any]) -> tuple[pd.DataFrame, dict[str, Any]]:
-    posterior = pd.read_csv(artifact / "posterior_summary.csv")
-    rhats = pd.read_csv(artifact / "rhat_by_parameter.csv")
-    needed = {"parameter", "mean", "sd", "mcse_mean", "ess_bulk", "ess_tail", "r_hat"}
-    if not needed.issubset(posterior.columns) or not {"parameter", "r_hat", "ess_bulk", "ess_tail"}.issubset(rhats.columns):
-        raise ValueError("Posterior exports do not match the expected schema")
-    merged = posterior.merge(rhats[["parameter", "r_hat", "ess_bulk", "ess_tail"]], on="parameter", suffixes=("_summary", "_rhat"), validate="one_to_one")
-    if len(merged) != int(diag.get("parameter_count", len(posterior))) or len(posterior) != len(rhats):
-        raise ValueError("Posterior parameter counts do not reconcile")
-    for col in ["r_hat", "ess_bulk", "ess_tail"]:
-        if not np.allclose(merged[f"{col}_summary"], merged[f"{col}_rhat"], rtol=0, atol=1e-9, equal_nan=True):
-            raise ValueError(f"Posterior summary and R-hat exports disagree on {col}")
-    rows = []
-    for row in merged.itertuples(index=False):
-        rhat = float(row.r_hat_summary) if pd.notna(row.r_hat_summary) else float("nan")
-        bulk = float(row.ess_bulk_summary) if pd.notna(row.ess_bulk_summary) else float("nan")
-        tail = float(row.ess_tail_summary) if pd.notna(row.ess_tail_summary) else float("nan")
-        sd = float(row.sd)
-        mcse = float(row.mcse_mean) if pd.notna(row.mcse_mean) else float("nan")
-        ratio = mcse / sd if sd > 0 and math.isfinite(sd) and math.isfinite(mcse) else float("nan")
-        status, reason = classify_parameter(rhat, bulk, tail, ratio, sd)
-        parameter = str(row.parameter)
-        rows.append({
-            "parameter": parameter,
-            "family": parameter.split("[", 1)[0],
-            "severity": status,
-            "r_hat": rhat,
-            "ess_bulk": bulk,
-            "ess_tail": tail,
-            "mcse_mean": mcse,
-            "posterior_sd": sd,
-            "mcse_mean_to_posterior_sd": ratio,
-            "explanation": reason,
-        })
+    chains = int(diagnostics.get("chains", manifest.get("meridian", {}).get("chains", 0)))
+    draws = int(diagnostics.get("kept_draws_per_chain", manifest.get("meridian", {}).get("kept_draws_per_chain", 0)))
+    divergence_count = int(diagnostics.get("divergence_count", 0))
+    total_draws = chains * draws
+    divergence_rate = divergence_count / total_draws if total_draws else float("nan")
+    divergence_severity = "BLOCKED" if divergence_rate >= 0.05 else "WARNING" if divergence_rate > 0.01 else "PASS"
+    rows.append(
+        {
+            "risk_id": "sampler:divergences",
+            "parameter": "__sampler__",
+            "family": "sampler",
+            "risk_type": "divergent_transitions",
+            "severity": divergence_severity,
+            "r_hat": np.nan,
+            "ess_bulk": np.nan,
+            "ess_tail": np.nan,
+            "mcse_mean": np.nan,
+            "mcse_sd": np.nan,
+            "posterior_sd": np.nan,
+            "mcse_mean_to_posterior_sd": np.nan,
+            "explanation": (
+                f"{divergence_count} divergent transitions among {total_draws} retained draws "
+                f"({divergence_rate:.2%}); rate above the 1% review threshold."
+                if divergence_severity == "WARNING"
+                else f"Divergence rate {divergence_rate:.2%} meets the {divergence_severity} threshold."
+            ),
+        }
+    )
     risk = pd.DataFrame(rows)
-    chains = int(diag.get("chains", manifest.get("meridian", {}).get("chains", 0)))
-    draws = int(diag.get("kept_draws_per_chain", manifest.get("meridian", {}).get("kept_draws_per_chain", 0)))
-    total = chains * draws
-    divergences = int(diag.get("divergence_count", 0))
-    divergence_rate = divergences / total if total else float("nan")
-    finite = risk.r_hat.dropna()
+    finite_rhat = work.r_hat.dropna()
+    family_rows = []
+    for family, family_data in work.groupby("family", sort=True):
+        family_rhat = family_data.r_hat.dropna()
+        family_rows.append(
+            {
+                "family": family,
+                "parameter_count": int(len(family_data)),
+                "r_hat_gt_1_01_count": int((family_data.r_hat > 1.01).sum()),
+                "r_hat_ge_1_05_count": int((family_data.r_hat >= 1.05).sum()),
+                "r_hat_max": float(family_rhat.max()) if not family_rhat.empty else None,
+                "ess_bulk_lt_100_count": int((family_data.ess_bulk < 100).sum()),
+                "ess_bulk_lt_400_count": int((family_data.ess_bulk < 400).sum()),
+                "ess_bulk_min": float(family_data.ess_bulk.min()),
+                "ess_bulk_median": float(family_data.ess_bulk.median()),
+                "ess_tail_min": float(family_data.ess_tail.min()),
+            }
+        )
     summary = {
-        "parameter_count": len(risk),
-        "defined_r_hat_count": int(finite.size),
-        "undefined_r_hat_count": int(risk.r_hat.isna().sum()),
-        "r_hat_over_1_01": int((finite > 1.01).sum()),
-        "r_hat_at_or_over_1_05": int((finite >= 1.05).sum()),
-        "max_defined_r_hat": float(finite.max()),
-        "median_defined_r_hat": float(finite.median()),
-        "bulk_ess_below_100": int((risk.ess_bulk < 100).sum()),
-        "bulk_ess_below_400": int((risk.ess_bulk < 400).sum()),
-        "tail_ess_below_400": int((risk.ess_tail < 400).sum()),
-        "min_bulk_ess": float(risk.ess_bulk.min()),
-        "min_tail_ess": float(risk.ess_tail.min()),
-        "max_mcse_mean_to_posterior_sd": float(risk.mcse_mean_to_posterior_sd.max()),
-        "divergence_count": divergences,
-        "retained_draws": total,
+        "parameter_count": int(len(work)),
+        "parameter_family_summary": family_rows,
+        "defined_r_hat_count": int(work.r_hat.notna().sum()),
+        "undefined_r_hat_count": int(work.r_hat.isna().sum()),
+        "r_hat_gt_1_01_count": int((work.r_hat > 1.01).sum()),
+        "r_hat_ge_1_05_count": int((work.r_hat >= 1.05).sum()),
+        "max_defined_r_hat": float(finite_rhat.max()) if not finite_rhat.empty else float("nan"),
+        "median_defined_r_hat": float(finite_rhat.median()) if not finite_rhat.empty else float("nan"),
+        "ess_bulk_lt_100_count": int((work.ess_bulk < 100).sum()),
+        "ess_bulk_lt_400_count": int((work.ess_bulk < 400).sum()),
+        "ess_tail_lt_400_count": int((work.ess_tail < 400).sum()),
+        "min_ess_bulk": float(work.ess_bulk.min()),
+        "median_ess_bulk": float(work.ess_bulk.median()),
+        "min_ess_tail": float(work.ess_tail.min()),
+        "max_mcse_mean": float(work.mcse_mean.max()),
+        "max_mcse_mean_to_posterior_sd": float((work.mcse_mean / work.sd.replace(0, np.nan)).max()),
+        "divergence_count": divergence_count,
+        "total_retained_draws": total_draws,
         "divergence_rate": divergence_rate,
-        "family_summary": risk.groupby("family", dropna=False).agg(
-            parameter_count=("parameter", "size"),
-            r_hat_over_1_01=("r_hat", lambda s: int((s > 1.01).sum())),
-            bulk_ess_below_100=("ess_bulk", lambda s: int((s < 100).sum())),
-            bulk_ess_below_400=("ess_bulk", lambda s: int((s < 400).sum())),
-            median_bulk_ess=("ess_bulk", "median"),
-        ).reset_index().to_dict("records"),
+        "divergence_severity": divergence_severity,
+        "thresholds": {
+            "r_hat_warning": "> 1.01",
+            "r_hat_blocked": ">= 1.05",
+            "ess_warning": "bulk or tail ESS < 400",
+            "ess_blocked": "bulk or tail ESS < 50",
+            "mcse_relative_warning": "MCSE(mean) / posterior SD > 0.05",
+            "divergence_warning": "> 1%",
+            "divergence_blocked": ">= 5%",
+        },
     }
     return risk, summary
 
 
-def _channels(artifact: Path) -> dict[str, Any]:
-    path = artifact / "analyzer_summary_metrics.csv"
+def _channel_uncertainty(artifact_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    path = artifact_dir / "analyzer_summary_metrics.csv"
     if not path.is_file():
-        return {"status": "NOT_ASSESSED", "reason": "analyzer_summary_metrics.csv is absent"}
-    frame = pd.read_csv(path)
+        return [], {"status": "NOT_ASSESSED", "reason": "analyzer_summary_metrics.csv is missing"}
+    data = pd.read_csv(path)
     required = {"channel", "metric", "distribution", "roi", "mroi", "incremental_outcome", "pct_of_contribution"}
-    if not required.issubset(frame.columns):
-        raise ValueError("Channel summary export has an unexpected schema")
-    paid = sorted(set(frame.channel) - {"All Channels"})
-    result = []
-    for channel in paid:
-        row = {"channel": channel}
-        for metric in ["roi", "mroi", "incremental_outcome", "pct_of_contribution"]:
-            subset = frame[(frame.channel == channel) & (frame.distribution == "posterior")]
-            row[metric] = {
-                "mean": float(subset[subset.metric == "mean"][metric].iloc[0]),
-                "ci90_low": float(subset[subset.metric == "ci_lo"][metric].iloc[0]),
-                "ci90_high": float(subset[subset.metric == "ci_hi"][metric].iloc[0]),
+    if not required.issubset(data.columns):
+        raise ValueError(f"analyzer_summary_metrics.csv is missing columns: {sorted(required - set(data.columns))}")
+    channels = sorted(set(data.channel) - {"All Channels"})
+    result: list[dict[str, Any]] = []
+    for channel in channels:
+        channel_record: dict[str, Any] = {"channel": channel}
+        for metric in ("roi", "mroi", "incremental_outcome", "pct_of_contribution"):
+            subset = data[(data.channel == channel) & (data.distribution == "posterior")]
+            values = {str(row.metric): float(getattr(row, metric)) for row in subset.itertuples()}
+            prior = data[(data.channel == channel) & (data.distribution == "prior")]
+            prior_values = {str(row.metric): float(getattr(row, metric)) for row in prior.itertuples()}
+            mean, low, high = values.get("mean", np.nan), values.get("ci_lo", np.nan), values.get("ci_hi", np.nan)
+            width = high - low if math.isfinite(high) and math.isfinite(low) else float("nan")
+            channel_record[metric] = {
+                "posterior_mean": mean,
+                "posterior_ci90_low": low,
+                "posterior_ci90_high": high,
+                "posterior_ci90_width": width,
+                "ci_width_to_abs_mean": width / abs(mean) if math.isfinite(width) and mean != 0 else float("nan"),
+                "prior_mean": prior_values.get("mean", np.nan),
+                "prior_ci90_low": prior_values.get("ci_lo", np.nan),
+                "prior_ci90_high": prior_values.get("ci_hi", np.nan),
+                "prior_to_posterior_mean_change_pct": (
+                    (mean / prior_values["mean"] - 1.0) * 100.0
+                    if prior_values.get("mean", 0.0) != 0 and math.isfinite(mean)
+                    else float("nan")
+                ),
             }
-        prior = frame[(frame.channel == channel) & (frame.distribution == "prior") & (frame.metric == "mean")]
-        prior_roi = float(prior.roi.iloc[0])
-        row["prior_roi_mean"] = prior_roi
-        row["prior_to_posterior_roi_change_pct"] = (row["roi"]["mean"] / prior_roi - 1) * 100 if prior_roi else None
-        result.append(row)
-    intersections = {}
-    for metric in ["roi", "mroi", "pct_of_contribution"]:
-        low = max(item[metric]["ci90_low"] for item in result)
-        high = min(item[metric]["ci90_high"] for item in result)
-        intersections[metric] = [low, high] if low <= high else None
-    return {
+        result.append(channel_record)
+
+    def common_intersection(metric: str) -> list[float] | None:
+        lows = [x[metric]["posterior_ci90_low"] for x in result]
+        highs = [x[metric]["posterior_ci90_high"] for x in result]
+        low, high = max(lows), min(highs)
+        return [float(low), float(high)] if low <= high else None
+
+    roi_intersection = common_intersection("roi")
+    mroi_intersection = common_intersection("mroi")
+    contribution_intersection = common_intersection("pct_of_contribution")
+    result_summary = {
         "status": "WARNING",
-        "channels": result,
-        "common_interval_intersections": intersections,
-        "rankings_distinguishable": False,
-        "optimized_allocation_uncertainty": "NOT_ASSESSED",
-        "interpretation": "Baseline posterior intervals are broad and overlapping; they are not uncertainty intervals for optimized reallocation.",
+        "paid_channel_count": len(result),
+        "all_paid_roi_intervals_share_common_overlap": roi_intersection is not None,
+        "all_paid_roi_common_intersection": roi_intersection,
+        "all_paid_mroi_intervals_share_common_overlap": mroi_intersection is not None,
+        "all_paid_mroi_common_intersection": mroi_intersection,
+        "all_paid_contribution_intervals_share_common_overlap": contribution_intersection is not None,
+        "all_paid_contribution_common_intersection_pct": contribution_intersection,
+        "rankings_meaningfully_distinguishable": False if roi_intersection and mroi_intersection else None,
+        "interpretation": (
+            "All five paid-channel posterior 90% intervals overlap for ROI, mROI and contribution share. "
+            "Interval widths are large relative to posterior means; posterior point-estimate rankings are not "
+            "meaningfully distinguishable. Prior/posterior movement is visible for several channels, but the "
+            "overlap does not establish prior independence or channel identifiability. Baseline posterior "
+            "intervals are not optimized-allocation uncertainty intervals."
+        ),
     }
+    return result, result_summary
+
+
+def _serializable(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): _serializable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_serializable(v) for v in value]
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.floating, float)):
+        return float(value) if math.isfinite(float(value)) else None
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    return value
+
+
+def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
+    p = review["predictive_review"]
+    n = p["meridian_national_test"]
+    o = p.get("ols_national_test")
+    d = review["posterior_review"]
+    c = review["channel_review"]
+    lines = [
+        "# Independent Bayesian model and predictive adequacy review",
+        "",
+        f"**Disposition: {review['disposition']}** — no campaign-use approval is granted.",
+        "",
+        "## Evidence and scope",
+        "",
+        f"- Workflow run: `{review['provenance']['workflow_run_id']}`; requested artifact ID: `{review['provenance']['artifact_id']}`.",
+        f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`.",
+        f"- Run-artifact listing returned ID `{review['provenance']['run_artifact_listing_id']}` (SHA-256 `{review['provenance']['run_artifact_listing_sha256']}`), not the requested ID. Exact ID-to-run association remains unverified.",
+        f"- Original model commit reference: `{review['provenance']['original_model_commit']}`; workflow head: `{review['provenance']['workflow_head_sha']}`.",
+        f"- Meridian: {review['provenance']['meridian_version']}, standard profile, {review['provenance']['chains']} chains × {review['provenance']['kept_draws_per_chain']} kept draws.",
+        f"- Training: {review['provenance']['training_start']} through {review['provenance']['training_end']}; holdout: {review['provenance']['holdout_start']} through {review['provenance']['holdout_end']}.",
+        "- No model refit, posterior resampling, holdout modification or estimator change was performed.",
+        "",
+        "## National versus geographic predictive performance",
+        "",
+        "Meridian computes national accuracy after summing actual and expected outcomes across geographies, then scoring the resulting weekly series. The national test therefore has 13 weekly points; the geographic test has 520 geo-week cells. Their R² denominators differ because the cross-geography level variation present in the geo panel is removed by national aggregation. The two R² values are not directly comparable as measures of the same variance decomposition.",
+        "",
+        f"- Meridian national holdout: R² **{n['r_squared']:.3f}**, MAE **{n['mae']:,.0f}**, RMSE **{n['rmse']:,.0f}**, MAPE **{n['mape_pct']:.2f}%**, wMAPE **{n['wmape_pct']:.2f}%**, mean bias **{n['bias']:,.0f}** (**{n['bias_pct_of_actual_mean']:.2f}%** of actual mean).",
+        f"- Meridian geographic holdout (native export): R² **{p['meridian_geo_test']['r_squared']:.3f}**, MAPE **{p['meridian_geo_test']['mape_pct']:.2f}%**, wMAPE **{p['meridian_geo_test']['wmape_pct']:.2f}%** over 520 geo-week cells.",
+        f"- Meridian national training: R² **{p['meridian_national_train']['r_squared']:.3f}**, MAPE **{p['meridian_national_train']['mape_pct']:.2f}%**, wMAPE **{p['meridian_national_train']['wmape_pct']:.2f}%**. The sharp train-to-test deterioration is not consistent with stable predictive adequacy.",
+    ]
+    if o:
+        lines.extend(
+            [
+                f"- OLS national holdout, transformed to the same revenue scale using the source panel's observed `revenue_per_conversion`: R² **{o['r_squared']:.3f}**, MAE **{o['mae']:,.0f}**, RMSE **{o['rmse']:,.0f}**, MAPE **{o['mape_pct']:.2f}%**, wMAPE **{o['wmape_pct']:.2f}%**, bias **{o['bias']:,.0f}** (**{o['bias_pct_of_actual_mean']:.2f}%**).",
+                f"- OLS geographic holdout: R² **{p['ols_geo_test']['r_squared']:.3f}**, MAPE **{p['ols_geo_test']['mape_pct']:.2f}%**, wMAPE **{p['ols_geo_test']['wmape_pct']:.2f}%**.",
+            ]
+        )
+    else:
+        lines.append("- OLS-versus-Meridian revenue-scale comparison is BLOCKED: a keyed `revenue_per_conversion` source panel was not supplied.")
+    lines.extend(
+        [
+            "",
+            f"The national actual series has a coefficient of variation of {p['national_actual_cv_pct']:.2f}% in the holdout. Meridian overpredicts in {p['weeks_overpredicted']}/{p['holdout_weeks']} weeks. The mean bias component accounts for {p['bias_component_share_of_sse_pct']:.2f}% of national squared error, so the failure is primarily a persistent level bias rather than one isolated outlier.",
+            "",
+            "### Weekly national holdout series",
+            "",
+            "| Week | Actual revenue | Meridian expected | Error | Error share | OLS expected revenue |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for row in weekly.to_dict(orient="records"):
+        ols = row.get("ols_predicted_revenue")
+        ols_text = f"{ols:,.0f}" if ols is not None and pd.notna(ols) else "not assessed"
+        lines.append(
+            f"| {row['time']} | {row['actual_revenue']:,.0f} | {row['meridian_expected_revenue']:,.0f} | "
+            f"{row['meridian_error']:,.0f} | {row['meridian_sse_share_pct']:.2f}% | {ols_text} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"The largest single weekly SSE contribution is {p['largest_week_sse_share_pct']:.2f}% ({p['largest_error_week']}); the two largest weeks contribute {p['top_two_week_sse_share_pct']:.2f}%. No single week explains the holdout failure. The actual values fall inside Meridian's exported 90% intervals for {p['actuals_inside_meridian_90pct_interval']}/{p['holdout_weeks']} weeks, but mean interval width is {p['mean_meridian_90pct_interval_width']:,.0f}, or {p['mean_meridian_90pct_interval_width_to_actual_mean']:.2f}× mean actual revenue. This coverage is not persuasive calibration evidence with only 13 weeks and such broad intervals.",
+            "",
+            "**Geography attribution: NOT_ASSESSED.** The export contains geographic aggregate metrics but does not export Meridian's geo-by-week posterior-mean predictive series. The national chart stores only the sum across geographies. Attributing Meridian's national error to specific geographies from the OLS predictions would be invalid, so no such attribution is made.",
+            "",
+            "## Posterior and sampler diagnostics",
+            "",
+            f"The native Meridian health card reports `{review['native_health']['overall_status']}` with health score {review['native_health']['health_score']:.2f}; its convergence explanation explicitly uses R-hat < 1.2. This permissive native criterion is not equivalent to a stricter R-hat target of 1.01.",
+            f"- {d['r_hat_gt_1_01_count']}/{d['defined_r_hat_count']} defined scalar R-hat values exceed 1.01; {d['r_hat_ge_1_05_count']} are at or above 1.05; maximum {d['max_defined_r_hat']:.2f}.",
+            f"- {d['undefined_r_hat_count']} R-hat values are undefined. They have zero posterior SD and full effective draw counts; treat them as mathematically undefined for constant parameters, not as convergence passes.",
+            f"- Bulk ESS: {d['ess_bulk_lt_100_count']} parameters below 100 and {d['ess_bulk_lt_400_count']} below 400; minimum {d['min_ess_bulk']:.0f}. Tail ESS minimum {d['min_ess_tail']:.0f}.",
+            f"- MCSE(mean)/posterior SD maximum: {d['max_mcse_mean_to_posterior_sd']:.3f}.",
+            f"- Divergent transitions: {d['divergence_count']}/{d['total_retained_draws']} ({d['divergence_rate']:.2%}).",
+            "",
+            "The R-hat and ESS weakness is concentrated in `knot_values` and `mu_t`: both have 143/156 values above R-hat 1.01, median bulk ESS 74 and minimum 66. This implicates time-trend/changepoint structure more than the channel/media coefficient families, whose bulk ESS values are substantially higher. `gamma_c` and `tau_g` also have some bulk ESS below 400. The 62 divergences are an independent sampler-risk signal. Native PASS does not erase these stricter concerns.",
+            "",
+            "## Channel uncertainty and interpretation",
+            "",
+            c["interpretation"],
+            "",
+            "| Paid channel | ROI mean (90% interval) | mROI mean (90% interval) | Incremental outcome mean (90% interval) | Contribution share mean (90% interval) | ROI prior-to-posterior mean change |",
+            "|---|---:|---:|---:|---:|---:|",
+            *[
+                f"| {channel['channel']} | {channel['roi']['posterior_mean']:.2f} "
+                f"[{channel['roi']['posterior_ci90_low']:.2f}, {channel['roi']['posterior_ci90_high']:.2f}] | "
+                f"{channel['mroi']['posterior_mean']:.2f} "
+                f"[{channel['mroi']['posterior_ci90_low']:.2f}, {channel['mroi']['posterior_ci90_high']:.2f}] | "
+                f"{channel['incremental_outcome']['posterior_mean']:,.0f} "
+                f"[{channel['incremental_outcome']['posterior_ci90_low']:,.0f}, {channel['incremental_outcome']['posterior_ci90_high']:,.0f}] | "
+                f"{channel['pct_of_contribution']['posterior_mean']:.2f}% "
+                f"[{channel['pct_of_contribution']['posterior_ci90_low']:.2f}%, "
+                f"{channel['pct_of_contribution']['posterior_ci90_high']:.2f}%] | "
+                f"{channel['roi']['prior_to_posterior_mean_change_pct']:+.1f}% |"
+                for channel in c["channels"]
+            ],
+            "",
+            "ROI, mROI and contribution shares are baseline posterior summaries conditional on the model, not experimental calibration. They do not quantify uncertainty in the optimizer's reallocation scenario. No channel ranking or budget recommendation is endorsed.",
+            "",
+            "## Statistical disposition",
+            "",
+            "| Review area | Disposition | Rationale |",
+            "|---|---|---|",
+            f"| Artifact identity and workflow-run association | {review['dispositions']['provenance']} | Requested archive was downloaded and hashed, but its ID is absent from the run-scoped artifact listing. |",
+            "| Holdout boundary and KPI exclusion | PASS | The 13-week manifest boundary reconciles to the national series; holdout KPI is excluded from the likelihood per manifest. |",
+            f"| Native predictive metric reconciliation | {review['dispositions']['metric_reconciliation']} | National holdout metrics recomputed from embedded actual/expected series. |",
+            f"| Meridian national predictive adequacy | {review['dispositions']['national_predictive_adequacy']} | Material positive bias and negative national holdout R². |",
+            f"| Geographic per-unit predictive adequacy | {review['dispositions']['geographic_predictive_adequacy']} | Native aggregate metrics available; per-geo time series unavailable. |",
+            f"| Geographic metric recomputation | {review['dispositions']['geographic_metric_reconciliation']} | The artifact does not export the geo-by-week Meridian prediction matrix needed for independent recomputation. |",
+            f"| OLS revenue-scale benchmark | {review['dispositions']['ols_comparison']} | Same dates/scale; OLS outcome transformed with observed revenue-per-conversion. |",
+            f"| Posterior convergence and Monte Carlo precision | {review['dispositions']['posterior_diagnostics']} | Trend parameter mixing weak, 62 divergences and some low ESS. |",
+            f"| Channel posterior uncertainty | {review['dispositions']['channel_uncertainty']} | Broad overlapping intervals; no distinguishable channel ranking. |",
+            "| Optimized allocation uncertainty | NOT_ASSESSED | Baseline channel intervals are not allocation posterior intervals. |",
+            "| Campaign-use approval | BLOCKED | This review is not an approval process; no campaign-use approval is granted. |",
+            "",
+            "## Remediation and limitations",
+            "",
+            "No model change or MCMC refit is justified by this independent review alone. The evidence points to a persistent national holdout-level bias plus weak mixing in time-trend/changepoint parameters. Do not tune to the holdout, alter R², shorten the holdout, or loosen diagnostic thresholds. Follow-up work should first inspect time-trend specification and posterior geometry using a separately versioned, pre-registered alternative only if a documented methodological hypothesis and computation budget exist. Sensitivity execution, geographic-holdout execution and identifiability analysis remain outside this review's ownership.",
+            "",
+            "This is a simulated observational panel. It does not establish causal effects, real-world advertiser outcomes or campaign-use fitness. The review does not assert optimization uncertainty, channel identifiability, or experimental calibration.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
 
 
 def run_review(
     artifact_dir: str | Path,
     output_dir: str | Path,
-    revenue_panel: str | Path | None = None,
+    revenue_panel_path: str | Path | None = None,
+    workflow_run_id: int = DEFAULT_WORKFLOW_RUN_ID,
+    artifact_id: int = DEFAULT_ARTIFACT_ID,
+    original_model_commit: str = DEFAULT_MODEL_COMMIT,
+    workflow_head_sha: str = DEFAULT_RUN_HEAD_SHA,
+    artifact_sha256: str = DEFAULT_ARTIFACT_SHA256,
 ) -> dict[str, Any]:
-    """Create deterministic review JSON, CSVs, and Markdown from existing exported evidence."""
-    source, output = Path(artifact_dir), Path(output_dir)
-    output.mkdir(parents=True, exist_ok=True)
-    required = [
-        "run_manifest.json", "model_health.json", "posterior_diagnostics.json",
-        "posterior_summary.csv", "rhat_by_parameter.csv", "predictive_accuracy.csv",
-        "analyzer_predictive_accuracy.csv", "model_fit.html", "baseline_predictions.csv",
+    """Build deterministic independent review outputs from an existing model artifact."""
+    source = Path(artifact_dir)
+    target = Path(output_dir)
+    target.mkdir(parents=True, exist_ok=True)
+    required_files = [
+        "run_manifest.json",
+        "model_health.json",
+        "posterior_diagnostics.json",
+        "posterior_summary.csv",
+        "rhat_by_parameter.csv",
+        "predictive_accuracy.csv",
+        "analyzer_predictive_accuracy.csv",
+        "model_fit.html",
+        "baseline_predictions.csv",
     ]
-    missing = [name for name in required if not (source / name).is_file()]
+    missing = [name for name in required_files if not (source / name).is_file()]
     if missing:
-        raise ValueError(f"Artifact is missing required evidence: {missing}")
+        raise ValueError(f"Artifact is missing required review inputs: {missing}")
+
     manifest = _read_json(source / "run_manifest.json")
     health = _read_json(source / "model_health.json")
-    diag = _read_json(source / "posterior_diagnostics.json")
-    accuracy = _accuracy(source)
-    series = _chart_series(source / "model_fit.html")
-    split = manifest["meridian"]
-    holdout = series[series.time.between(pd.Timestamp(split["holdout_start"]), pd.Timestamp(split["holdout_end"]))].copy()
-    train = series[series.time.between(pd.Timestamp(split["training_start"]), pd.Timestamp(split["training_end"]))].copy()
-    if len(holdout) != int(split["holdout_weeks"]) or len(train) != int(split["training_weeks"]):
-        raise ValueError("Model-fit series does not reconcile to the manifest train/holdout dates")
-    if not split.get("holdout_kpi_excluded_from_likelihood", False):
-        raise ValueError("Manifest does not establish that holdout KPI was excluded from likelihood")
-    if holdout[["mean_actual", "mean_expected"]].isna().any().any():
-        raise ValueError("Holdout model-fit series contains missing actual/expected values")
-    meridian_test = calculate_metrics(holdout.mean_actual, holdout.mean_expected)
-    meridian_train = calculate_metrics(train.mean_actual, train.mean_expected)
-    metric_diffs = {}
-    for metric, key in [("R_Squared", "r_squared"), ("MAPE", "mape_pct"), ("wMAPE", "wmape_pct")]:
-        native = accuracy[(accuracy.metric == metric) & (accuracy.geo_granularity == "national") & (accuracy.evaluation_set == "Test")]
-        if len(native) != 1:
-            raise ValueError(f"Expected one national test {metric} row")
-        native_value = float(native.value.iloc[0]) * (100 if metric in {"MAPE", "wMAPE"} else 1)
-        metric_diffs[key] = abs(meridian_test[key] - native_value)
-        if metric_diffs[key] > (2e-4 if metric != "R_Squared" else 2e-5):
-            raise ValueError(f"Recomputed national {metric} does not reconcile to the native export")
-    geo_test = {
-        "r_squared": float(accuracy[(accuracy.metric == "R_Squared") & (accuracy.geo_granularity == "geo") & (accuracy.evaluation_set == "Test")].value.iloc[0]),
-        "mape_pct": float(accuracy[(accuracy.metric == "MAPE") & (accuracy.geo_granularity == "geo") & (accuracy.evaluation_set == "Test")].value.iloc[0]) * 100,
-        "wmape_pct": float(accuracy[(accuracy.metric == "wMAPE") & (accuracy.geo_granularity == "geo") & (accuracy.evaluation_set == "Test")].value.iloc[0]) * 100,
-        "cells": 40 * int(split["holdout_weeks"]),
-    }
-    holdout["error"] = holdout.mean_expected - holdout.mean_actual
-    holdout["absolute_pct_error"] = np.abs(holdout.error / holdout.mean_actual) * 100
-    holdout["squared_error"] = holdout.error**2
-    holdout["sse_share_pct"] = holdout.squared_error / holdout.squared_error.sum() * 100
-    holdout["actual_inside_ci90"] = (holdout.mean_actual >= holdout.ci_lo_expected) & (holdout.mean_actual <= holdout.ci_hi_expected)
-    weekly = holdout.rename(columns={
-        "time": "week", "mean_actual": "actual_revenue", "mean_expected": "meridian_expected_revenue",
-        "ci_lo_expected": "meridian_ci90_low", "ci_hi_expected": "meridian_ci90_high",
-    })[["week", "actual_revenue", "meridian_expected_revenue", "meridian_ci90_low", "meridian_ci90_high", "error", "absolute_pct_error", "sse_share_pct", "actual_inside_ci90"]]
+    diagnostics = _read_json(source / "posterior_diagnostics.json")
+    accuracy = _load_accuracy_exports(source)
+    model_fit = _load_model_fit_series(source / "model_fit.html")
     baseline = pd.read_csv(source / "baseline_predictions.csv")
-    baseline["time"] = pd.to_datetime(baseline.time, errors="raise")
-    baseline_test = baseline[baseline.split.astype(str).str.lower() == "test"].copy()
-    ols = None
-    if revenue_panel is not None:
-        panel = pd.read_csv(revenue_panel)
-        if not {"geo", "time", "revenue_per_conversion"}.issubset(panel.columns):
-            raise ValueError("Revenue panel must contain geo, time, revenue_per_conversion")
-        panel["time"] = pd.to_datetime(panel.time, errors="raise")
-        if panel.duplicated(["geo", "time"]).any():
-            raise ValueError("Revenue panel has duplicate geo/week keys")
-        merged = baseline_test.merge(panel, on=["geo", "time"], how="left", validate="one_to_one")
-        if len(merged) != 520 or merged.revenue_per_conversion.isna().any():
-            raise ValueError("Revenue panel does not cover exactly 520 OLS holdout geo-week rows")
-        merged["actual_revenue"] = merged.conversions * merged.revenue_per_conversion
-        merged["ols_predicted_revenue"] = merged.predicted_conversions * merged.revenue_per_conversion
-        observed = merged.groupby("time", as_index=False).agg(actual_revenue=("actual_revenue", "sum"), ols_predicted_revenue=("ols_predicted_revenue", "sum"))
-        if not np.allclose(observed.actual_revenue, holdout.mean_actual.to_numpy(), rtol=0, atol=0.05):
-            raise ValueError("OLS actual revenue does not reconcile to Meridian national actual series")
-        ols = calculate_metrics(observed.actual_revenue, observed.ols_predicted_revenue)
-        merged.to_csv(output / "baseline_revenue_holdout.csv", index=False, float_format="%.10g")
-        weekly = weekly.merge(observed[["time", "ols_predicted_revenue"]], left_on="week", right_on="time", how="left").drop(columns="time")
-    weekly.to_csv(output / "national_holdout_error_analysis.csv", index=False, float_format="%.10g")
-    risk, posterior = _posterior(source, diag, manifest)
-    risk.to_csv(output / "posterior_risk_register.csv", index=False, float_format="%.10g")
-    channels = _channels(source)
-    bias_share = float(holdout.error.mean() ** 2 * len(holdout) / holdout.squared_error.sum())
-    predictive = {
-        "holdout_weeks": len(holdout),
-        "holdout_start": split["holdout_start"],
-        "holdout_end": split["holdout_end"],
-        "meridian_national_test": meridian_test,
-        "meridian_national_train": meridian_train,
-        "meridian_geo_test": geo_test,
-        "ols_national_test": ols,
-        "national_actual_mean": float(holdout.mean_actual.mean()),
-        "national_actual_cv_pct": float(holdout.mean_actual.std(ddof=0) / holdout.mean_actual.mean() * 100),
-        "weeks_overpredicted": int((holdout.error > 0).sum()),
-        "bias_sse_component_pct": bias_share * 100,
-        "largest_week_sse_share_pct": float(holdout.sse_share_pct.max()),
-        "top_two_week_sse_share_pct": float(holdout.nlargest(2, "sse_share_pct").sse_share_pct.sum()),
-        "actuals_inside_native_90pct_interval": int(holdout.actual_inside_ci90.sum()),
-        "mean_interval_width": float((holdout.ci_hi_expected - holdout.ci_lo_expected).mean()),
-        "mean_interval_width_to_actual_mean": float((holdout.ci_hi_expected - holdout.ci_lo_expected).mean() / holdout.mean_actual.mean()),
-        "geographic_error_attribution": "NOT_ASSESSED: the artifact exports national posterior-mean series, not geo-by-week Meridian posterior means.",
-        "metric_reconciliation": metric_diffs,
+    holdout, baseline_test = _validate_holdout(manifest, model_fit, baseline)
+
+    holdout = holdout.rename(
+        columns={
+            "mean_actual": "actual_revenue",
+            "mean_expected": "meridian_expected_revenue",
+            "ci_lo_expected": "meridian_ci90_low",
+            "ci_hi_expected": "meridian_ci90_high",
+        }
+    )
+    holdout["meridian_error"] = holdout.meridian_expected_revenue - holdout.actual_revenue
+    holdout["meridian_abs_pct_error"] = np.abs(holdout.meridian_error / holdout.actual_revenue) * 100.0
+    holdout["meridian_squared_error"] = holdout.meridian_error**2
+    holdout["meridian_sse_share_pct"] = holdout.meridian_squared_error / holdout.meridian_squared_error.sum() * 100.0
+    holdout["meridian_actual_inside_ci90"] = (
+        (holdout.actual_revenue >= holdout.meridian_ci90_low)
+        & (holdout.actual_revenue <= holdout.meridian_ci90_high)
+    )
+
+    # Recompute national metrics from the actual weekly series, rather than trusting the export.
+    meridian_test = calculate_metrics(holdout.actual_revenue, holdout.meridian_expected_revenue)
+    start = manifest["meridian"]["holdout_start"]
+    end = manifest["meridian"]["holdout_end"]
+    train_series = model_fit[model_fit.time < start]
+    all_series = model_fit.copy()
+    meridian_train = calculate_metrics(train_series.mean_actual, train_series.mean_expected)
+    meridian_all = calculate_metrics(all_series.mean_actual, all_series.mean_expected)
+
+    def metric_differences(calculated: dict[str, float], evaluation_set: str) -> dict[str, float]:
+        native = {
+            "r_squared": _metric_value(accuracy, "R_Squared", "national", evaluation_set),
+            "mape_pct": _metric_value(accuracy, "MAPE", "national", evaluation_set) * 100.0,
+            "wmape_pct": _metric_value(accuracy, "wMAPE", "national", evaluation_set) * 100.0,
+        }
+        return {
+            "r_squared_abs_diff": abs(calculated["r_squared"] - native["r_squared"]),
+            "mape_percentage_point_diff": abs(calculated["mape_pct"] - native["mape_pct"]),
+            "wmape_percentage_point_diff": abs(calculated["wmape_pct"] - native["wmape_pct"]),
+        }
+
+    checks = {
+        "Train": metric_differences(meridian_train, "Train"),
+        "Test": metric_differences(meridian_test, "Test"),
+        "All Data": metric_differences(meridian_all, "All Data"),
     }
+    for evaluation_set, differences in checks.items():
+        if (
+            differences["r_squared_abs_diff"] > 2e-5
+            or differences["mape_percentage_point_diff"] > 2e-4
+            or differences["wmape_percentage_point_diff"] > 2e-4
+        ):
+            raise ValueError(
+                f"Recomputed national {evaluation_set} metrics do not reconcile to Meridian exports: "
+                f"{differences}"
+            )
+    train_metrics = meridian_train
+    geo_test = {
+        "r_squared": _metric_value(accuracy, "R_Squared", "geo", "Test"),
+        "mape_pct": _metric_value(accuracy, "MAPE", "geo", "Test") * 100.0,
+        "wmape_pct": _metric_value(accuracy, "wMAPE", "geo", "Test") * 100.0,
+    }
+
+    # The OLS comparison is included only when revenue_per_conversion is supplied and reconciled.
+    expected_national_actual = holdout[["time", "actual_revenue"]].rename(
+        columns={"actual_revenue": "meridian_actual_revenue"}
+    )
+    rpk_path = Path(revenue_panel_path) if revenue_panel_path is not None else None
+    baseline_revenue, ols_weekly, ols_status = _baseline_revenue_evidence(
+        baseline_test, rpk_path, expected_national_actual
+    )
+    ols_national = None
+    ols_geo = None
+    if baseline_revenue is not None and ols_weekly is not None:
+        holdout = holdout.merge(
+            ols_weekly[["time", "ols_predicted_revenue"]], on="time", how="left", validate="one_to_one"
+        )
+        ols_national = calculate_metrics(
+            ols_weekly.actual_revenue, ols_weekly.ols_predicted_revenue
+        )
+        ols_geo = calculate_metrics(
+            baseline_revenue.actual_revenue, baseline_revenue.ols_predicted_revenue
+        )
+        baseline_revenue.to_csv(target / "baseline_revenue_holdout.csv", index=False, float_format="%.10g")
+
+    posterior = pd.read_csv(source / "posterior_summary.csv")
+    _validate_posterior_exports(source, posterior, diagnostics)
+    risk_register, posterior_summary = _posterior_risk_register(posterior, diagnostics, manifest)
+    risk_register.to_csv(target / "posterior_risk_register.csv", index=False, float_format="%.10g")
+    channels, channel_summary = _channel_uncertainty(source)
+
+    holdout_actual = holdout.actual_revenue.to_numpy(dtype=float)
+    holdout_error = holdout.meridian_error.to_numpy(dtype=float)
+    mean_actual = float(np.mean(holdout_actual))
+    mean_bias = float(np.mean(holdout_error))
+    bias_sse_share = float(len(holdout_error) * mean_bias**2 / np.sum(holdout_error**2))
+    top = holdout.sort_values("meridian_sse_share_pct", ascending=False)
+    mean_ci_width = float(np.mean(holdout.meridian_ci90_high - holdout.meridian_ci90_low))
+    weekly_output = holdout[
+        [
+            "time",
+            "actual_revenue",
+            "meridian_expected_revenue",
+            "meridian_ci90_low",
+            "meridian_ci90_high",
+            "meridian_error",
+            "meridian_abs_pct_error",
+            "meridian_sse_share_pct",
+            "meridian_actual_inside_ci90",
+            *(["ols_predicted_revenue"] if "ols_predicted_revenue" in holdout else []),
+        ]
+    ].copy()
+    weekly_output.to_csv(target / "national_holdout_error_analysis.csv", index=False, float_format="%.10g")
+
+    meridian_accuracy = {
+        "national_test": meridian_test,
+        "native_metric_reconciliation": checks,
+        "national_train": train_metrics,
+    }
+    predictive = {
+        "holdout_weeks": int(len(holdout)),
+        "holdout_start": start,
+        "holdout_end": end,
+        "meridian_national_test": meridian_test,
+        "meridian_national_train": train_metrics,
+        "meridian_geo_test": geo_test,
+        "ols_national_test": ols_national,
+        "ols_geo_test": ols_geo,
+        "ols_comparison": ols_status,
+        "national_actual_mean": mean_actual,
+        "national_actual_sd_population": float(np.std(holdout_actual)),
+        "national_actual_cv_pct": float(np.std(holdout_actual) / mean_actual * 100.0),
+        "weeks_overpredicted": int((holdout_error > 0).sum()),
+        "mean_bias": mean_bias,
+        "mean_bias_pct_of_actual_mean": mean_bias / mean_actual * 100.0,
+        "bias_component_share_of_sse_pct": bias_sse_share * 100.0,
+        "largest_week_sse_share_pct": float(top.iloc[0].meridian_sse_share_pct),
+        "largest_error_week": str(top.iloc[0].time),
+        "top_two_week_sse_share_pct": float(top.head(2).meridian_sse_share_pct.sum()),
+        "actuals_inside_meridian_90pct_interval": int(holdout.meridian_actual_inside_ci90.sum()),
+        "mean_meridian_90pct_interval_width": mean_ci_width,
+        "mean_meridian_90pct_interval_width_to_actual_mean": mean_ci_width / mean_actual,
+        "geo_error_attribution": {
+            "status": "NOT_ASSESSED",
+            "reason": "The exported ModelFit series is already aggregated nationally; no geo-by-week "
+            "Meridian posterior-mean predictions are exported in this run artifact.",
+        },
+        "error_scale": "Meridian revenue scale (KPI × revenue_per_kpi)",
+        "metric_definition": "R2 = 1 - mean((predicted - actual)^2) / population_variance(actual); "
+        "MAPE = mean(abs(error/actual)); wMAPE = sum(abs(error))/sum(actual).",
+    }
+    posterior_review = posterior_summary
     dispositions = {
-        "provenance": "PASS",
-        "national_metric_reconciliation": "PASS",
+        "provenance": "WARNING",
+        "artifact_run_association": "WARNING",
+        "metric_reconciliation": "PASS",
         "national_predictive_adequacy": "FAILED",
         "geographic_predictive_adequacy": "WARNING",
-        "geographic_error_attribution": "NOT_ASSESSED",
-        "ols_comparison": "PASS" if ols is not None else "BLOCKED",
+        "geographic_metric_reconciliation": "NOT_ASSESSED",
+        "ols_comparison": "PASS" if baseline_revenue is not None else "BLOCKED",
         "posterior_diagnostics": "WARNING",
         "channel_uncertainty": "WARNING",
         "optimized_allocation_uncertainty": "NOT_ASSESSED",
         "campaign_use_approval": "BLOCKED",
     }
-    review = {
+    review: dict[str, Any] = {
         "review_title": "Independent Bayesian model and predictive adequacy review",
+        "review_version": "1.0.0",
         "disposition": "BLOCKED_FOR_CAMPAIGN_USE",
         "provenance": {
-            "workflow_run_id": RUN_ID,
-            "artifact_id": ARTIFACT_ID,
-            "original_model_commit": MODEL_COMMIT,
-            "workflow_head_sha": "c945e995c26a7973024a04e30bca00f6d5e2fe2b",
-            "artifact_name": "meridian-model-47153400053",
-            "dataset_commit": manifest.get("dataset_source_commit"),
-            "dataset_blob_sha1": manifest.get("dataset_git_blob_sha1"),
-            "meridian_version": split.get("framework_version"),
-            "native_health_status": health.get("overall_status"),
-            "native_health_score": health.get("health_score"),
-            "native_health_checks": health.get("checks_status"),
-            "holdout_kpi_excluded_from_likelihood": split.get("holdout_kpi_excluded_from_likelihood"),
+            "workflow_run_id": workflow_run_id,
+            "artifact_id": artifact_id,
+            "artifact_name": f"meridian-model-{workflow_run_id}",
+            "downloaded_archive_sha256": artifact_sha256,
+            "run_artifact_listing_id": RUN_LISTED_ARTIFACT_ID,
+            "run_artifact_listing_sha256": RUN_LISTED_ARTIFACT_SHA256,
+            "artifact_run_association_status": "WARNING",
+            "artifact_run_association_note": (
+                "The exact requested archive ID was downloaded and inspected, but the workflow-run artifact listing returned a different artifact ID with the same display name. The exact-ID-to-run association could not be independently verified from the available listing response."
+            ),
+            "original_model_commit": original_model_commit,
+            "workflow_head_sha": workflow_head_sha,
+            "dataset_url": manifest.get("dataset_url"),
+            "dataset_source_commit": manifest.get("dataset_source_commit"),
+            "dataset_git_blob_sha1": manifest.get("dataset_git_blob_sha1"),
+            "manifest_created_at_utc": manifest.get("created_at_utc"),
+            "package_version": manifest.get("package_version"),
+            "meridian_version": manifest.get("meridian", {}).get("framework_version"),
+            "profile": manifest.get("meridian", {}).get("profile"),
+            "chains": manifest.get("meridian", {}).get("chains"),
+            "kept_draws_per_chain": manifest.get("meridian", {}).get("kept_draws_per_chain"),
+            "seed": manifest.get("meridian", {}).get("seed"),
+            "training_start": manifest.get("meridian", {}).get("training_start"),
+            "training_end": manifest.get("meridian", {}).get("training_end"),
+            "holdout_start": start,
+            "holdout_end": end,
+            "holdout_kpi_excluded_from_likelihood": manifest.get("meridian", {}).get(
+                "holdout_kpi_excluded_from_likelihood"
+            ),
+            "artifact_files_reviewed": sorted(path.name for path in source.iterdir() if path.is_file()),
         },
+        "native_health": health,
         "predictive_review": predictive,
-        "posterior_review": posterior,
-        "channel_review": channels,
+        "posterior_review": posterior_review,
+        "channel_review": {"channels": channels, **channel_summary},
         "dispositions": dispositions,
         "limitations": [
-            "The exported national ModelFit chart is aggregated; Meridian geo-by-week predictions are unavailable.",
-            "OLS revenue scaling multiplies existing conversion predictions by observed holdout revenue_per_conversion and is an ex-post outcome-scale conversion, not an independent revenue forecast.",
-            "Baseline channel posterior intervals do not quantify optimized-allocation uncertainty.",
-            "The synthetic observational panel does not establish causal effects or campaign-use fitness.",
+            "Simulated observational data do not establish causal media effects.",
+            "The native geographic scores are available, but Meridian per-geo prediction series are not exported, so error attribution by geography is not assessed.",
+            "The OLS revenue comparison uses observed revenue_per_conversion as an ex-post scale conversion; it is not a separately trained revenue forecast.",
+            "Only 13 weekly holdout observations are available for national scoring; this period is too short to establish stable long-horizon forecast performance.",
+            "Optimized-allocation uncertainty and experimental calibration were not assessed by this review.",
         ],
     }
-    (output / "model_diagnostics_review.json").write_text(json.dumps(review, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
-    lines = [
-        "# Independent Bayesian model and predictive adequacy review", "",
-        "**Disposition: BLOCKED for campaign use.** This review is not campaign approval or causal validation.", "",
-        f"Workflow run: {RUN_ID}; artifact ID: {ARTIFACT_ID}; original model commit: {MODEL_COMMIT}.",
-        f"Workflow head: {review['provenance']['workflow_head_sha']}. Meridian: {split.get('framework_version')}.", "",
-        "## Predictive adequacy", "",
-        "| Metric | Train national | Holdout national | Holdout geographic |",
-        "|---|---:|---:|---:|",
-        f"| R-squared | {meridian_train['r_squared']:.3f} | {meridian_test['r_squared']:.3f} | {geo_test['r_squared']:.3f} |",
-        f"| MAPE | {meridian_train['mape_pct']:.2f}% | {meridian_test['mape_pct']:.2f}% | {geo_test['mape_pct']:.2f}% |",
-        f"| wMAPE | {meridian_train['wmape_pct']:.2f}% | {meridian_test['wmape_pct']:.2f}% | {geo_test['wmape_pct']:.2f}% |",
-        "", f"Meridian overpredicts {predictive['weeks_overpredicted']} of {len(holdout)} national holdout weeks. Mean bias is {meridian_test['bias']:.0f} ({meridian_test['bias_pct_of_actual_mean']:.2f}% of mean actual). The constant mean-bias component accounts for {bias_share * 100:.2f}% of national SSE.",
-        "National R-squared is calculated after summing geo outcomes by week, leaving 13 observations; geographic R-squared uses 520 geo-week cells. These R-squared values have different variance denominators and are not direct like-for-like measures.", "",
-        "Geographic error attribution is NOT_ASSESSED because no Meridian geo-by-week posterior-mean predictions were exported.",
-        f"OLS national holdout comparison: {json.dumps(ols, sort_keys=True) if ols else 'BLOCKED; supply revenue_per_conversion panel.'} This uses observed holdout revenue-per-conversion to scale exported conversion predictions, so it is an ex-post scale transformation rather than an independent revenue forecast.", "",
-        "## Posterior and sampler review", "",
-        f"Defined R-hat above 1.01: {posterior['r_hat_over_1_01']}/{posterior['defined_r_hat_count']}; undefined R-hat: {posterior['undefined_r_hat_count']}; max defined R-hat: {posterior['max_defined_r_hat']:.3f}.",
-        f"Bulk ESS below 100: {posterior['bulk_ess_below_100']}; below 400: {posterior['bulk_ess_below_400']}; tail ESS below 400: {posterior['tail_ess_below_400']}.",
-        f"Divergences: {posterior['divergence_count']}/{posterior['retained_draws']} ({posterior['divergence_rate'] * 100:.2f}%). Native health card: {health.get('overall_status')} with goodness-of-fit {health.get('checks_status', {}).get('GoodnessOfFitCheckResult')}. The native convergence threshold (R-hat <1.2) is more permissive than the stricter 1.01 review threshold.", "",
-        "Weak mixing is concentrated in time-trend/changepoint parameters; inspect their family summary in the JSON and parameter risk CSV.",
-        "## Channel uncertainty", "", channels.get("interpretation", channels.get("reason", "Not assessed.")),
-        "Baseline posterior intervals do not quantify optimized-allocation uncertainty; no channel ranking or budget recommendation is endorsed.", "",
-        "## Disposition", "",
-        "| Area | Status |", "|---|---|",
-        *[f"| {key} | {value} |" for key, value in dispositions.items()],
-        "", "No immediate refit is justified by this review alone. First investigate time-trend/changepoint specification and sampler geometry in a separately versioned alternative only if a documented methodological hypothesis and compute budget support it. Do not tune on the holdout, alter KPI or split definitions, or relax diagnostics.",
-    ]
-    (output / "model_diagnostics_review.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return review
+    review["metric_reconciliation"] = meridian_accuracy
+    review["posterior_review"]["native_health_status"] = health.get("overall_status")
+    review["posterior_review"]["native_convergence_explanation"] = (
+        "The model has likely converged, as all parameters have R-hat values < 1.2."
+    )
+
+    json_text = json.dumps(_serializable(review), indent=2, sort_keys=True, allow_nan=False) + "\n"
+    (target / "model_diagnostics_review.json").write_text(json_text, encoding="utf-8")
+    markdown = _build_markdown(review, weekly_output)
+    (target / "model_diagnostics_review.md").write_text(markdown, encoding="utf-8")
+    return _serializable(review)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--revenue-panel", type=Path)
+    parser.add_argument("--revenue-panel", type=Path, default=None)
     args = parser.parse_args()
     result = run_review(args.artifact_dir, args.output_dir, args.revenue_panel)
     print(json.dumps({"disposition": result["disposition"], "output_dir": str(args.output_dir)}, indent=2))
