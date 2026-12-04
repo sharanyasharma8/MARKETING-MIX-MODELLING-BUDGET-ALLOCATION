@@ -142,3 +142,82 @@ def test_empty_evidence_produces_explicit_not_run_statuses_and_report(
         assert scenario_manifest["scenario_id"] == scenario.scenario_id
         assert scenario_manifest["aggregation_status"] == "NOT_RUN"
         assert scenario_manifest["decision_evidence_eligible"] is False
+
+
+def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplete(
+    tmp_path, monkeypatch
+) -> None:
+    sensitivity_input = tmp_path / "sensitivity-input"
+    falsification_input = tmp_path / "falsification-input"
+    output = tmp_path / "output"
+    falsification_input.mkdir()
+    panel_provenance = {
+        "canonical_panel_sha256": "b" * 64,
+        "source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+        "source_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+        "row_count": 6240,
+        "geography_count": 40,
+        "geography_ids": sorted(f"Geo{i}" for i in range(40)),
+        "week_count": 156,
+        "panel_start": "2021-01-25",
+        "panel_end": "2024-01-15",
+    }
+    sampling_profile = {
+        "chains": 4, "adapt": 1000, "burnin": 500, "draws": 1000, "prior_draws": 500
+    }
+    sampling_execution = {
+        "posterior_chain_batches": [1, 1, 1, 1],
+        "prior_sampling_batch_size": 50,
+        "posterior_reconstruction_batch_size": 25,
+    }
+    for index, scenario in enumerate(build_sensitivity_matrix()):
+        attempt = sensitivity_input / f"attempt-{index}"
+        attempt.mkdir(parents=True)
+        (attempt / "scenario_execution.json").write_text(
+            json.dumps(
+                {
+                    "scenario_id": scenario.scenario_id,
+                    "status": "RUNNING",
+                    "run_id": "47311345580",
+                    "run_attempt": "1",
+                    "commit": "a" * 40,
+                    "profile": "standard",
+                    "seed": 2026,
+                    "holdout_weeks": 13,
+                    "sampling_profile": sampling_profile,
+                    "sampling_execution": sampling_execution,
+                    "panel_provenance": panel_provenance,
+                    "panel_sha256": panel_provenance["canonical_panel_sha256"],
+                }
+            ),
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "aggregate_account3_evidence.py",
+            "--sensitivity-input", str(sensitivity_input),
+            "--falsification-input", str(falsification_input),
+            "--output", str(output),
+            "--holdout-weeks", "13",
+            "--seed", "2026",
+            "--analysis-code-commit", "a" * 40,
+        ],
+    )
+    exit_code = main()
+    manifest = json.loads((output / "sensitivity_run_manifest.json").read_text())
+    statuses = json.loads((output / "scenario_statuses.json").read_text())
+    assert exit_code == 1
+    assert manifest["completed_scenarios"] == 0
+    assert manifest["partial_scenarios"] == 7
+    assert manifest["decision_evidence_eligible_scenarios"] == 0
+    assert manifest["panel_provenance"]["canonical_panel_sha256"] == "b" * 64
+    assert manifest["source_commit"] == "4229a279581b11ee09ad6f616324f90778480a25"
+    assert manifest["source_git_blob_sha1"] == "855e25fe5f76cc895d458f456f7a1d45ba5d87b8"
+    assert manifest["canonical_panel_sha256"] == "b" * 64
+    assert manifest["sensitivity_cross_run_lineage"]["status"] == "incomplete"
+    assert manifest["cross_workstream_lineage"]["status"] == "blocked_incomplete"
+    assert len(statuses) == 7
+    assert {item["status"] for item in statuses} == {"PARTIAL"}
+    assert (output / "sensitivity_ranking_stability.csv").read_text(encoding="utf-8").strip() == ""

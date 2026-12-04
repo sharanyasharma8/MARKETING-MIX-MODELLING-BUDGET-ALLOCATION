@@ -534,15 +534,15 @@ def _compare_evidence_provenance(
     allow_noncanonical_panel_hash: bool = False,
 ) -> tuple[str, list[str], list[str], dict[str, Any]]:
     aliases = {
-        "source_commit": ("source_commit", "dataset_source_commit"),
-        "source_git_blob_sha1": ("source_git_blob_sha1", "dataset_git_blob_sha1"),
-        "row_count": ("row_count", "rows", "dataset_rows"),
-        "geography_count": ("geography_count", "geographies"),
-        "week_count": ("week_count", "weeks"),
-        "geography_ids": ("geography_ids",),
-        "panel_start": ("panel_start",),
-        "panel_end": ("panel_end",),
-        "canonical_panel_sha256": ("canonical_panel_sha256",),
+        "source_commit": (("source_commit", "dataset_source_commit"), str),
+        "source_git_blob_sha1": (("source_git_blob_sha1", "dataset_git_blob_sha1"), str),
+        "row_count": (("row_count", "rows", "dataset_rows"), (int, float)),
+        "geography_count": (("geography_count", "geo_count", "n_geographies", "geographies"), (int, float)),
+        "week_count": (("week_count", "weeks", "n_weeks"), (int, float)),
+        "geography_ids": (("geography_ids", "geographies"), list),
+        "panel_start": (("panel_start",), str),
+        "panel_end": (("panel_end",), str),
+        "canonical_panel_sha256": (("canonical_panel_sha256",), str),
     }
     expected = {
         "source_commit": manifest.get("dataset_source_commit", SOURCE_COMMIT),
@@ -559,12 +559,19 @@ def _compare_evidence_provenance(
     mismatches: list[str] = []
     warnings: list[str] = []
     observed: dict[str, Any] = {}
-    for canonical, candidates in aliases.items():
+    for canonical, (candidates, expected_type) in aliases.items():
         actual = None
         for node in nodes:
             for candidate in candidates:
-                if node.get(candidate) is not None:
-                    actual = node[candidate]
+                value = node.get(candidate)
+                if value is None:
+                    continue
+                if canonical in {"row_count", "geography_count", "week_count"}:
+                    valid_type = isinstance(value, expected_type) and not isinstance(value, bool)
+                else:
+                    valid_type = isinstance(value, expected_type)
+                if valid_type:
+                    actual = value
                     break
             if actual is not None:
                 break
@@ -782,8 +789,17 @@ def _falsification_stage(directory: Path | None, manifest: dict[str, Any], profi
     else:
         status = "NOT_ASSESSED"
     lead_p = lead.get("p_value") if isinstance(lead, dict) else None
+    if lead_p is None and isinstance(lead, dict):
+        joint_lead = lead.get("joint_test_all_leads")
+        if isinstance(joint_lead, dict):
+            lead_p = joint_lead.get("p_value")
     placebo_p = placebo.get("empirical_p_value") if isinstance(placebo, dict) else None
-    summary = f"Falsification diagnostic={diagnostic}; future-media lead p={lead_p}; circular-shift placebo empirical p={placebo_p}."
+    if placebo_p is None and isinstance(placebo, dict):
+        placebo_p = placebo.get("empirical_upper_tail_probability")
+    summary = (
+        f"Falsification diagnostic={diagnostic}; future-media lead p={lead_p}; "
+        f"circular-shift placebo empirical p={placebo_p}."
+    )
     warnings = list(stage["warnings"])
     if diagnostic == "potential_falsification_warning":
         warnings.append("Future-media lead association requires investigation; this is not proof of causal validity or invalidity.")
