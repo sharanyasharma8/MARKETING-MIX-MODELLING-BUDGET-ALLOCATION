@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mmm_decision_lab import predictive_diagnostics
 from mmm_decision_lab.predictive_diagnostics import (
     DEFAULT_ARTIFACT_ID,
     DEFAULT_ARTIFACT_SHA256,
