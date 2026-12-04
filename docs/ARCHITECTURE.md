@@ -47,3 +47,8 @@ No API server, frontend, Redis queue, external database, Spark cluster or model 
 ## Execution boundary
 
 Fast CI runs lint, data-contract tests and baseline smoke tests. It also runs the real source data validation, EDA profiles and OLS baseline. It does not sample a large Bayesian posterior. The full model is a separately invoked CLI operation whose settings, seed, package versions and holdout dates are recorded in the run manifest.
+
+
+## Governance and stakeholder communication
+
+The post-fit governance module evaluates artifact completeness, data quality, immutable provenance, holdout/optimizer separation, sampling profile, model health, diagnostics, allocation exports and sensitivity evidence. It writes severity-based findings; incomplete or missing evidence is not silently promoted to a pass. The stakeholder reporting module renders the recorded results as self-contained HTML and labels unavailable analyses explicitly. These automated checks do not approve real campaign decisions.
