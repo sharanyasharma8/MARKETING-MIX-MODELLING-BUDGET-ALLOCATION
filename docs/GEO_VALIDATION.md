@@ -247,15 +247,37 @@ The seed-2026 split for this pinned panel selects the following eight geographie
 
 The primary standard model run `47153434057` is a separate global chronological validation: KPI training ends on `2023-10-16`, and the temporal test covers `2023-10-23`–`2024-01-15`. The geographic design masks the eight selected geographies across the complete `2021-01-25`–`2024-01-15` period. It is not an additional global temporal holdout and should not be conflated with in-sample fit.
 
-**Execution and evidence note:** the local interpreter is Python 3.13.5 (outside the project's Python 3.11/3.12 support range) and does not have Meridian installed, so the fit must run in the pinned Python 3.11 workflow. Two earlier single-step standard attempts completed the MCMC call and entered Meridian model-review/convergence plotting, but the hosted runner then shut down with exit code 143 before the workflow could upload its artifact. Those attempts therefore provide no retained, inspectable posterior or predictive evidence; their logs are not substituted for an evidence artifact. The workflow now separates the standard fit from post-fit analysis: the fit job writes and uploads the native NetCDF posterior checkpoint and sampler manifest first, and a separate job reloads that checkpoint to compute diagnostics and geographic prediction metrics without fitting a second time. Until the resulting artifact is downloaded and inspected, geographic predictive metrics and geo-fit convergence results remain unavailable. No geographic performance result is inferred from the primary temporal holdout.
+**Execution and evidence note (2026-12-04):** the standard geographic fit completed in the pinned Python 3.11.18 / Meridian 2.2.2 runtime. Workflow [47314525104](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47314525104) completed the 4-chain standard fit and uploaded sampler artifact **15831890320**. The NetCDF posterior is 26,207,048 bytes with SHA-256 `6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04`. Its manifest verifies the pinned upstream Git blob, 6,240-row panel fingerprint, seed-2026 disjoint 32/8 split, full dates and standard draws.
+
+The saved posterior was reused, not refitted, for native predictive analysis in successful workflow [47317347357](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47317347357), artifact **15832425747**. Native Meridian KPI accuracy is:
+
+| Granularity / metric | Train | Held-out | Held-out minus Train |
+|---|---:|---:|---:|
+| Geo R-squared | 0.769278 | 0.550751 | -0.218527 |
+| Geo MAPE | 24.83% | 44.15% | +19.31 pp |
+| Geo wMAPE | 19.49% | 30.43% | +10.94 pp |
+| National R-squared | 0.940711 | -2.661479 | -3.602190 |
+| National MAPE | 1.48% | 22.23% | +20.75 pp |
+| National wMAPE | 1.47% | 20.46% | +18.99 pp |
+
+All eight held-out geography R-squared values are negative. Per-geo wMAPE ranges from 24.06% to 41.62%; each geography has 156 weekly predictions and positive mean prediction error. The detailed values and expected-versus-actual series are in the predictive artifact's `geo_level_metrics.csv` and `geo_expected_vs_actual.csv`.
+
+Native Meridian health review was executed from the same saved posterior in workflow [47317948464](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47317948464), artifact **15832427049**. The native reviewer reports `Status.PASS` and health score 98.7479, with summary “Passed with reviews: Review is needed.” The `GoodnessOfFitCheckResult` is `REVIEW`; the other recorded checks are `PASS`. Channel-calibration flags are false; no experimental calibration is claimed. The workflow process then exited non-zero in its CLI summary printer, but the native health JSON and HTML card were written and uploaded successfully.
+
+Numeric posterior convergence diagnostics (rank R-hat, bulk ESS, MCSE and divergences) are being computed by a standalone ArviZ 0.19.0 job against the same NetCDF posterior. The latest isolated diagnostics workflow is [47319421455](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47319421455); its artifact is not yet available, so no pinned-runtime numeric convergence values are claimed here.
+
+These results indicate a material geographic generalisation gap on the simulated panel. They do not prove transportability to real markets, causal validity, or live-budget suitability. The separate allocation audit remains `review_required` and is not promoted to approval.
 
 
 ## Dedicated standard geographic MCMC workflow
 
-The repository includes a separate **manually triggered** GitHub Actions workflow:
-`.github/workflows/geo-validation.yml`. It is deliberately not part of normal
-pull-request CI, which uses mocked Meridian objects and must not spend compute
-or imply that a posterior fit has taken place.
+The repository separates compute into independently resumable GitHub Actions workflows:
+`.github/workflows/geo-validation.yml` fits and checkpoints the standard posterior;
+`.github/workflows/geo-predictive-resume.yml` reloads the checkpoint for native
+prediction metrics; and `.github/workflows/geo-diagnostics-resume.yml` reloads
+the same checkpoint for ArviZ diagnostics and native ModelReviewer health.
+Normal pull-request CI uses mocked Meridian objects and does not count as a
+posterior fit.
 
 To run the one predeclared standard experiment:
 
@@ -265,12 +287,13 @@ To run the one predeclared standard experiment:
 3. Start the workflow once. It fixes Python 3.11, installs the pinned
    `google-meridian[schema]==2.2.2` extra, downloads the pinned upstream CSV,
    verifies its Git blob SHA-1, and runs `--profile standard --seed 2026`.
-4. The workflow first uploads a `geo-validation-sampler-<sha>` checkpoint
-   immediately after the standard fit, then runs the diagnostics/predictive
-   analysis job from that checkpoint and uploads the complete
-   `geo-validation-standard-<sha>` artifact. Download and inspect the latter
-   for the final report. A failed sampling run is uploaded with its failure
-   manifest when available; it is not converted into a successful validation.
+4. The fit workflow uploads a `geo-validation-sampler-<sha>` checkpoint
+   immediately after the standard posterior is saved. Trigger the predictive
+   and diagnostics-resume workflows separately; each verifies and reloads
+   that checkpoint without another MCMC fit. The predictive workflow uploads
+   `geo-validation-predictive-<sha>`; the diagnostics workflow uploads separate
+   numeric-diagnostics and native-health artifacts. A failed stage is not
+   converted into a successful validation.
 
 The report job verifies the sampler checkpoint's source revision, canonical
 panel fingerprint, seed, sampling profile and exact 32/8 geography IDs before
