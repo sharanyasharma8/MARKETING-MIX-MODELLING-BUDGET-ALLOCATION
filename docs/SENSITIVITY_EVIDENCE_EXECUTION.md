@@ -107,10 +107,14 @@ has a 360-minute job timeout.
 
 Before MCMC, the scenario runner writes a started record containing scenario ID,
 workflow run ID and attempt, commit, profile, seed, holdout and canonical panel
-fingerprint. That marker is uploaded as a separate immutable artifact. The final
-result or explicit exception record is uploaded separately. If the host terminates
-during the fit, the started artifact remains and aggregation classifies the fit as
-`PARTIAL`; no estimate or convergence result is fabricated.
+fingerprint. That marker is uploaded as a separate immutable artifact. A caught
+Python exception writes a structured FAILED record. When the process exits non-zero
+without a final manifest or Python failure record, the workflow recovery step captures
+the exact process exit code and writes a ProcessExit failure record if the runner
+remains available. A cancelled or unknown outcome remains PARTIAL. If the runner
+service shuts down before recovery executes, only the earlier started record may be
+available; aggregation then keeps the scenario PARTIAL and states that the terminal
+cause was not captured. No estimate or convergence result is inferred.
 
 To resume a workflow without repeating successful MCMC fits, use GitHub Actions
 **Re-run failed jobs** for the existing workflow run. Successful scenario jobs and

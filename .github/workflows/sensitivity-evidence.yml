@@ -122,36 +122,107 @@ jobs:
           fit_status=$?
           kill "$monitor_pid" 2>/dev/null || true
           wait "$monitor_pid" 2>/dev/null || true
+          echo "exit_code=$fit_status" >> "$GITHUB_OUTPUT"
           exit "$fit_status"
-      - name: Preserve a process termination without final scenario output
+      - name: Preserve scenario process exit and interruption details
         if: always()
         env:
           SCENARIO_ID: ${{ matrix.scenario }}
           SCENARIO_STEP_OUTCOME: ${{ steps.run_standard_scenario.outcome }}
+          SCENARIO_EXIT_CODE: ${{ steps.run_standard_scenario.outputs.exit_code }}
         run: |
           python - <<'PY'
           import json
           import os
+          from datetime import UTC, datetime
           from pathlib import Path
 
-          scenario_root = Path("artifacts/sensitivity-one") / os.environ["SCENARIO_ID"]
+          scenario_id = os.environ["SCENARIO_ID"]
+          scenario_root = Path("artifacts/sensitivity-one") / scenario_id
           execution_path = scenario_root / "scenario_execution.json"
-          failure_path = scenario_root / "scenarios" / scenario_root.name / "scenario_failure.json"
-          manifest_path = scenario_root / "scenarios" / scenario_root.name / "scenario_manifest.json"
-          if not manifest_path.exists() and not failure_path.exists():
-              scenario_root.mkdir(parents=True, exist_ok=True)
-              record = json.loads(execution_path.read_text()) if execution_path.exists() else {
-                  "scenario_id": scenario_root.name,
+          failure_path = scenario_root / "scenarios" / scenario_id / "scenario_failure.json"
+          manifest_path = scenario_root / "scenarios" / scenario_id / "scenario_manifest.json"
+          scenario_root.mkdir(parents=True, exist_ok=True)
+
+          if execution_path.exists():
+              record = json.loads(execution_path.read_text(encoding="utf-8"))
+          else:
+              record = {
+                  "scenario_id": scenario_id,
+                  "status": "PARTIAL",
                   "profile": "standard",
+                  "sampling_profile": {
+                      "chains": 4, "adapt": 1000, "burnin": 500,
+                      "draws": 1000, "prior_draws": 500,
+                  },
+                  "sampling_execution": {
+                      "posterior_chain_batches": [1, 1, 1, 1],
+                      "prior_sampling_batch_size": 10,
+                      "posterior_reconstruction_batch_size": 5,
+                      "posterior_parallel_iterations": 1,
+                  },
                   "seed": 2026,
                   "holdout_weeks": 13,
               }
-              record.update({
-                  "status": "PARTIAL",
-                  "step_outcome": os.environ.get("SCENARIO_STEP_OUTCOME", "unknown"),
-                  "interruption_note": "The process ended before a final scenario manifest or explicit model-failure record was written. Inspect the job log for its signal and exit code.",
+
+          step_outcome = os.environ.get("SCENARIO_STEP_OUTCOME", "unknown").casefold()
+          raw_exit_code = os.environ.get("SCENARIO_EXIT_CODE", "").strip()
+          try:
+              exit_code = int(raw_exit_code) if raw_exit_code else None
+          except ValueError:
+              exit_code = None
+
+          record.update({
+              "step_outcome": step_outcome,
+              "exit_code": exit_code,
+              "terminal_record_source": "workflow_post_step",
+              "updated_at": datetime.now(UTC).isoformat(),
+          })
+
+          if not manifest_path.exists() and not failure_path.exists():
+              if step_outcome == "failure" and exit_code is not None:
+                  note = (
+                      f"Scenario process exited with code {exit_code} before a final scenario manifest "
+                      "or Python failure record was written. This is a process-level failure; "
+                      "the exit code alone does not establish an out-of-memory cause."
+                  )
+                  record.update({
+                      "status": "FAILED",
+                      "error_type": "ProcessExit",
+                      "error": note,
+                      "interruption_note": note,
+                  })
+                  failure_path.parent.mkdir(parents=True, exist_ok=True)
+                  failure = {
+                      "scenario_id": scenario_id,
+                      "status": "failed",
+                      "error_type": "ProcessExit",
+                      "error": note,
+                      "exit_code": exit_code,
+                      "step_outcome": step_outcome,
+                  }
+                  for key in ("run_id", "run_attempt", "commit", "panel_provenance", "seed", "profile", "holdout_weeks"):
+                      if key in record:
+                          failure[key] = record[key]
+                  failure_path.write_text(json.dumps(failure, indent=2), encoding="utf-8")
+              else:
+                  note = (
+                      "Scenario ended before a final scenario manifest or failure record was written. "
+                      "The outcome was cancelled or no exit code was captured. Treat the fit as PARTIAL; "
+                      "no estimate or diagnostic pass is inferred."
+                  )
+                  record.update({"status": "PARTIAL", "interruption_note": note})
+          elif failure_path.exists():
+              failure = json.loads(failure_path.read_text(encoding="utf-8"))
+              failure.update({
+                  "step_outcome": step_outcome,
+                  "exit_code": exit_code,
+                  "terminal_record_source": "workflow_post_step",
               })
-              execution_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+              failure_path.write_text(json.dumps(failure, indent=2), encoding="utf-8")
+
+          execution_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+          PY
       - name: Upload scenario result and failure records
         if: always()
         uses: actions/upload-artifact@v4
