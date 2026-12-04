@@ -379,6 +379,12 @@ def test_predictive_stage_reuses_checkpoint_and_skips_reviewer(panel, tmp_path, 
     geo_validation.run_geo_validation(
         panel, output, profile_name="smoke", seed=2026, stage="fit"
     )
+    # Reproduce an old fit manifest that retained its pre-export fallback note.
+    checkpoint_path = output / "run_manifest.json"
+    checkpoint = json.loads(checkpoint_path.read_text())
+    checkpoint["sampler_evidence"]["reason"] = "InferenceData export did not complete."
+    checkpoint_path.write_text(json.dumps(checkpoint, indent=2))
+    (output / "geo_validation_manifest.json").write_text(json.dumps(checkpoint, indent=2))
     monkeypatch.setitem(
         sys.modules, "arviz",
         SimpleNamespace(from_netcdf=lambda _path: FakeInferenceData()),
@@ -398,6 +404,8 @@ def test_predictive_stage_reuses_checkpoint_and_skips_reviewer(panel, tmp_path, 
     assert FakeModel.instances[-1].posterior_call is None
     final_manifest = json.loads((output / "run_manifest.json").read_text())
     assert final_manifest["run_status"] == "predictive_analysis_completed"
+    assert final_manifest["sampler_evidence"]["status"] == "available"
+    assert final_manifest["sampler_evidence"]["reason"] is None
 
 
 def test_sampling_failure_records_manifest_and_raises(panel, tmp_path, monkeypatch) -> None:
