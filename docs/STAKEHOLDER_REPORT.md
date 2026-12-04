@@ -25,13 +25,20 @@ xarray conversion error. That run has been superseded by PR #50's merged scalar-
 implementation; its missing R-hat values and empty ranking-stability output must not be presented as
 current evidence.
 
-The corrected replacement matrix is now running as
+The corrected replacement matrix is running as
 [workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621).
-At the latest inspection, the pinned-panel falsification job had succeeded, the reference MCMC
-scenario was in progress and the remaining six scenarios were queued. No terminal seven-scenario
-results or current integrated post-fit review were available. The latest available integrated review,
+The pinned-panel falsification job succeeded. The first reference scenario completed and produced
+[artifact #15880504526](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621/artifacts/15880504526),
+but is not decision-evidence eligible: max R-hat 1.09012, 330 parameters above 1.01, 97 divergences,
+minimum bulk ESS 31.45, seven zero-variance R-hat values undefined, and Meridian native health
+`Status.FAIL`. Its peak process `VmHWM` was 3.35 GiB; host `MemAvailable` remained at least
+11.37 GiB, while cgroup limits were not exposed. The binomial lag-8 scenario is currently running
+and five remain queued. This is one completed but failed-gate scenario, not a completed sensitivity
+matrix; ranking stability remains withheld.
+
+The latest available integrated review,
 [run #47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100),
-predates both sensitivity attempts and is historical only.
+predates the corrected run and is historical only.
 
 No authoritative stakeholder HTML has yet been verified from the corrected run. Regenerate the
 integrated review and HTML only after the corrected matrix reaches terminal states, all scenario
