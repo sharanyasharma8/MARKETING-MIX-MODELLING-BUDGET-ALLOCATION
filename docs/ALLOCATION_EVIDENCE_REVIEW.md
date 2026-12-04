@@ -1,4 +1,4 @@
-# Account 4 — Standard-run allocation evidence review
+# Standard-run allocation evidence review
 
 **Disposition: `review_required`.** The existing allocation audit ran successfully. This is not model approval or a business recommendation.
 
@@ -16,7 +16,7 @@
 
 Inputs were `budget_nonoptimized.csv`, `budget_optimized.csv`, `analyzer_summary_metrics.csv`, and the pinned historical panel. The panel slice matches the manifest's inclusive optimization window, 2021-01-25–2023-10-16: 5,720 geo-week records aggregated across 40 geographies into 143 weekly channel-total rows. Weekly spend inputs were rounded to cents before passing to the API; the existing audit computes min/max, q05/q95 and reconciliation from these totals.
 
-The run manifest records fixed-budget optimization and per-channel 70%–130% spend bounds (±30%). The audit call explicitly supplied `meridian_grid_gtol=0.0001`, matching the existing PR #3 audit module's default for Meridian 2.2.2; this parameter is not separately serialized in the Account 2 run manifest. The audit's calculated grid rounding unit is $100,000.
+The run manifest records fixed-budget optimization and per-channel 70%–130% spend bounds (±30%). The audit call explicitly supplied `meridian_grid_gtol=0.0001`, matching the existing PR #3 audit module's default for Meridian 2.2.2; this parameter is not separately serialized in the primary model run manifest. The audit's calculated grid rounding unit is $100,000.
 
 ## Results
 
@@ -81,7 +81,7 @@ The allocation evidence status remains `review_required`, with ten uncertainty-w
 
 The earlier dependency note above described the repository before the final integrations. The current state is:
 
-- Account 2 Meridian runtime PR [#1](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1) is merged into `main` at `91032384dd64c6eb25a09fbcd36bb369edbe3132`.
+- Primary Meridian runtime implementation PR [#1](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1) is merged into `main` at `91032384dd64c6eb25a09fbcd36bb369edbe3132`.
 - The independent allocation-audit PR [#3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3) is merged into `main` at `492d2fa6c222a802ad2e1624e6cd394387373660`.
 - Geographic validation PR [#7](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/7) is merged into `main` at `d4b9aa8783aba94a6e178736749620a94611ba7f`.
 - At main head `0ef27d1342c1298444936d5fd5f8991db6604d15`, CI run [#47348970014](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47348970014) passed on Python 3.11 and 3.12. Both jobs passed Ruff, reported 165 passed / 1 skipped / 1 warning, validated the pinned panel, ran the chronological OLS benchmark and completed the training-period identifiability assessment.

@@ -2,11 +2,6 @@ name: Geographic posterior diagnostics and model health — resume
 
 on:
   workflow_dispatch:
-  push:
-    branches: [account-4/geo-generalization]
-    paths:
-      - ".github/workflows/geo-diagnostics-resume.yml"
-      - "scripts/compute_geo_posterior_diagnostics.py"
 
 permissions:
   contents: read

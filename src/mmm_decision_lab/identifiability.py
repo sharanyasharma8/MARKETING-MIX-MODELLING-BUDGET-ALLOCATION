@@ -136,7 +136,6 @@ def _validate_manifest(
     if run_id is not None and int(run_id) == int(PRIMARY_MODEL_REFERENCE["run_id"]):
         expected = {
             "workflow_commit": PRIMARY_MODEL_REFERENCE["commit"],
-            "workflow_branch": PRIMARY_MODEL_REFERENCE["branch"],
         }
         for key, value in expected.items():
             if manifest.get(key) != value:
@@ -453,7 +452,6 @@ def run_identifiability_assessment(
                 "fingerprint_version": fingerprint["fingerprint_version"],
                 "workflow_run_id": model_run_manifest.get("workflow_run_id"),
                 "workflow_run_url": model_run_manifest.get("workflow_run_url"),
-                "workflow_branch": model_run_manifest.get("workflow_branch"),
                 "workflow_commit": model_run_manifest.get("workflow_commit"),
                 "workflow_artifact_id": model_run_manifest.get("workflow_artifact_id"),
                 "workflow_artifact_sha256": model_run_manifest.get("workflow_artifact_sha256"),

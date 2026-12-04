@@ -78,8 +78,8 @@ def prepare_review_inputs(
     for name, path in sources.items():
         if not path.is_dir():
             if name == "falsification" and not path.exists():
-                # The workflow permits a missing falsification artifact so the
-                # final review can report it as unavailable instead of crashing.
+                # A missing optional artifact is preserved as unavailable evidence;
+                # it must not make the complete saved-review pipeline crash.
                 path.mkdir(parents=True, exist_ok=True)
             else:
                 raise FileNotFoundError(f"{name} artifact directory is missing: {path}")
@@ -211,14 +211,14 @@ def prepare_review_inputs(
             sources["falsification"], "falsification_results.json"
         )
     except FileNotFoundError:
-        # Preserve any partial diagnostic files, but do not invent a result.
+        # Preserve partial diagnostic files, but never invent missing results.
         _copy_directory(sources["falsification"], falsification_dir)
         availability = {
             "status": "unavailable",
             "reason": (
-                "The Account 3 run did not upload falsification_results.json. "
-                "The integrated review must retain this as blocked/unavailable "
-                "evidence rather than treating the diagnostic as a pass."
+                "The sensitivity evidence run did not provide falsification_results.json. "
+                "The integrated review must retain this as unavailable evidence rather "
+                "than treating the diagnostic as a pass."
             ),
         }
         (falsification_dir / "falsification_evidence_availability.json").write_text(

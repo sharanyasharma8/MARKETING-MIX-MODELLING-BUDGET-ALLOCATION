@@ -109,7 +109,7 @@ draws, 1,000 retained draws per chain and 500 prior draws. To reduce peak workin
 memory without changing those requested sample counts, execution is batched as
 four sequential one-chain calls, prior transformations use batches of 10,
 posterior deterministic reconstruction uses batches of 5, and sampler
-`parallel_iterations` is 1. The Account 3 workflow logs cgroup memory and top
+`parallel_iterations` is 1. The sensitivity workflow logs cgroup memory and top
 process RSS during each fit. These are execution controls, not changes to the model
 specification or convergence thresholds.
 
@@ -168,16 +168,22 @@ defaults. Keep these controls fixed when comparing scenarios.
 - scenarios/<scenario_id>/: model health, convergence, predictive metrics, raw
   optimized/non-optimized budget summaries and per-scenario channel summaries.
 
-## Evidence status for this implementation
+## Evidence status and scope
 
-This change supplies the executable analysis and mocked CI tests. No real Meridian
-MCMC comparison is claimed as part of the code-authoring session: the pinned panel
-and optional Meridian/JAX runtime were not available to execute here. Consequently,
-there are no empirical channel-stability conclusions in this committed document.
-Run the smoke profile to verify wiring in the target environment, then run the
-standard profile and review every scenario before making posterior claims. Do not
-replace this evidence-status statement with numerical conclusions until run artifacts
-exist and have been inspected.
+The statement below records the initial implementation snapshot and its mocked CI
+tests; it is historical, not a description of all evidence now retained in the
+repository. A separate primary standard Meridian fit has since been inspected and is
+summarized below, but that one reference fit is not a completed seven-scenario OFAT
+comparison. The sensitivity matrix remains incomplete until each of its seven
+standard-profile scenarios has a validated final manifest, matching provenance,
+health/convergence diagnostics and all requested outputs. Do not infer channel-rank
+stability from started records, partial attempts or a successful workflow wrapper.
+Only the validated complete scenarios contribute to a stability assessment.
+
+The initial code-authoring snapshot did not run Meridian MCMC; its tests mocked the
+optional Meridian/JAX APIs. That historical note does not supersede later repository
+run artifacts. No empirical channel-stability conclusion is claimed here unless and
+until the seven-scenario completion and eligibility gate is met.
 
 ## Interpretation limitations
 
@@ -227,15 +233,16 @@ fingerprint match. Any mismatch in source identity, panel dimensions/geography I
 date range, holdout boundaries or seed is labelled `blocked_mismatch`. The standard
 profile is also required for a like-for-like sensitivity comparison.
 
-That primary run reported Meridian `Status.PASS` with a goodness-of-fit review, but
-its numeric diagnostics showed max R-hat 1.05, 293 parameters above 1.01 and 49
-divergences. These remain visible comparison context; the health label alone is not
-treated as model-use approval or convergence success.
+The verified primary artifact reported Meridian `Status.PASS` with a goodness-of-fit
+REVIEW; max rank-normalized R-hat was 1.05, 288 of 749 defined parameters exceeded
+1.01, and 62 of 4,000 retained draws were divergent (1.55%). These remain visible
+comparison context; the health label alone is not treated as model-use approval or
+convergence success.
 
 
 ### Primary reference correction
 
-The comparison reference is the inspected Account 1 primary standard model artifact,
+The comparison reference is the inspected primary standard model artifact,
 workflow run [#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
 on primary runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its complete archived
 `run_manifest.json` confirms the pinned source commit/blob, all 6,240 panel rows,
@@ -243,7 +250,7 @@ on primary runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its comple
 2.2.2, standard profile (4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained
 draws per chain, 500 prior draws), seed 2026, geometric adstock, Hill saturation,
 ROI prior and max lag 8. The archived artifact does not contain a canonical panel
-SHA-256; the versioned Account 3 fingerprint is therefore reported as a candidate
+SHA-256; the versioned panel fingerprint is therefore reported as a candidate
 with an explicit `warning_primary_hash_unavailable` until the primary runner
 publishes the same fingerprint.
 

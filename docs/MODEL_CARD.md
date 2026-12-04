@@ -15,7 +15,7 @@ Demonstrate data preparation, geo-level Bayesian MMM, media carryover and satura
 
 ## Unsupported use
 
-- Do not describe outputs as American Express analysis or real campaign findings.
+- Do not describe outputs as real-advertiser analysis or real campaign findings.
 - Do not use the outputs to set a real advertiser's budget.
 - Do not treat posterior mean ROI as guaranteed causal return.
 - Do not treat smoke-profile sampling or a CI pass as a converged or approved model.

@@ -36,4 +36,4 @@ No geo-lift, conversion-lift or randomized experiment data accompanies the selec
 - No campaign objective, attribution window, media taxonomy or currency definition is supplied.
 - Controls are limited and do not constitute a complete confounder set.
 - A 40-geo weekly panel cannot demonstrate deployment, governance or measurement quality in a real US portfolio.
-- The model does not prove incremental effects, budget lift or business outcomes for American Express or another advertiser.
+- The model does not prove incremental effects, budget lift or business outcomes for any real advertiser.

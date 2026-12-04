@@ -289,7 +289,7 @@ posterior fit.
 To run the one predeclared standard experiment:
 
 1. Open **Actions → Geographic holdout — standard MCMC**.
-2. Select **Run workflow** and choose branch `account-4/geo-generalization`
+2. Select **Run workflow** and use the `main` branch
    (or the exact reviewed PR head).
 3. Start the workflow once. It fixes Python 3.11, installs the pinned
    `google-meridian[schema]==2.2.2` extra, downloads the pinned upstream CSV,

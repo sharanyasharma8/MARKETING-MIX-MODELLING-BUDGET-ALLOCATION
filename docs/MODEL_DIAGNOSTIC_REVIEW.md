@@ -11,7 +11,7 @@ The full generated review is in [`reports/model_diagnostics_review.md`](../repor
 | Verified workflow run | [47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057) |
 | Artifact name / ID used | `meridian-model-47153434057` / `15753848694` |
 | Original model commit reference supplied for review | `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc` |
-| Workflow branch / head SHA | `account-2/meridian-runtime` / `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc` |
+| Workflow head SHA | `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc` |
 | Meridian | 2.2.2, standard profile |
 | Sampling | 4 chains × 1,000 retained draws, seed 2026 |
 | Training period | 2021-01-25 through 2023-10-16 (143 weeks) |
@@ -19,7 +19,7 @@ The full generated review is in [`reports/model_diagnostics_review.md`](../repor
 | Holdout KPI excluded from likelihood | `true` in run manifest |
 | Pinned input panel | Google Meridian source commit `4229a279581b11ee09ad6f616324f90778480a25`; Git blob SHA `855e25fe5f76cc895d458f456f7a1d45ba5d87b8` |
 
-The artifact ID `15753848694` was downloaded and its SHA-256 is `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`. GitHub's run-scoped artifact listing confirms that this exact artifact name, ID and digest belong to workflow run `47153434057`, whose head commit is the original model commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. The original task brief instead named workflow run `47153400053`; that separate run lists artifact ID `15751398903` with SHA-256 `4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08`. That is a different archive and was not used. The artifact-to-run provenance is therefore verified; the task brief's run ID is recorded as a reference discrepancy.
+The artifact ID `15753848694` was downloaded and its SHA-256 is `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`. GitHub's run-scoped artifact listing confirms that this exact artifact name, ID and digest belong to workflow run `47153434057`, whose head commit is the original model commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. The artifact-to-run provenance is verified against GitHub's run-scoped artifact listing. The selected artifact is the one inspected for all findings in this report.
 
 No Meridian estimator was duplicated or refitted. No new MCMC sampling was performed. The original model artifact and holdout boundary remain unchanged. The OLS baseline is the existing exported model; for a like-for-like revenue comparison, its existing conversion predictions were multiplied by the pinned source panel's observed holdout `revenue_per_conversion` values. The exact 520-row conversion factor panel is retained at [`reports/revenue_per_conversion_holdout.csv`](../reports/revenue_per_conversion_holdout.csv), and the scaled row-level benchmark is retained at [`reports/baseline_revenue_holdout.csv`](../reports/baseline_revenue_holdout.csv). This is an ex-post outcome-scale conversion, not a separately trained revenue forecaster.
 

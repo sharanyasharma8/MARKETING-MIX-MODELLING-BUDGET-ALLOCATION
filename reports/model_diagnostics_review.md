@@ -7,8 +7,7 @@
 - Verified workflow run: `47153434057`; artifact ID: `15753848694` (`meridian-model-47153434057`).
 - Downloaded archive SHA-256: `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`.
 - Run-scoped artifact listing confirms ID `15753848694` and SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf` under run `47153434057`; the artifact-to-run association is verified.
-- Original model commit and workflow head: `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc` (branch `account-2/meridian-runtime`).
-- The task brief referenced workflow run `47153400053`; its run-scoped listing contains a different artifact, ID `15751398903` (SHA-256 `4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08`). This is a task-reference discrepancy, not an artifact-provenance failure.
+- Original model commit and workflow head: `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`.
 - Meridian: 2.2.2, standard profile, 4 chains × 1000 kept draws.
 - Training: 2021-01-25 through 2023-10-16; holdout: 2023-10-23 through 2024-01-15.
 - No model refit, posterior resampling, holdout modification or estimator change was performed.

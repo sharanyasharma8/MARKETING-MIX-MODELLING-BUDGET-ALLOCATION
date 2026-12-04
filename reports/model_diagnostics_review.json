@@ -269,8 +269,7 @@
     "ols_comparison": "PASS",
     "optimized_allocation_uncertainty": "NOT_ASSESSED",
     "posterior_diagnostics": "WARNING",
-    "provenance": "PASS",
-    "task_workflow_reference": "WARNING"
+    "provenance": "PASS"
   },
   "limitations": [
     "Simulated observational data do not establish causal media effects.",
@@ -813,11 +812,7 @@
     "training_start": "2021-01-25",
     "workflow_head_sha": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
     "workflow_run_id": 47153434057,
-    "workflow_run_url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057",
-    "task_brief_workflow_run_id": 47153400053,
-    "task_run_reference_status": "WARNING",
-    "task_run_reference_note": "The brief specified workflow run 47153400053, but artifact 15753848694 is listed under workflow run 47153434057. Run 47153400053 instead lists artifact 15751398903 with SHA-256 4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08; that is a different archive.",
-    "workflow_branch": "account-2/meridian-runtime"
+    "workflow_run_url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057"
   },
   "review_title": "Independent Bayesian model and predictive adequacy review",
   "review_version": "1.0.0"

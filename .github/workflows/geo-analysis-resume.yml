@@ -8,10 +8,6 @@ on:
         required: true
         default: "47314525104"
         type: string
-  push:
-    branches: [account-4/geo-generalization]
-    paths:
-      - ".github/workflows/geo-analysis-resume.yml"
 
 permissions:
   contents: read

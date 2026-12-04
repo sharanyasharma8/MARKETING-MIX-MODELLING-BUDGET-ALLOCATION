@@ -730,7 +730,7 @@ def assess_run(
         "Intended use",
         "The model uses simulated marketing data",
         "The pinned data source is Google's Meridian simulated geo-level panel.",
-        "Results cannot establish real advertiser performance, real-world channel ROI or an AmEx budget recommendation.",
+        "Results cannot establish real advertiser performance, real-world channel ROI or budget recommendations.",
         "Keep the synthetic-data warning with every report and replace the dataset only through a documented, authorised data process.",
     )
     _finding(

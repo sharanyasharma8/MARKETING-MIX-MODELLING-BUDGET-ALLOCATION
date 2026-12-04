@@ -80,7 +80,7 @@ _TEXT_COPIES = {
         "sensitivity_ranking_stability.csv",
         "scenario_statuses.json",
         "scenario_failure_register.json",
-        "account3_evidence_report.md",
+        "sensitivity_evidence_report.md",
     ),
     "falsification": ("falsification_report.md", "falsification_lead_tests.csv"),
     "geo_validation": ("geo_validation_report.md",),
@@ -1260,7 +1260,7 @@ def run_review_pipeline(
         "stages": stages,
         "outputs": {},
         "limitations": [
-            "Evidence is from Google's simulated Meridian panel, not American Express or an actual advertiser.",
+            "Evidence is from Google's simulated Meridian panel, not a real advertiser dataset.",
             "Automated review is not causal identification or business approval.",
             "Incomplete sensitivity or unavailable experiment/geographic evidence is not promoted to a pass.",
         ],
@@ -1316,7 +1316,7 @@ def run_review_pipeline(
             "finding_counts": governance.get("finding_counts"),
         },
         "limitations": [
-            "Evidence is from Google's simulated Meridian panel, not American Express or an actual advertiser.",
+            "Evidence is from Google's simulated Meridian panel, not a real advertiser dataset.",
             "Automated review is not causal identification or business approval.",
             "Missing experiment data remains NO_EXPERIMENTS_AVAILABLE / NOT_ASSESSED.",
             "Sensitivity status remains incomplete until all seven standard scenarios are complete, eligible and provenance-matched.",
