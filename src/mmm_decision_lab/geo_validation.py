@@ -405,7 +405,9 @@ def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
 
 def _health(reviewer_module: Any, model: Any, output: Path) -> dict[str, Any]:
     try:
-        health = reviewer_module.ModelReviewer(model).run()
+        health = reviewer_module.ModelReviewer(
+            model_context=model.model_context, inference_data=model.inference_data
+        ).run()
         if hasattr(health, "output_model_health_card"):
             health.output_model_health_card(filename="model_health.html", filepath=str(output))
         score = getattr(health, "health_score", None)
