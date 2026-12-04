@@ -241,3 +241,100 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
     assert len(statuses) == 7
     assert {item["status"] for item in statuses} == {"PARTIAL"}
     assert (output / "sensitivity_ranking_stability.csv").read_text(encoding="utf-8").strip() == ""
+
+
+def test_cancelled_scenario_preserves_step_outcome_and_interruption_note(tmp_path) -> None:
+    scenario_id = build_sensitivity_matrix()[0].scenario_id
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    (attempt / "scenario_execution.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": scenario_id,
+                "status": "PARTIAL",
+                "run_id": "47170000000",
+                "run_attempt": "1",
+                "commit": "a" * 40,
+                "step_outcome": "cancelled",
+                "exit_code": None,
+                "interruption_note": "Runner shutdown interrupted the fit before the final manifest.",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    manifest, scenario_dir, details = _scenario_artifact(tmp_path, scenario_id)
+
+    assert manifest["status"] == "partial"
+    assert scenario_dir is None
+    assert "cancelled" in manifest["errors"][0]
+    assert "Runner shutdown interrupted the fit" in manifest["errors"][0]
+    assert details["execution"]["step_outcome"] == "cancelled"
+    assert details["interruption"]["recorded_status"] == "PARTIAL"
+
+
+def test_process_exit_failure_is_not_misclassified_as_cancelled_partial(tmp_path) -> None:
+    scenario_id = build_sensitivity_matrix()[0].scenario_id
+    attempt = tmp_path / "attempt-1"
+    scenario_dir = attempt / "scenarios" / scenario_id
+    scenario_dir.mkdir(parents=True)
+    failure = {
+        "scenario_id": scenario_id,
+        "status": "failed",
+        "error_type": "ProcessExit",
+        "error": "Scenario process exited with code 137 before writing a final scenario manifest.",
+        "exit_code": 137,
+        "step_outcome": "failure",
+    }
+    (scenario_dir / "scenario_failure.json").write_text(
+        json.dumps(failure),
+        encoding="utf-8",
+    )
+    (attempt / "scenario_execution.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": scenario_id,
+                "status": "FAILED",
+                "run_id": "47170000000",
+                "run_attempt": "1",
+                "commit": "a" * 40,
+                "step_outcome": "failure",
+                "exit_code": 137,
+                "error_type": "ProcessExit",
+                "error": failure["error"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    manifest, scenario_dir_result, details = _scenario_artifact(tmp_path, scenario_id)
+
+    assert manifest["status"] == "failed"
+    assert scenario_dir_result is None
+    assert "code 137" in manifest["errors"][0]
+    assert details["failure"]["exit_code"] == 137
+    assert details["execution"]["status"] == "FAILED"
+
+
+def test_runner_without_recovery_record_remains_partial_with_unknown_terminal_cause(tmp_path) -> None:
+    scenario_id = build_sensitivity_matrix()[0].scenario_id
+    attempt = tmp_path / "attempt-1"
+    attempt.mkdir()
+    (attempt / "scenario_execution.json").write_text(
+        json.dumps(
+            {
+                "scenario_id": scenario_id,
+                "status": "RUNNING",
+                "run_id": "47170000000",
+                "run_attempt": "1",
+                "commit": "a" * 40,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    manifest, _, details = _scenario_artifact(tmp_path, scenario_id)
+
+    assert manifest["status"] == "partial"
+    assert "terminal cause is unavailable" in manifest["errors"][0]
+    assert details["execution"]["status"] == "RUNNING"
