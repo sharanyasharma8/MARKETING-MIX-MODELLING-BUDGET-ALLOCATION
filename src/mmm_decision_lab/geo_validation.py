@@ -362,7 +362,7 @@ def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
                 parameter_indices = [()]
             for flat_index, index in enumerate(parameter_indices):
                 labels = []
-                for dim, coordinate_index in zip(trailing_dims, index):
+                for dim, coordinate_index in zip(trailing_dims, index, strict=False):
                     try:
                         label = data_array.coords[dim].values[coordinate_index]
                         if isinstance(label, bytes):
