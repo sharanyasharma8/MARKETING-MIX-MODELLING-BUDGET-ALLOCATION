@@ -253,6 +253,10 @@ def _baseline_revenue_evidence(
     required = {"geo", "time", "revenue_per_conversion"}
     if not required.issubset(rpk.columns):
         raise ValueError(f"Revenue panel is missing columns: {sorted(required - set(rpk.columns))}")
+    # The OLS holdout already contains conversions. Keep only revenue-per-KPI
+    # from the raw panel so a full source CSV does not create conversions_x/y
+    # suffixes during the geo/week merge.
+    rpk = rpk[["geo", "time", "revenue_per_conversion"]].copy()
     rpk["time"] = pd.to_datetime(rpk["time"], errors="raise").dt.strftime("%Y-%m-%d")
     if rpk.duplicated(["geo", "time"]).any():
         raise ValueError("Revenue-per-conversion panel contains duplicate geo/time keys")

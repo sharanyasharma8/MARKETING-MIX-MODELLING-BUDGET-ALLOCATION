@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - ".github/workflows/mmm-review-bundle.yml"
+      - "src/mmm_decision_lab/predictive_diagnostics.py"
       - "scripts/prepare_review_bundle_inputs.py"
   workflow_dispatch:
     inputs:
