@@ -247,7 +247,7 @@ The seed-2026 split for this pinned panel selects the following eight geographie
 
 The primary standard model run `47153434057` is a separate global chronological validation: KPI training ends on `2023-10-16`, and the temporal test covers `2023-10-23`–`2024-01-15`. The geographic design masks the eight selected geographies across the complete `2021-01-25`–`2024-01-15` period. It is not an additional global temporal holdout and should not be conflated with in-sample fit.
 
-**Execution limitation:** no standard geographic MCMC fit was produced during this review. The available local interpreter was Python 3.13.5 (outside the project's Python 3.11/3.12 support range) and did not have Meridian installed. Existing CI mocks the Meridian API for tests and is not a fit. Geographic predictive metrics and geo-fit convergence diagnostics are therefore unavailable until the standard profile is run in a supported Meridian runtime. No geographic performance result is inferred from the primary temporal holdout.
+**Execution and evidence note:** the local interpreter is Python 3.13.5 (outside the project's Python 3.11/3.12 support range) and does not have Meridian installed, so the fit must run in the pinned Python 3.11 workflow. Two earlier single-step standard attempts completed the MCMC call and entered Meridian model-review/convergence plotting, but the hosted runner then shut down with exit code 143 before the workflow could upload its artifact. Those attempts therefore provide no retained, inspectable posterior or predictive evidence; their logs are not substituted for an evidence artifact. The workflow now separates the standard fit from post-fit analysis: the fit job writes and uploads the native NetCDF posterior checkpoint and sampler manifest first, and a separate job reloads that checkpoint to compute diagnostics and geographic prediction metrics without fitting a second time. Until the resulting artifact is downloaded and inspected, geographic predictive metrics and geo-fit convergence results remain unavailable. No geographic performance result is inferred from the primary temporal holdout.
 
 
 ## Dedicated standard geographic MCMC workflow
@@ -265,9 +265,18 @@ To run the one predeclared standard experiment:
 3. Start the workflow once. It fixes Python 3.11, installs the pinned
    `google-meridian[schema]==2.2.2` extra, downloads the pinned upstream CSV,
    verifies its Git blob SHA-1, and runs `--profile standard --seed 2026`.
-4. Inspect the workflow result and download its `geo-validation-standard-<sha>`
-   artifact. A failed sampling run is uploaded with its failure manifest when
-   available; it is not converted into a successful validation.
+4. The workflow first uploads a `geo-validation-sampler-<sha>` checkpoint
+   immediately after the standard fit, then runs the diagnostics/predictive
+   analysis job from that checkpoint and uploads the complete
+   `geo-validation-standard-<sha>` artifact. Download and inspect the latter
+   for the final report. A failed sampling run is uploaded with its failure
+   manifest when available; it is not converted into a successful validation.
+
+The report job verifies the sampler checkpoint's source revision, canonical
+panel fingerprint, seed, sampling profile and exact 32/8 geography IDs before
+loading the saved posterior into Meridian. The analysis phase does not call
+`sample_prior` or `sample_posterior`; it cannot silently retrain or change the
+fit that the sampler artifact represents.
 
 The manifest records the source revision from `github.sha`, workflow run ID,
 Python version, pinned input source, raw dataset Git blob verification, exact
