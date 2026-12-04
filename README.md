@@ -155,3 +155,12 @@ GitHub Actions runs lint and automated tests on Python 3.11 and 3.12, then check
 ## Target role
 
 Built to demonstrate skills relevant to American Express — Analyst, MMM Decision Sciences, Job ID 26016954, Gurugram. The job description is public target context only; there is no affiliation, endorsement or access to AmEx internal data or systems.
+
+## Governance and stakeholder report
+
+After a modelling run, generate an evidence-based review and a self-contained HTML report:
+
+    python -m mmm_decision_lab.governance --artifacts artifacts
+    python -m mmm_decision_lab.reporting --artifacts artifacts
+
+Governance writes a machine-readable assessment, a severity-based findings register and a Markdown summary. Reporting renders available evidence into HTML and explicitly labels missing results. A complete technical evidence set can become ready for independent review, but the project remains **not approved for real campaign decisions** because it uses simulated data and has no experiment-calibration evidence.
