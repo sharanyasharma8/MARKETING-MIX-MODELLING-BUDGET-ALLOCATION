@@ -162,6 +162,23 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
         "panel_start": "2021-01-25",
         "panel_end": "2024-01-15",
     }
+    (falsification_input / "falsification_results.json").write_text(
+        json.dumps(
+            {
+                "overall_status": "warning",
+                "diagnostic_status": "potential_falsification_warning",
+                "random_seed": 2026,
+                "panel_provenance": panel_provenance,
+                "panel": {
+                    "holdout_weeks": 13,
+                    "training_end": "2023-10-16",
+                    "holdout_start": "2023-10-23",
+                    "holdout_end": "2024-01-15",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     sampling_profile = {
         "chains": 4, "adapt": 1000, "burnin": 500, "draws": 1000, "prior_draws": 500
     }
