@@ -517,10 +517,18 @@ def _render_markdown_report(report: dict[str, Any], per_geo: pd.DataFrame) -> st
 
 def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
                        profile_name: str = "standard", seed: int = DEFAULT_SEED,
-                       dataset_path: str | Path | None = None) -> dict[str, Any]:
-    """Fit a single 32/8 geography holdout and save a separate manifest/report."""
+                       dataset_path: str | Path | None = None,
+                       stage: str = "all") -> dict[str, Any]:
+    """Fit or resume one 32/8 geography holdout and write auditable evidence.
+
+    The fit stage stops after exporting the actual posterior checkpoint. The
+    analyze stage reloads that checkpoint and creates reports without refitting.
+    The all stage preserves the original one-process API.
+    """
     if profile_name not in PROFILES:
         raise ValueError(f"Unknown sampling profile: {profile_name}")
+    if stage not in {"all", "fit", "analyze"}:
+        raise ValueError("stage must be one of: all, fit, analyze")
     data = validate_geographic_panel(frame)
     dataset_source = _dataset_provenance(dataset_path)
     panel_fingerprint = _panel_fingerprint(data)
@@ -529,9 +537,14 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     if len(training) != 32 or len(heldout) != HOLDOUT_COUNT or set(training) & set(heldout):
         raise RuntimeError("Expected a disjoint 32/8 geographic split.")
     output = Path(output_dir)
-    if output.exists() and any(output.iterdir()):
-        raise FileExistsError(f"Refusing to overwrite a non-empty output directory: {output}")
-    output.mkdir(parents=True, exist_ok=True)
+    checkpoint_manifest_path = output / "run_manifest.json"
+    if stage == "analyze":
+        if not output.is_dir() or not checkpoint_manifest_path.is_file():
+            raise FileNotFoundError("Cannot analyze: sampler checkpoint manifest is missing.")
+    else:
+        if output.exists() and any(output.iterdir()):
+            raise FileExistsError(f"Refusing to overwrite a non-empty output directory: {output}")
+        output.mkdir(parents=True, exist_ok=True)
     dates = sorted(pd.Timestamp(x) for x in data[TIME_COLUMN].unique())
     start, end = dates[0].date().isoformat(), dates[-1].date().isoformat()
     sampling = PROFILES[profile_name]
@@ -579,54 +592,110 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         },
         "outputs": {},
     }
-    _write_manifest(output, manifest)
+    if stage == "analyze":
+        previous_manifest = json.loads(checkpoint_manifest_path.read_text(encoding="utf-8"))
+        if previous_manifest.get("run_status") != "sampling_complete":
+            raise RuntimeError(
+                "Cannot analyze: run_manifest.json does not contain a completed sampler checkpoint."
+            )
+        if previous_manifest.get("profile") != profile_name:
+            raise RuntimeError("Checkpoint sampling profile does not match the requested analysis profile.")
+        if int(previous_manifest.get("sampling", {}).get("sampling_seed", -1)) != int(seed):
+            raise RuntimeError("Checkpoint seed does not match the requested analysis seed.")
+        previous_fingerprint = previous_manifest.get("input_panel", {}).get("panel_fingerprint", {})
+        if previous_fingerprint != panel_fingerprint:
+            raise RuntimeError("Checkpoint panel fingerprint does not match the current pinned panel.")
+        previous_split = previous_manifest.get("geographic_split", {})
+        if previous_split.get("training_geo_ids") != training or previous_split.get("heldout_geo_ids") != heldout:
+            raise RuntimeError("Checkpoint geographic split does not match the requested split.")
+        inference_path = output / "geo_inference_data.nc"
+        if not inference_path.is_file():
+            raise FileNotFoundError("Cannot analyze: geo_inference_data.nc checkpoint is missing.")
+        try:
+            import arviz as az
+        except ImportError as exc:
+            raise RuntimeError("ArviZ is required to reload the geographic sampler checkpoint.") from exc
+        inference_data = az.from_netcdf(inference_path)
+        manifest = previous_manifest
+    else:
+        _write_manifest(output, manifest)
+
     (analyzer, _optimizer, _summarizer, visualizer, reviewer, builder, model_module, spec, _serde) = _meridian_imports()
     holdout = build_geo_holdout_spec(spec, heldout, start, end)
     model_spec = spec.ModelSpec(holdout=holdout, max_lag=DEFAULT_MAX_LAG_WEEKS,
                                 adstock_decay_spec="geometric", saturation_spec="hill",
                                 media_prior_type="roi")
     model_input = build_meridian_input(data, builder)
-    mmm = model_module.Meridian(input_data=model_input, model_spec=model_spec)
-    manifest["run_status"] = "sampling"
-    _write_manifest(output, manifest)
-    try:
-        mmm.sample_prior(sampling.prior_draws, seed=int(seed))
-        mmm.sample_posterior(n_chains=sampling.chains, n_adapt=sampling.adapt,
-                             n_burnin=sampling.burnin, n_keep=sampling.draws, seed=int(seed))
-    except Exception as exc:
-        manifest["run_status"] = "sampling_failed"
-        manifest["sampling_error"] = {"exception_type": type(exc).__name__, "message": str(exc)}
-        _write_manifest(output, manifest)
-        raise RuntimeError("Geographic-holdout MCMC sampling failed; see run_manifest.json.") from exc
 
-    inference_data = getattr(mmm, "inference_data", None)
-    sampler_evidence: dict[str, Any] = {
-        "status": "unavailable",
-        "reason": "Meridian model did not expose inference_data.",
-        "sampling_profile": profile_name,
-        "seed": int(seed),
-        "chains": sampling.chains,
-        "adapt_draws_per_chain": sampling.adapt,
-        "burnin_draws_per_chain": sampling.burnin,
-        "kept_draws_per_chain": sampling.draws,
-        "prior_draws": sampling.prior_draws,
-    }
-    if inference_data is not None:
+    if stage == "analyze":
+        mmm = model_module.Meridian(
+            input_data=model_input, model_spec=model_spec, inference_data=inference_data
+        )
+        sampler_evidence = manifest.get("sampler_evidence", {})
+        manifest["run_status"] = "analysis"
+        _write_manifest(output, manifest)
+    else:
+        mmm = model_module.Meridian(input_data=model_input, model_spec=model_spec)
+        manifest["run_status"] = "sampling"
+        _write_manifest(output, manifest)
         try:
-            inference_data.to_netcdf(output / "geo_inference_data.nc")
+            mmm.sample_prior(sampling.prior_draws, seed=int(seed))
+            mmm.sample_posterior(n_chains=sampling.chains, n_adapt=sampling.adapt,
+                                 n_burnin=sampling.burnin, n_keep=sampling.draws, seed=int(seed))
+        except Exception as exc:
+            manifest["run_status"] = "sampling_failed"
+            manifest["sampling_error"] = {"exception_type": type(exc).__name__, "message": str(exc)}
+            _write_manifest(output, manifest)
+            raise RuntimeError("Geographic-holdout MCMC sampling failed; see run_manifest.json.") from exc
+
+        inference_data = getattr(mmm, "inference_data", None)
+        if inference_data is None:
+            raise RuntimeError("Meridian sampling returned without exposing inference_data.")
+        sampler_evidence = {
+            "status": "unavailable",
+            "reason": "InferenceData export did not complete.",
+            "sampling_profile": profile_name,
+            "seed": int(seed),
+            "chains": sampling.chains,
+            "adapt_draws_per_chain": sampling.adapt,
+            "burnin_draws_per_chain": sampling.burnin,
+            "kept_draws_per_chain": sampling.draws,
+            "prior_draws": sampling.prior_draws,
+        }
+        try:
+            inference_path = output / "geo_inference_data.nc"
+            inference_data.to_netcdf(inference_path)
             sampler_evidence.update(
                 status="available",
                 inference_data_artifact="geo_inference_data.nc",
                 inference_data_groups=list(inference_data.groups()),
+                inference_data_size_bytes=inference_path.stat().st_size,
+                inference_data_sha256=hashlib.sha256(inference_path.read_bytes()).hexdigest(),
             )
         except Exception as exc:
             sampler_evidence.update(
                 status="unavailable",
                 reason=f"InferenceData export failed: {type(exc).__name__}: {exc}",
             )
-    _write_json(output / "geo_sampler_evidence.json", sampler_evidence)
-    manifest["sampler_evidence"] = sampler_evidence
-    _write_manifest(output, manifest)
+        if sampler_evidence.get("status") != "available":
+            _write_json(output / "geo_sampler_evidence.json", sampler_evidence)
+            manifest["sampler_evidence"] = sampler_evidence
+            manifest["run_status"] = "sampler_checkpoint_failed"
+            _write_manifest(output, manifest)
+            raise RuntimeError("Sampler completed but could not be checkpointed to NetCDF.")
+        _write_json(output / "geo_sampler_evidence.json", sampler_evidence)
+        manifest["sampler_evidence"] = sampler_evidence
+        manifest["run_status"] = "sampling_complete"
+        manifest["sampler_checkpoint"] = "geo_inference_data.nc"
+        _write_manifest(output, manifest)
+        if stage == "fit":
+            return {
+                "run_status": "sampling_complete",
+                "training_geographies": {"count": len(training), "identifiers": training},
+                "heldout_geographies": {"count": len(heldout), "identifiers": heldout},
+                "sampling_profile": {"name": profile_name, "decision_grade_profile": sampling.decision_grade},
+                "sampler_evidence": sampler_evidence,
+            }
 
     health = _health(reviewer, mmm, output)
     _write_json(output / "model_health.json", health)
@@ -721,6 +790,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-root", type=Path, default=Path("artifacts/geo_validation"))
     parser.add_argument("--profile", choices=sorted(PROFILES), default="standard")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--stage", choices=("all", "fit", "analyze"), default="all",
+                        help="fit exports a reusable posterior checkpoint; analyze reloads it without refitting.")
     parser.add_argument("--force-data", action="store_true")
     return parser
 
@@ -732,7 +803,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     frame = load_dataset(args.data, parquet_cache=args.parquet_cache)
     run_dir = args.output_root / f"geo-holdout-{args.profile}-seed-{args.seed}"
     report = run_geo_validation(
-        frame, run_dir, profile_name=args.profile, seed=args.seed, dataset_path=args.data
+        frame, run_dir, profile_name=args.profile, seed=args.seed, dataset_path=args.data,
+        stage=args.stage
     )
     print(json.dumps({"run_status": "completed", "output_dir": str(run_dir),
                       "training_count": report["training_geographies"]["count"],
