@@ -358,3 +358,35 @@ def test_artifact_run_association_passes_only_for_exact_listing_match(tmp_path, 
         artifact_sha256="archive-sha256",
     )
     assert mismatch["provenance"]["artifact_run_association_status"] == "WARNING"
+
+
+def test_revenue_panel_with_full_source_schema_reconciles_without_duplicate_columns(tmp_path):
+    artifact, output = _make_artifact(tmp_path)
+    panel = pd.DataFrame(
+        [
+            {
+                "geo": geo,
+                "time": date,
+                "conversions": conversions,
+                "revenue_per_conversion": 1.0,
+                "population": 1000,
+                "media_spend": 12.0,
+            }
+            for geo, date, conversions in [
+                ("A", "2024-01-08", 110.0),
+                ("B", "2024-01-08", 110.0),
+                ("A", "2024-01-15", 120.0),
+                ("B", "2024-01-15", 120.0),
+            ]
+        ]
+    )
+    panel_path = tmp_path / "full_source_panel.csv"
+    panel.to_csv(panel_path, index=False)
+
+    result = run_review(artifact, output, panel_path)
+
+    assert result["predictive_review"]["ols_comparison"]["status"] == "PASS"
+    assert result["predictive_review"]["ols_national_test"] is not None
+    revenue_output = pd.read_csv(output / "baseline_revenue_holdout.csv")
+    assert set(["conversions", "revenue_per_conversion"]).issubset(revenue_output.columns)
+
