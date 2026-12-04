@@ -93,6 +93,7 @@ def test_invalid_numeric_evidence_is_rejected(
     valid_experiments, field: str, value, message: str
 ) -> None:
     frame = valid_experiments.copy()
+    frame[field] = frame[field].astype(object)
     frame.loc[0, field] = value
 
     readiness = assess_experiment_evidence(frame, FakeInputData())
