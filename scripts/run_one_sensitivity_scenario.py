@@ -14,6 +14,7 @@ from mmm_decision_lab.data import download_dataset, load_dataset
 from mmm_decision_lab.provenance import canonical_panel_provenance
 from mmm_decision_lab.quality import validate_panel
 from mmm_decision_lab.sensitivity import (
+    POSTERIOR_PARALLEL_ITERATIONS,
     POSTERIOR_RECONSTRUCTION_BATCH_SIZE,
     PRIOR_SAMPLE_BATCH_SIZE,
     build_sensitivity_matrix,
@@ -47,6 +48,7 @@ def _sampling_execution_settings() -> dict[str, Any]:
         "posterior_chain_batches": posterior_chain_batches(PROFILES["standard"].chains),
         "prior_sampling_batch_size": PRIOR_SAMPLE_BATCH_SIZE,
         "posterior_reconstruction_batch_size": POSTERIOR_RECONSTRUCTION_BATCH_SIZE,
+        "posterior_parallel_iterations": POSTERIOR_PARALLEL_ITERATIONS,
     }
 
 
@@ -98,42 +100,6 @@ def _execution_record(
         record["error_type"] = error.get("error_type")
         record["error"] = error.get("error")
     return record
-
-
-def _install_bulk_ess_diagnostics() -> None:
-    """Add ArviZ bulk-ESS summaries without changing existing pass thresholds."""
-    from mmm_decision_lab import sensitivity as sensitivity_module
-
-    original = sensitivity_module._rhat_diagnostics
-
-    def with_bulk_ess(inference_data: Any, arviz: Any) -> dict[str, Any]:
-        result = original(inference_data, arviz)
-        result["bulk_ess_status"] = "not_assessed"
-        result["bulk_ess_min"] = None
-        result["bulk_ess_median"] = None
-        if inference_data is None or arviz is None:
-            result["bulk_ess_reason"] = "Inference data or ArviZ was unavailable."
-            return result
-        try:
-            dataset = arviz.ess(inference_data, method="bulk")
-            values: list[float] = []
-            for name in getattr(dataset, "data_vars", {}):
-                values.extend(
-                    __import__("numpy").asarray(dataset[name], dtype=float).ravel().tolist()
-                )
-            finite = [value for value in values if __import__("math").isfinite(value)]
-            if finite:
-                result["bulk_ess_status"] = "assessed"
-                result["bulk_ess_min"] = float(min(finite))
-                result["bulk_ess_median"] = float(__import__("numpy").median(finite))
-            else:
-                result["bulk_ess_reason"] = "ArviZ returned no finite bulk-ESS values."
-        except Exception as exc:  # keep ESS failures visible; do not relabel R-hat or health
-            result["bulk_ess_status"] = "error"
-            result["bulk_ess_reason"] = f"{type(exc).__name__}: {exc}"
-        return result
-
-    sensitivity_module._rhat_diagnostics = with_bulk_ess
 
 
 def _persist_failure(
@@ -204,7 +170,6 @@ def main() -> int:
             )
             return 0
 
-        _install_bulk_ess_diagnostics()
         result = run_sensitivity_analysis(
             panel,
             output_dir=output,
