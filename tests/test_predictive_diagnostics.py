@@ -7,6 +7,12 @@ import pandas as pd
 import pytest
 
 from mmm_decision_lab.predictive_diagnostics import (
+    DEFAULT_ARTIFACT_ID,
+    DEFAULT_ARTIFACT_SHA256,
+    DEFAULT_MODEL_COMMIT,
+    DEFAULT_RUN_HEAD_SHA,
+    DEFAULT_WORKFLOW_RUN_ID,
+    TASK_BRIEF_WORKFLOW_RUN_ID,
     _load_accuracy_exports,
     _load_model_fit_series,
     _posterior_risk_register,
@@ -322,7 +328,30 @@ def test_review_outputs_are_idempotent_and_include_ols_comparison(tmp_path):
     assert second["provenance"]["artifact_id"] == 2
     assert second["dispositions"]["provenance"] == "WARNING"
     assert second["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert second["dispositions"]["artifact_run_association"] == "WARNING"
+    assert second["dispositions"]["task_workflow_reference"] == "WARNING"
 
+
+
+def test_default_artifact_identity_resolves_to_canonical_standard_run(tmp_path):
+    artifact, output = _make_artifact(tmp_path)
+
+    review = run_review(artifact, output)
+
+    assert DEFAULT_WORKFLOW_RUN_ID == 47153434057
+    assert DEFAULT_ARTIFACT_ID == 15753848694
+    assert DEFAULT_MODEL_COMMIT == "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+    assert DEFAULT_RUN_HEAD_SHA == DEFAULT_MODEL_COMMIT
+    assert DEFAULT_ARTIFACT_SHA256 == "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+    assert TASK_BRIEF_WORKFLOW_RUN_ID == 47153400053
+    assert review["provenance"]["workflow_run_id"] == DEFAULT_WORKFLOW_RUN_ID
+    assert review["provenance"]["artifact_id"] == DEFAULT_ARTIFACT_ID
+    assert review["provenance"]["artifact_run_association_status"] == "PASS"
+    assert review["dispositions"]["provenance"] == "PASS"
+    assert review["dispositions"]["artifact_run_association"] == "PASS"
+    assert review["dispositions"]["task_workflow_reference"] == "WARNING"
+    assert str(TASK_BRIEF_WORKFLOW_RUN_ID) in (output / "model_diagnostics_review.md").read_text()
+    assert str(DEFAULT_WORKFLOW_RUN_ID) in (output / "model_diagnostics_review.md").read_text()
 
 def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
     artifact, output = _make_artifact(tmp_path)
