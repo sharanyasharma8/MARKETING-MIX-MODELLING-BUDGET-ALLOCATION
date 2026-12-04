@@ -11,14 +11,16 @@ on:
       - "src/mmm_decision_lab/falsification.py"
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
+      - ".github/workflows/sensitivity-evidence.yml"
   workflow_dispatch:
 
-# Use the exact main-branch concurrency key already held by existing main runs.
-# This serializes future push and manual runs regardless of the selected ref.
-# Never cancel an active standard MCMC matrix automatically.
+# Keep the primary model fit and sensitivity matrix on one shared execution lane.
+# A single, explicitly marked recovery push may reclaim a stale lock after the
+# current matrix's fit steps are terminal-cancelled. Ordinary pushes and manual
+# dispatches never cancel an active standard MCMC run.
 concurrency:
   group: account3-standard-evidence-refs/heads/main
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[reclaim-stale-lock]') }}
 
 permissions:
   contents: read

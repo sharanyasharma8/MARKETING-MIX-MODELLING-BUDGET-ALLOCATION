@@ -155,6 +155,84 @@ class FakeArviz:
         return FakeESSDataset()
 
 
+class FakeVariableDataset:
+    def __init__(self, data_vars):
+        self.data_vars = data_vars
+
+    def __getitem__(self, key):
+        return self.data_vars[key]
+
+    def to_dataframe(self):
+        return pd.DataFrame(self.data_vars)
+
+
+class FakePosterior:
+    def __init__(self):
+        self.data_vars = {
+            "alpha": np.asarray([10.0, 20.0]),
+            "beta": np.asarray([30.0]),
+        }
+
+    def __getitem__(self, names):
+        if isinstance(names, str):
+            names = [names]
+        assert len(names) == 1
+        return FakeVariableDataset({name: self.data_vars[name] for name in names})
+
+
+class StreamingFakeArviz:
+    calls = []
+
+    @classmethod
+    def rhat(cls, posterior_variable, method):
+        assert method == "rank"
+        names = list(posterior_variable.data_vars)
+        assert len(names) == 1
+        name = names[0]
+        cls.calls.append(("rhat", name))
+        values = {
+            "alpha": np.asarray([1.00, 1.02]),
+            "beta": np.asarray([1.03]),
+        }
+        return FakeVariableDataset({name: values[name]})
+
+    @classmethod
+    def ess(cls, posterior_variable, method):
+        assert method == "bulk"
+        names = list(posterior_variable.data_vars)
+        assert len(names) == 1
+        name = names[0]
+        cls.calls.append(("ess", name))
+        values = {
+            "alpha": np.asarray([250.0, 180.0]),
+            "beta": np.asarray([160.0]),
+        }
+        return FakeVariableDataset({name: values[name]})
+
+
+def test_rhat_and_bulk_ess_process_posterior_variables_individually() -> None:
+    StreamingFakeArviz.calls.clear()
+    inference_data = SimpleNamespace(
+        posterior=FakePosterior(),
+        sample_stats={"diverging": np.asarray([[False, False], [False, False]])},
+    )
+
+    result = sensitivity._rhat_diagnostics(inference_data, StreamingFakeArviz)
+
+    assert StreamingFakeArviz.calls == [
+        ("rhat", "alpha"),
+        ("rhat", "beta"),
+        ("ess", "alpha"),
+        ("ess", "beta"),
+    ]
+    assert result["max_rhat"] == pytest.approx(1.03)
+    assert result["parameters_over_threshold"] == 2
+    assert result["bulk_ess_status"] == "assessed"
+    assert result["bulk_ess_min"] == pytest.approx(160.0)
+    assert result["bulk_ess_parameters_assessed"] == 3
+    assert result["divergences"] == 0
+
+
 class FakeModel:
     instances = []
 
