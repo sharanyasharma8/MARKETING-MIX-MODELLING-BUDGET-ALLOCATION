@@ -1,7 +1,7 @@
 # Final Project Acceptance Report — Documentation and Evidence Refresh
 
 **Audit date:** 2026-12-05  
-**Audited main commit:** `a089eb996bff122c7e25a1d90a65fc8ae8d31004`  
+**Audited main commit:** `aabb1cf28c234d85c8a2b8386630eaa894f43822`  
 **Disposition:** **BLOCKED — NOT READY FOR v1.0.0 RELEASE**  
 **Decision-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`
 
@@ -11,7 +11,7 @@ The main-branch scalar-safe R-hat correction is now merged (PR #50). The previou
 
 As of the latest inspection of run #47408638621, the authoritative-main guard and pinned-panel falsification job had passed; the reference scenario was still running its MCMC step and the remaining six scenarios were queued. No terminal scenario manifests or final sensitivity aggregate were available. It is therefore too early to report sensitivity convergence, specification robustness, channel-rank stability, or a current integrated post-fit disposition.
 
-Engineering checks on the corrected main commit passed. Core CI on Python 3.11 and 3.12 reported 203 passed and one optional Meridian-dependent test skipped on each version; Ruff passed. Wheel and source-distribution build, metadata validation, clean-environment installation and smoke checks also passed on both Python versions. These checks do not substitute for the outstanding Bayesian evidence.
+Engineering checks on the current audited main commit `aabb1cf28c234d85c8a2b8386630eaa894f43822` passed after the documentation refresh merge. Core CI run #47410885317 on Python 3.11 and 3.12 reported 203 passed and one optional Meridian-dependent test skipped on each version; Ruff passed. Packaging run #47410885501 passed wheel and source-distribution builds, metadata validation, clean-environment installs and CLI/package smoke checks on both Python versions. These checks do not substitute for the outstanding Bayesian evidence.
 
 The latest integrated review available at this audit, run #47372542100, predates both the pre-fix sensitivity run and the corrected replacement run. It is historical only. No authoritative stakeholder HTML generated from the corrected run has been verified.
 
@@ -19,12 +19,12 @@ The latest integrated review available at this audit, run #47372542100, predates
 
 ## 2. Audited revision and engineering verification
 
-Audited main: `a089eb996bff122c7e25a1d90a65fc8ae8d31004`.
+Audited main: `aabb1cf28c234d85c8a2b8386630eaa894f43822` (post-merge docs refresh).
 
 | Check | Run | Verified result |
 |---|---|---|
-| Core CI | [#47408638599](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638599) | Python 3.11: 203 passed, 1 optional skip; Python 3.12: 203 passed, 1 optional skip; Ruff passed on both |
-| Release packaging | [#47408638862](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638862) | Wheel and source distribution built, metadata checked, clean installs and CLI/package smoke checks passed on Python 3.11 and 3.12 |
+| Core CI | [#47410885317](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885317) | Python 3.11: 203 passed, 1 optional skip; Python 3.12: 203 passed, 1 optional skip; Ruff passed on both |
+| Release packaging | [#47410885501](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885501) | Wheel and source distribution built, metadata checked, clean installs and CLI/package smoke checks passed on Python 3.11 and 3.12 |
 | Corrected sensitivity/falsification | [#47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621) | In progress at latest inspection; falsification job passed, reference MCMC in progress, six scenario jobs queued |
 | Latest integrated post-fit review | [#47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100) | Historical; predates the latest sensitivity attempts |
 
@@ -96,7 +96,7 @@ The Actions jobs exited with code 1, but the scenario evidence correctly retaine
 
 ## 6. Scalar-safe diagnostic correction and current replacement run
 
-PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation now reads each ArviZ diagnostic variable's array values and dimension coordinates directly, rather than using DataFrame conversion for scalar-only xarray datasets. Undefined R-hat values remain explicitly null/unassessed; assessed and unassessed parameter counts are recorded; sampler-native divergence totals are exported. Eligibility still requires complete R-hat assessment, max R-hat ≤ 1.01, zero values above threshold, and zero divergences. No threshold was relaxed.
+PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `aabb1cf28c234d85c8a2b8386630eaa894f43822`. The implementation now reads each ArviZ diagnostic variable's array values and dimension coordinates directly, rather than using DataFrame conversion for scalar-only xarray datasets. Undefined R-hat values remain explicitly null/unassessed; assessed and unassessed parameter counts are recorded; sampler-native divergence totals are exported. Eligibility still requires complete R-hat assessment, max R-hat ≤ 1.01, zero values above threshold, and zero divergences. No threshold was relaxed.
 
 The corrected replacement matrix is [workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621), launched from audited main.
 
@@ -151,11 +151,11 @@ No champion specification, channel ranking, optimized budget mix or campaign rec
 
 | Requirement | Status | Evidence / outstanding condition |
 |---|---|---|
-| Audited main revision | PASS | `a089eb996bff122c7e25a1d90a65fc8ae8d31004` |
-| Python 3.11 core CI | PASS | Run #47408638599; 203 passed, 1 optional skip; Ruff passed |
-| Python 3.12 core CI | PASS | Run #47408638599; 203 passed, 1 optional skip; Ruff passed |
-| Wheel and source distribution build | PASS | Run #47408638862 on both Python versions |
-| Clean distribution installs and CLI smoke checks | PASS | Run #47408638862 on both Python versions |
+| Audited main revision | PASS | `aabb1cf28c234d85c8a2b8386630eaa894f43822` |
+| Python 3.11 core CI | PASS | Run #47410885317; 203 passed, 1 optional skip; Ruff passed |
+| Python 3.12 core CI | PASS | Run #47410885317; 203 passed, 1 optional skip; Ruff passed |
+| Wheel and source distribution build | PASS | Run #47410885501 on both Python versions |
+| Clean distribution installs and CLI smoke checks | PASS | Run #47410885501 on both Python versions |
 | Scalar-safe R-hat implementation merged | PASS | PR #50 |
 | Corrected seven-scenario run | IN_PROGRESS | Run #47408638621; one MCMC scenario running, six queued at latest inspection |
 | Seven terminal scenario manifests | NOT_ASSESSED | Corrected run not terminal |
