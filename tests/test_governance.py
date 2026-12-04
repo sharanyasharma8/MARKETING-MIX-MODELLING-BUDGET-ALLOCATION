@@ -418,7 +418,7 @@ def test_governance_findings_register_preserves_all_fields_and_unresolved_items(
 
     result = assess_run(tmp_path, write_outputs=True)
     expected_columns = {
-        "id", "severity", "category", "title", "evidence",
+        "id", "severity", "category", "title", "description", "evidence",
         "impact", "recommendation", "status",
     }
     with (tmp_path / "governance_findings.csv").open(
