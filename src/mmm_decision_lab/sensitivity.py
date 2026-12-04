@@ -37,11 +37,13 @@ R_HAT_THRESHOLD = 1.01
 ALLOCATION_SHARE_TOLERANCE = 0.05
 ROI_RANK_TOLERANCE = 1
 
-# Meridian's supported sequential-chain mode reduces peak sampler memory while
-# preserving the total number of chains and draws in the standard profile.
+# Meridian's supported batching controls cap temporary tensors during prior
+# generation and posterior reconstruction. Smaller batches reduce peak memory;
+# they do not change the total number of prior or posterior samples.
+# Posterior chains are sampled sequentially, preserving all four chains.
 POSTERIOR_CHAIN_BATCH_SIZE = 1
-PRIOR_SAMPLE_BATCH_SIZE = 10
-POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 5
+PRIOR_SAMPLE_BATCH_SIZE = 5
+POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 1
 POSTERIOR_PARALLEL_ITERATIONS = 1
 
 
