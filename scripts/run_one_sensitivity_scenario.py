@@ -1,4 +1,8 @@
-"""Run one standard-profile Meridian scenario with resumable provenance records."""
+"""Run one standard-profile Meridian scenario with resumable provenance records.
+
+The workflow post-step records process exit and interruption details when this
+runner cannot persist a model-level terminal outcome.
+"""
 
 from __future__ import annotations
 
