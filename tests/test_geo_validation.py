@@ -344,6 +344,7 @@ def test_fit_checkpoint_can_resume_analysis_without_refitting(panel, tmp_path, m
     checkpoint = json.loads((output / "run_manifest.json").read_text())
     assert checkpoint["run_status"] == "sampling_complete"
     assert checkpoint["sampler_evidence"]["status"] == "available"
+    assert checkpoint["sampler_evidence"]["reason"] is None
     assert FakeModel.instances[-1].posterior_call is not None
 
     monkeypatch.setitem(
