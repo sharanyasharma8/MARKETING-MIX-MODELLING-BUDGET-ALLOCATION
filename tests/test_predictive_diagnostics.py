@@ -386,29 +386,29 @@ def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="does not cover"):
         run_review(artifact, output, panel_path)
 
-def test_artifact_run_association_passes_only_for_exact_listing_match(tmp_path, monkeypatch):
+def test_artifact_run_association_requires_canonical_identity_and_manifest(tmp_path):
     artifact, output = _make_artifact(tmp_path)
-    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_WORKFLOW_RUN_ID", 1)
-    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_ARTIFACT_ID", 2)
-    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_ARTIFACT_SHA256", "archive-sha256")
+    manifest_path = artifact / "run_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
-    result = run_review(
-        artifact,
-        output,
-        workflow_run_id=1,
-        artifact_id=2,
-        artifact_sha256="archive-sha256",
-    )
+    # Model the exact canonical manifest explicitly. The ordinary synthetic fixture
+    # must remain WARNING even when the external run/artifact/checksum tuple is right.
+    for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
+        current = manifest
+        parts = path.split(".")
+        for part in parts[:-1]:
+            current = current.setdefault(part, {})
+        current[parts[-1]] = expected
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = run_review(artifact, output)
     assert result["provenance"]["artifact_run_association_status"] == "PASS"
+    assert result["provenance"]["manifest_identity_mismatches"] == []
+    assert result["dispositions"]["task_workflow_reference"] == "WARNING"
 
-    mismatch = run_review(
-        artifact,
-        output,
-        workflow_run_id=1,
-        artifact_id=3,
-        artifact_sha256="archive-sha256",
-    )
+    mismatch = run_review(artifact, tmp_path / "out-mismatch", artifact_id=3)
     assert mismatch["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert mismatch["dispositions"]["provenance"] == "WARNING"
 
 
 def test_revenue_panel_with_full_source_schema_reconciles_without_duplicate_columns(tmp_path):
