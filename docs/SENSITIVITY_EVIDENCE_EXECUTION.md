@@ -169,3 +169,14 @@ checks it against the exact expected execution profile:
 `prior_draws=500`) remains unchanged and is checked separately. The workflow logs
 cgroup memory and top-process RSS during sampling to help diagnose memory pressure
 versus external runner shutdown.
+
+## Process exit and interruption provenance
+
+The scenario runner's pre-fit started record remains a separate immutable artifact. The standard MCMC step now captures the shell process return code when the runner remains available after the process exits. Its recovery step records the GitHub step outcome, exact exit code (when captured), and an execution timestamp.
+
+A non-zero process exit before a final scenario manifest or structured Python failure record is written is represented as `FAILED` with `error_type=ProcessExit` and the exact exit code. The exit code alone does not establish an out-of-memory cause. A cancelled job or an outcome without a captured process return code remains `PARTIAL`; no statistical model failure is inferred from cancellation.
+
+A hard external runner shutdown can prevent the recovery step from executing. In that case, the immutable started marker may be the only uploaded record. Aggregation retains `PARTIAL` and explicitly reports that the terminal cause is unavailable rather than guessing.
+
+The aggregated scenario register preserves `step_outcome`, `exit_code` and `interruption_note`. These process/provenance fields do not make a scenario statistically complete or evidence-eligible.
+
