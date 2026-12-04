@@ -7,7 +7,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from mmm_decision_lab.cli import build_parser
 from mmm_decision_lab.meridian_model import (
+    _select_training_only_knots,
     _is_meridian_sampling_error,
     _resolve_time_windows,
     _write_posterior_diagnostics,
@@ -134,3 +136,81 @@ def test_only_meridian_nonconvergence_plot_error_is_treated_as_diagnostic_unavai
 
     assert _is_meridian_sampling_error(MCMCSamplingError("not converged"))
     assert not _is_meridian_sampling_error(ValueError("unrelated plotting problem"))
+
+
+class _FakeTrainingInputBuilder:
+    def __init__(self, **kwargs) -> None:
+        self.kpi_frame = None
+
+    def with_kpi(self, frame):
+        self.kpi_frame = frame.copy()
+        return self
+
+    def __getattr__(self, name):
+        if name.startswith("with_"):
+            return lambda *args, **kwargs: self
+        raise AttributeError(name)
+
+    def build(self):
+        return {"kpi": self.kpi_frame}
+
+
+class _FakeTrainingBuilderModule:
+    DataFrameInputDataBuilder = _FakeTrainingInputBuilder
+
+
+def test_training_only_aks_selects_knots_without_holdout_kpi(panel) -> None:
+    dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
+    training_end = dates[-14].date().isoformat()
+    captured = {}
+
+    class FakeAKS:
+        def __init__(self, input_data) -> None:
+            captured["input_data"] = input_data
+
+        def automatic_knot_selection(self):
+            return SimpleNamespace(knots=np.asarray([0, 7, 18], dtype=int))
+
+    knots = _select_training_only_knots(
+        panel,
+        training_end,
+        _FakeTrainingBuilderModule,
+        FakeAKS,
+    )
+
+    training_frame = captured["input_data"]["kpi"]
+    training_times = pd.to_datetime(training_frame["time"])
+
+    assert knots == [0, 7, 18]
+    assert training_times.max().date().isoformat() == training_end
+    assert len(training_times.unique()) == 19
+    assert training_frame.groupby("geo")["time"].count().eq(19).all()
+    assert not (training_times > pd.Timestamp(training_end)).any()
+
+
+def test_training_only_aks_rejects_knots_in_the_reserved_holdout(panel) -> None:
+    dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
+    training_end = dates[-14].date().isoformat()
+
+    class InvalidAKS:
+        def __init__(self, input_data) -> None:
+            self.input_data = input_data
+
+        def automatic_knot_selection(self):
+            return SimpleNamespace(knots=np.asarray([0, 7, 19], dtype=int))
+
+    with pytest.raises(ValueError, match="outside the pre-holdout training period"):
+        _select_training_only_knots(
+            panel,
+            training_end,
+            _FakeTrainingBuilderModule,
+            InvalidAKS,
+        )
+
+
+def test_cli_exposes_training_only_aks_as_an_opt_in_flag() -> None:
+    default_args = build_parser().parse_args(["run"])
+    aks_args = build_parser().parse_args(["run", "--train-only-aks"])
+
+    assert default_args.train_only_aks is False
+    assert aks_args.train_only_aks is True
