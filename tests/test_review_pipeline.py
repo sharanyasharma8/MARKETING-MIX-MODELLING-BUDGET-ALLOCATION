@@ -19,10 +19,11 @@ def _model_artifacts(root: Path) -> Path:
     _write_json(
         root / "run_manifest.json",
         {
+            "dataset_url": "https://raw.githubusercontent.com/google/meridian/4229a279581b11ee09ad6f616324f90778480a25/meridian/data/simulated_data/csv/geo_all_channels.csv",
             "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
             "dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
             "dataset_rows": 20,
-            "data_profile": {"rows": 20, "geographies": 2, "weeks": 10},
+            "data_profile": {"rows": 20, "geographies": 2, "weeks": 10, "start_date": "2024-01-01", "end_date": "2024-03-04", "geography_ids": ["G0", "G1"]},
             "meridian": {
                 "profile": "standard",
                 "decision_grade_sampling_profile": True,
@@ -30,7 +31,7 @@ def _model_artifacts(root: Path) -> Path:
                 "training_start": "2024-01-01",
                 "training_end": "2024-02-26",
                 "holdout_start": "2024-03-04",
-                "holdout_end": "2024-03-25",
+                "holdout_end": "2024-03-04",
                 "optimization_start": "2024-01-01",
                 "optimization_end": "2024-02-26",
                 "spend_bounds_relative_to_historical_channel_allocation": [0.7, 1.3],
@@ -47,7 +48,7 @@ def _model_artifacts(root: Path) -> Path:
     )
     _write_json(
         root / "data_quality.json",
-        {"checks": {
+        {"rows": 20, "geographies": 2, "weeks": 10, "start_date": "2024-01-01", "end_date": "2024-03-04", "checks": {
             "required_schema": True, "unique_geo_week": True, "no_required_missingness": True,
             "finite_numeric_fields": True, "nonnegative_kpi_and_media": True,
             "positive_population_and_revenue_per_kpi": True, "consecutive_weekly_dates": True,
@@ -56,7 +57,7 @@ def _model_artifacts(root: Path) -> Path:
     )
     _write_json(
         root / "data_profile.json",
-        {"rows": 20, "geographies": 2, "weeks": 10, "start_date": "2024-01-01", "end_date": "2024-03-04"},
+        {"rows": 20, "geographies": 2, "weeks": 10, "start_date": "2024-01-01", "end_date": "2024-03-04", "geography_ids": ["G0", "G1"]},
     )
     _write_json(root / "baseline_metrics.json", {"r_squared": 0.5, "train_rows": 16, "test_rows": 4})
     _write_json(root / "model_health.json", {"overall_status": "PASS", "health_score": 0.9, "checks_status": {"convergence": "PASS"}})
@@ -77,6 +78,27 @@ def _model_artifacts(root: Path) -> Path:
     (root / "prior_posterior_roi.html").write_text("<html></html>", encoding="utf-8")
     (root / "model_fit.html").write_text("<html></html>", encoding="utf-8")
     return root
+
+
+
+
+def _historical_panel() -> pd.DataFrame:
+    from mmm_decision_lab.config import GEO_COLUMN, REQUIRED_COLUMNS, TIME_COLUMN
+
+    rows = []
+    dates = pd.date_range("2024-01-01", periods=10, freq="W-MON")
+    for geo_index in range(2):
+        for week_index, timestamp in enumerate(dates):
+            row = {}
+            for column in REQUIRED_COLUMNS:
+                if column == GEO_COLUMN:
+                    row[column] = f"G{geo_index}"
+                elif column == TIME_COLUMN:
+                    row[column] = timestamp
+                else:
+                    row[column] = float(10 + geo_index + week_index)
+            rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def _provenance() -> dict:
@@ -250,6 +272,59 @@ def test_repeated_execution_is_idempotent_and_preserves_source(tmp_path: Path) -
     assert first["overall_status"] == second["overall_status"]
     assert first_json == second_json
     assert (artifacts / "run_manifest.json").read_bytes() == source_hash
+
+
+
+
+def test_manifest_and_quality_dimensions_must_match_data_profile(tmp_path: Path) -> None:
+    artifacts = _model_artifacts(tmp_path / "model_run")
+    manifest = json.loads((artifacts / "run_manifest.json").read_text(encoding="utf-8"))
+    manifest["dataset_rows"] = 21
+    _write_json(artifacts / "run_manifest.json", manifest)
+
+    result = run_review_pipeline(artifacts, tmp_path / "review")
+
+    stage = next(item for item in result["stages"] if item["name"] == "model_run_integrity")
+    assert stage["status"] == "BLOCKED"
+    assert any("dataset_rows differs" in error for error in stage["errors"])
+
+
+def test_historical_panel_geography_ids_are_verified(tmp_path: Path) -> None:
+    artifacts = _model_artifacts(tmp_path / "model_run")
+    panel_path = tmp_path / "historical.csv"
+    _historical_panel().to_csv(panel_path, index=False)
+
+    result = run_review_pipeline(
+        artifacts,
+        tmp_path / "review",
+        historical_panel=panel_path,
+    )
+
+    stage = next(item for item in result["stages"] if item["name"] == "panel_provenance")
+    assert stage["status"] == "WARNING"
+    assert stage["details"]["geography_ids_verified"] is True
+
+
+def test_historical_panel_geography_id_mismatch_blocks_lineage(tmp_path: Path) -> None:
+    artifacts = _model_artifacts(tmp_path / "model_run")
+    profile = json.loads((artifacts / "data_profile.json").read_text(encoding="utf-8"))
+    profile["geography_ids"] = ["G0", "G9"]
+    _write_json(artifacts / "data_profile.json", profile)
+    manifest = json.loads((artifacts / "run_manifest.json").read_text(encoding="utf-8"))
+    manifest["data_profile"]["geography_ids"] = ["G0", "G9"]
+    _write_json(artifacts / "run_manifest.json", manifest)
+    panel_path = tmp_path / "historical.csv"
+    _historical_panel().to_csv(panel_path, index=False)
+
+    result = run_review_pipeline(
+        artifacts,
+        tmp_path / "review",
+        historical_panel=panel_path,
+    )
+
+    stage = next(item for item in result["stages"] if item["name"] == "panel_provenance")
+    assert stage["status"] == "BLOCKED"
+    assert any("geography IDs" in error for error in stage["errors"])
 
 
 def test_missing_source_directory_is_rejected(tmp_path: Path) -> None:
