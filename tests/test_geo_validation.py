@@ -218,8 +218,10 @@ class FakeHealth:
 
 
 class FakeReviewer:
-    def __init__(self, model) -> None:
+    def __init__(self, model=None, *, model_context=None, inference_data=None) -> None:
         self.model = model
+        self.model_context = model_context
+        self.inference_data = inference_data
 
     def run(self) -> FakeHealth:
         return FakeHealth()
