@@ -648,8 +648,6 @@ def main() -> int:
             item.get("holdout_weeks"),
             json.dumps(item.get("sampling_profile"), sort_keys=True),
             json.dumps(item.get("sampling_execution"), sort_keys=True),
-            str(item.get("run_id")),
-            str(item.get("run_attempt")),
         )
         for item in scenario_executions
     }

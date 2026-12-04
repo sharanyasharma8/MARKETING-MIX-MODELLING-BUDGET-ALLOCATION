@@ -195,8 +195,8 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
                 {
                     "scenario_id": scenario.scenario_id,
                     "status": "RUNNING",
-                    "run_id": "47311345580",
-                    "run_attempt": "1",
+                    "run_id": str(47311345580 + index),
+                    "run_attempt": str(1 + (index % 2)),
                     "commit": "a" * 40,
                     "profile": "standard",
                     "seed": 2026,
