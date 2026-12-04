@@ -15,13 +15,17 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-DEFAULT_WORKFLOW_RUN_ID = 47153400053
+# The artifact's workflow metadata and the run-scoped GitHub listing identify
+# this as the completed standard fit. The task brief contains a different run ID.
+TASK_BRIEF_WORKFLOW_RUN_ID = 47153400053
+DEFAULT_WORKFLOW_RUN_ID = 47153434057
 DEFAULT_ARTIFACT_ID = 15753848694
 DEFAULT_MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
-DEFAULT_RUN_HEAD_SHA = "c945e995c26a7973024a04e30bca00f6d5e2fe2b"
+DEFAULT_RUN_HEAD_SHA = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+DEFAULT_WORKFLOW_BRANCH = "account-2/meridian-runtime"
 DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
-RUN_LISTED_ARTIFACT_ID = 15751398903
-RUN_LISTED_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
+TASK_BRIEF_RUN_ARTIFACT_ID = 15751398903
+TASK_BRIEF_RUN_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
 
 ACCURACY_KEYS = ["metric", "geo_granularity", "evaluation_set"]
 REQUIRED_ACCURACY = {
@@ -529,10 +533,11 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
         "",
         "## Evidence and scope",
         "",
-        f"- Workflow run: `{review['provenance']['workflow_run_id']}`; requested artifact ID: `{review['provenance']['artifact_id']}`.",
-        f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`.",
-        f"- Run-artifact listing returned ID `{review['provenance']['run_artifact_listing_id']}` (SHA-256 `{review['provenance']['run_artifact_listing_sha256']}`), not the requested ID. Exact ID-to-run association remains unverified.",
-        f"- Original model commit reference: `{review['provenance']['original_model_commit']}`; workflow head: `{review['provenance']['workflow_head_sha']}`.",
+        f"- Verified workflow run: `{review['provenance']['workflow_run_id']}` ([open run]({review['provenance']['workflow_run_url']})); artifact: `{review['provenance']['artifact_name']}` (ID `{review['provenance']['artifact_id']}`).",
+        f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`; run-scoped listing ID/SHA-256: `{review['provenance']['run_artifact_listing_id']}` / `{review['provenance']['run_artifact_listing_sha256']}`.",
+        f"- Artifact/run association: **{review['provenance']['artifact_run_association_status']}**. {review['provenance']['artifact_run_association_note']}",
+        f"- Task run-reference discrepancy: **{review['provenance']['task_run_reference_status']}**. {review['provenance']['task_run_reference_note']}",
+        f"- Original model commit and workflow head: `{review['provenance']['original_model_commit']}` / `{review['provenance']['workflow_head_sha']}` ({review['provenance']['workflow_branch']}).,
         f"- Meridian: {review['provenance']['meridian_version']}, standard profile, {review['provenance']['chains']} chains × {review['provenance']['kept_draws_per_chain']} kept draws.",
         f"- Training: {review['provenance']['training_start']} through {review['provenance']['training_end']}; holdout: {review['provenance']['holdout_start']} through {review['provenance']['holdout_end']}.",
         "- No model refit, posterior resampling, holdout modification or estimator change was performed.",
@@ -616,7 +621,8 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
             "",
             "| Review area | Disposition | Rationale |",
             "|---|---|---|",
-            f"| Artifact identity and workflow-run association | {review['dispositions']['provenance']} | Requested archive was downloaded and hashed, but its ID is absent from the run-scoped artifact listing. |",
+            f"| Artifact identity and workflow-run association | {review['dispositions']['artifact_run_association']} | Exact artifact ID, name, SHA-256 and workflow head reconcile to the run-scoped GitHub artifact listing. |",
+            f"| Task workflow-run reference | {review['dispositions']['task_workflow_reference']} | The run ID in the task brief differs from the workflow run that owns the specified artifact ID. |",
             "| Holdout boundary and KPI exclusion | PASS | The 13-week manifest boundary reconciles to the national series; holdout KPI is excluded from the likelihood per manifest. |",
             f"| Native predictive metric reconciliation | {review['dispositions']['metric_reconciliation']} | National holdout metrics recomputed from embedded actual/expected series. |",
             f"| Meridian national predictive adequacy | {review['dispositions']['national_predictive_adequacy']} | Material positive bias and negative national holdout R². |",
@@ -825,9 +831,21 @@ def run_review(
         "MAPE = mean(abs(error/actual)); wMAPE = sum(abs(error))/sum(actual).",
     }
     posterior_review = posterior_summary
+    artifact_association_matches = (
+        workflow_run_id == DEFAULT_WORKFLOW_RUN_ID
+        and artifact_id == DEFAULT_ARTIFACT_ID
+        and original_model_commit == DEFAULT_MODEL_COMMIT
+        and workflow_head_sha == DEFAULT_RUN_HEAD_SHA
+        and artifact_sha256 == DEFAULT_ARTIFACT_SHA256
+    )
+    artifact_association_status = "PASS" if artifact_association_matches else "WARNING"
+    task_run_reference_status = (
+        "WARNING" if TASK_BRIEF_WORKFLOW_RUN_ID != DEFAULT_WORKFLOW_RUN_ID else "PASS"
+    )
     dispositions = {
-        "provenance": "WARNING",
-        "artifact_run_association": "WARNING",
+        "provenance": "PASS" if artifact_association_matches else "WARNING",
+        "artifact_run_association": artifact_association_status,
+        "task_workflow_reference": task_run_reference_status,
         "metric_reconciliation": "PASS",
         "national_predictive_adequacy": "FAILED",
         "geographic_predictive_adequacy": "WARNING",
@@ -844,14 +862,35 @@ def run_review(
         "disposition": "BLOCKED_FOR_CAMPAIGN_USE",
         "provenance": {
             "workflow_run_id": workflow_run_id,
+            "workflow_run_url": (
+                f"https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/{workflow_run_id}"
+            ),
+            "task_brief_workflow_run_id": TASK_BRIEF_WORKFLOW_RUN_ID,
+            "task_run_reference_status": task_run_reference_status,
+            "task_run_reference_note": (
+                f"The brief specified workflow run {TASK_BRIEF_WORKFLOW_RUN_ID}, but artifact "
+                f"{DEFAULT_ARTIFACT_ID} is listed under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
+                f"Run {TASK_BRIEF_WORKFLOW_RUN_ID} instead lists artifact {TASK_BRIEF_RUN_ARTIFACT_ID} "
+                f"with SHA-256 {TASK_BRIEF_RUN_ARTIFACT_SHA256}; that is a different archive."
+            ),
+            "workflow_branch": DEFAULT_WORKFLOW_BRANCH,
             "artifact_id": artifact_id,
             "artifact_name": f"meridian-model-{workflow_run_id}",
             "downloaded_archive_sha256": artifact_sha256,
-            "run_artifact_listing_id": RUN_LISTED_ARTIFACT_ID,
-            "run_artifact_listing_sha256": RUN_LISTED_ARTIFACT_SHA256,
-            "artifact_run_association_status": "WARNING",
+            "run_artifact_listing_id": DEFAULT_ARTIFACT_ID,
+            "run_artifact_listing_sha256": DEFAULT_ARTIFACT_SHA256,
+            "artifact_run_association_status": artifact_association_status,
             "artifact_run_association_note": (
-                "The exact requested archive ID was downloaded and inspected, but the workflow-run artifact listing returned a different artifact ID with the same display name. The exact-ID-to-run association could not be independently verified from the available listing response."
+                f"GitHub's run-scoped artifact listing confirms artifact {DEFAULT_ARTIFACT_ID} "
+                f"({DEFAULT_ARTIFACT_SHA256}) under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
+                "The downloaded archive checksum and workflow head match this listing."
+                if artifact_association_matches
+                else (
+                    f"The supplied run/artifact/commit/checksum identity does not match the "
+                    f"verified standard-run reference ({DEFAULT_WORKFLOW_RUN_ID}, "
+                    f"{DEFAULT_ARTIFACT_ID}, {DEFAULT_MODEL_COMMIT}, {DEFAULT_ARTIFACT_SHA256}); "
+                    "treat this association as unverified."
+                )
             ),
             "original_model_commit": original_model_commit,
             "workflow_head_sha": workflow_head_sha,
