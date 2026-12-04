@@ -409,19 +409,9 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
                 values.extend(variable_values.tolist())
                 frame = _frame_from_result(rhat_dataset)
                 if not frame.empty and name in frame.columns:
-                    coordinate_columns = [column for column in frame.columns if column != name]
-                    for record, value in zip(
-                        frame[coordinate_columns].to_dict(orient="records"),
-                        frame[name].to_numpy(dtype=float).tolist(),
-                        strict=True,
-                    ):
-                        rhat_records.append(
-                            {
-                                "variable": variable_name or name,
-                                **record,
-                                "r_hat": value,
-                            }
-                        )
+                    frame = frame.rename(columns={name: "r_hat"})
+                    frame.insert(0, "variable", variable_name or name)
+                    rhat_records.extend(frame.to_dict(orient="records"))
             # Release the variable-specific diagnostic arrays before moving on.
             del rhat_dataset, target
 
