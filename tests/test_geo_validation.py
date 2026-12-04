@@ -425,7 +425,9 @@ def test_numeric_convergence_includes_mcse_ess_rhat_and_divergences(monkeypatch)
     from types import SimpleNamespace
 
     class FakeArray:
-        values = np.zeros((2, 4, 2), dtype=float)
+        values = np.stack(
+            [np.zeros((2, 4), dtype=float), np.ones((2, 4), dtype=float)], axis=2
+        )
         dims = ("chain", "draw", "parameter")
         coords = {"parameter": SimpleNamespace(values=["alpha", "beta"])}
 
@@ -443,9 +445,9 @@ def test_numeric_convergence_includes_mcse_ess_rhat_and_divergences(monkeypatch)
             return ["posterior", "sample_stats"]
 
     fake_arviz = SimpleNamespace(
-        rhat=lambda *_args, **_kwargs: np.asarray([1.0, 1.02]),
-        ess=lambda *_args, **_kwargs: np.asarray([800.0, 240.0]),
-        mcse=lambda *_args, **_kwargs: np.asarray([0.01, 0.04]),
+        rhat=lambda values, **_kwargs: 1.0 if values[0, 0] == 0 else 1.02,
+        ess=lambda values, **_kwargs: 800.0 if values[0, 0] == 0 else 240.0,
+        mcse=lambda values, **_kwargs: 0.01 if values[0, 0] == 0 else 0.04,
     )
     monkeypatch.setitem(sys.modules, "arviz", fake_arviz)
 
