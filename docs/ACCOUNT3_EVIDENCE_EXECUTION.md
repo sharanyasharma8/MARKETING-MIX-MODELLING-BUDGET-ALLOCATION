@@ -123,3 +123,14 @@ Lineage assessment is written separately to
 significant future-media lead relationship can reflect reverse targeting,
 anticipatory demand or omitted temporal confounding; it does not independently
 prove or disprove causal validity.
+
+
+## Workflow-level concurrency
+
+The evidence workflow uses the branch-specific concurrency group
+`account3-standard-evidence-${github.ref}` with
+`cancel-in-progress: false`. This permits one active seven-scenario matrix and
+one newest pending run; a branch update does not kill a standard MCMC fit already
+in progress. Changes to the workflow definition itself should be validated through
+`workflow_dispatch` after merge, rather than automatically launching an additional
+seven-fit matrix on the same commit.

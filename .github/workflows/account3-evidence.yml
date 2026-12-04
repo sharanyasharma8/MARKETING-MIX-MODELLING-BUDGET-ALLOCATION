@@ -10,10 +10,15 @@ on:
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
       - "scripts/aggregate_account3_evidence.py"
-      - ".github/workflows/account3-evidence.yml"
       - "docs/ACCOUNT3_EVIDENCE_EXECUTION.md"
       - "tests/test_account3_aggregation.py"
   workflow_dispatch:
+
+# Keep one full seven-scenario MCMC matrix active for this branch. New pushes
+# wait as the single pending run rather than launching a second competing matrix.
+concurrency:
+  group: account3-standard-evidence-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
