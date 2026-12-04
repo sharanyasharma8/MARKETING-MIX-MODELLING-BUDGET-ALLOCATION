@@ -24,6 +24,11 @@ jobs:
           cache: pip
       - name: Install application and development dependencies
         run: python -m pip install -e ".[dev]"
+      - name: Smoke-test installed CLI entry points
+        run: |
+          mmm-lab --help > /dev/null
+          mmm-review --help > /dev/null
+          python -m mmm_decision_lab.reporting --help > /dev/null
       - name: Lint
         run: ruff check .
       - name: Unit and integration tests
