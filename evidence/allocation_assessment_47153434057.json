@@ -86,8 +86,8 @@
       "sampler_artifact_id": 15831890320,
       "sampler_artifact_sha256": "37bf22bba9bf888e8bb52b1fbcf2dbb8a1b14a2fd76ec0b79eff78d5891b8deb",
       "posterior_sha256": "6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04",
-      "predictive_workflow_run_id": 47317347357,
-      "predictive_artifact_id": 15832425747,
+      "predictive_workflow_run_id": 47320148643,
+      "predictive_artifact_id": 15832449970,
       "predictive_accuracy": {
         "metric_scale": "KPI",
         "geo_granularity": {
@@ -121,8 +121,8 @@
         "per_geo_metrics": "Included in geo-validation-predictive artifact; 8/8 heldout geographies have negative R-squared and heldout wMAPE range 0.240605-0.416194."
       },
       "native_health": {
-        "workflow_run_id": 47319953520,
-        "artifact_id": 15833415826,
+        "workflow_run_id": 47320126129,
+        "artifact_id": 15834175163,
         "overall_status": "Status.PASS",
         "health_score": 98.74792115220905,
         "checks_status": {
@@ -136,13 +136,13 @@
           "PotentialBiasCheckResult": "PASS"
         },
         "calibration_claimed": false,
-        "note": "Native reviewer report and health card generated from the saved standard posterior; PASS does not override the independent geographic predictive or numeric convergence findings."
+        "note": "Native Reviewer report and health card successfully generated and uploaded from the saved standard posterior. Status.PASS coexists with GoodnessOfFitCheckResult REVIEW; channel calibration is not claimed."
       },
       "numeric_convergence": {
         "status": "partially_available",
-        "workflow_run_id": 47319953520,
-        "artifact_id": 15831494621,
-        "artifact_name": "geo-validation-diagnostics-d45b80651fa2c68b8b2dcef4c7887ccad89a3542",
+        "workflow_run_id": 47320126129,
+        "artifact_id": 15833467237,
+        "artifact_name": "geo-validation-diagnostics-7fa2b1e68a878eae8fc335b75c1d259334a8cf01",
         "arviz_version": "0.19.0",
         "method": "rank-normalized R-hat, bulk ESS and mean MCSE computed per scalar posterior parameter",
         "posterior_variable_count": 25,
