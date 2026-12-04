@@ -301,11 +301,11 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         not item["manifest"]["decision_evidence_eligible"]
         for item in result["scenario_results"]
     )
-    assert all(model.prior_call == (200, 41, 10) for model in FakeModel.instances)
+    assert all(model.prior_call == (200, 41, 5) for model in FakeModel.instances)
     assert all(model.posterior_call["seed"] == 41 for model in FakeModel.instances)
     assert all(model.posterior_call["n_chains"] == [1, 1] for model in FakeModel.instances)
     assert all(
-        model.posterior_call["reconstruction_batch_size"] == 5
+        model.posterior_call["reconstruction_batch_size"] == 1
         for model in FakeModel.instances
     )
     assert all(
