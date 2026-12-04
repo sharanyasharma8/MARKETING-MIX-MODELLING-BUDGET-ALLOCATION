@@ -67,24 +67,24 @@ def compute_diagnostics(posterior_path: Path) -> tuple[dict[str, Any], pd.DataFr
         if values.ndim < 2 or values.shape[0] < 2 or values.shape[1] < 4:
             variable_errors[str(variable)] = "Expected at least two chains and four draws."
             continue
-        labels = _parameter_labels(data_array, values.shape[2:])
-        parameter_indices = list(np.ndindex(values.shape[2:])) if values.ndim > 2 else [()]
-        for index, label in zip(parameter_indices, labels, strict=True):
-            name = str(variable) + label
-            parameter_values = values[(slice(None), slice(None)) + index]
+
+        trailing_shape = values.shape[2:]
+        indices = list(np.ndindex(trailing_shape)) if trailing_shape else [()]
+        labels = _parameter_labels(data_array, trailing_shape)
+        for parameter_index, label in zip(indices, labels, strict=True):
+            # ArviZ 0.19 accepts a 2-D chain-by-draw ndarray, not a
+            # 3-D+ array. Reduce one scalar parameter at a time.
+            parameter_values = values[(slice(None), slice(None)) + parameter_index]
             try:
-                # ArviZ 0.19 accepts a 2-D chain × draw array per scalar parameter.
-                # Passing an entire multi-dimensional Meridian variable silently
-                # fails for vector/tensor parameters, so reduce each coordinate
-                # independently and retain a row for every scalar parameter.
-                rhat = float(np.asarray(az.rhat(parameter_values, method="rank"), dtype=float))
-                ess = float(np.asarray(az.ess(parameter_values, method="bulk"), dtype=float))
-                mcse = float(np.asarray(az.mcse(parameter_values, method="mean"), dtype=float))
+                rhat = float(np.asarray(az.rhat(parameter_values, method="rank")).item())
+                ess = float(np.asarray(az.ess(parameter_values, method="bulk")).item())
+                mcse = float(np.asarray(az.mcse(parameter_values, method="mean")).item())
             except Exception as exc:
-                variable_errors[name] = f"{type(exc).__name__}: {exc}"
-                rhat = ess = mcse = np.nan
+                variable_errors[str(variable) + label] = f"{type(exc).__name__}: {exc}"
+                continue
+
             rows.append({
-                "parameter": name,
+                "parameter": str(variable) + label,
                 "r_hat": rhat,
                 "ess_bulk": ess,
                 "mcse_mean": mcse,
