@@ -6,6 +6,7 @@ on:
     branches: [account-4/geo-generalization]
     paths:
       - ".github/workflows/geo-predictive-resume.yml"
+      - "src/mmm_decision_lab/geo_validation.py"
 
 permissions:
   contents: read
