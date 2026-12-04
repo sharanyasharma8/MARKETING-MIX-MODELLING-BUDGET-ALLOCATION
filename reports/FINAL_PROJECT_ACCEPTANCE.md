@@ -2,34 +2,36 @@
 
 **Repository:** `sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION`  
 **Audit date:** 2026-12-04  
-**Audited main commit:** `5f3db2ae5c2c7770655b2fd3fc7dc326dd7c419a`  
+**Audited main commit:** `1498ceab32b69aa3b9123ad72064cae763869780`  
 **Disposition:** `BLOCKED — NOT READY FOR v1.0.0 RELEASE`  
 **Decision-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`
 
 ## 1. Executive summary
 
-This is an independent acceptance-gate report for the latest main commit inspected on 2026-12-04. It is not a release approval.
+This is an interim independent acceptance-gate assessment of main at commit `1498ceab32b69aa3b9123ad72064cae763869780`. It is not a release approval and must be refreshed after Account 3's authoritative sensitivity run and the full standard AKS candidate run finish.
 
-The primary Meridian artifact was downloaded and inspected directly. Its source identity, data quality, run configuration, sampler diagnostics, predictive metrics, posterior uncertainty and allocation exports were reconciled against the ZIP contents. The primary fit is computationally complete, but has severe negative national temporal holdout performance, weak geographic/national generalization, posterior mixing concerns, weak channel identifiability and no experimental calibration. Meridian's native `Status.PASS` is not model-use approval.
+The archived primary Meridian 2.2.2 standard artifact was independently downloaded and inspected. It is computationally complete but fails the stricter posterior convergence gate (maximum R-hat 1.05; 288/749 defined values above 1.01; 62 divergences in 4,000 retained draws; minimum bulk ESS 66). It also has weak geographic generalization, broad overlapping ROI/mROI intervals, and no experimental calibration. Meridian's native `Status.PASS` does not override the independent posterior gate.
 
-The seven-scenario sensitivity matrix is still not complete. The latest main-branch Account 3 workflow run available in this audit is `47362654412`, associated with prior main commit `451ee54dbdd049c82211835f6a81d983f43b14ee`; it remained pending with no jobs or artifacts at inspection. The prior matrix `47353511700` remained queued/in-progress for some scenarios while others were cancelled/failed. A historical aggregate records **0/7 COMPLETE, 7/7 PARTIAL, 0/7 FAILED, 0/7 decision-evidence eligible**. Its scenarios have started records but no final manifests, health or convergence diagnostics. No sensitivity-conditioned ROI/mROI, allocation range or ranking stability can be claimed.
+The seven-scenario sensitivity matrix is **still incomplete**. Current main-derived Account 3 run `47372528953` has pinned-panel validation and falsification complete; one scenario fit was interrupted before a final manifest (therefore PARTIAL / not eligible), the binomial lag-8 scenario is still running, and five scenarios are queued. No final scenario manifests, cross-scenario results or ranking-stability evidence are available. The seven-scenario acceptance gate remains BLOCKED.
 
-The only inspected integrated review bundle, run `47353524442` / artifact `15850787990`, was generated on an earlier commit and consumed obsolete scenario-start evidence. Its overall status is `WARNING`, not PASS. It is historical diagnostic evidence, not the final review for this audited main commit or the authoritative Account 3 run.
+The new, opt-in training-only AKS alternative was merged as PR #41. A smoke-profile fit completed and selected 62 knots over the 143-week training period without using holdout KPI. However, that smoke fit used only 2 chains × 200 draws and had max R-hat 1.22 and 13 divergences / 400 draws. It verifies code execution only; it is not a standard-profile convergence result. A full standard AKS run is still required.
 
-Main-branch CI on the audited commit passed Ruff and 184 tests with 1 skip on each of Python 3.11 and 3.12. This does not satisfy the unverified wheel/sdist, wheel-installation, CLI, fresh-environment runbook or final integrated-review gates.
+Release engineering is materially improved: main CI on Python 3.11/3.12 passed 199 tests with one existing optional-Meridian skip per version; wheel and source distribution builds, twine checks, clean virtual-environment installs, pip checks and CLI smoke tests passed on both versions. Fresh-environment execution of the full reproducibility runbook and final evidence review are still outstanding.
 
-**Conclusion:** do not create or publish `v1.0.0`. The project is not technically release-complete. The decision-use status must remain `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+**Conclusion:** do not create or publish `v1.0.0`. Technical release acceptance remains BLOCKED and decision-use remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 ## 2. Main branch and integration status
 
-- Audited main: [`5f3db2ae5c2c7770655b2fd3fc7dc326dd7c419a`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/commit/5f3db2ae5c2c7770655b2fd3fc7dc326dd7c419a), merge commit for PR #34 (Account 1 stakeholder-report integration), following the PR #28 fail-closed governance merge.
-- Merged by this audit: PR #27 (allocation robustness review), #28 (governance gates), #30 (project-neutrality/workflow integration), #33 (sensitivity interruption evidence clarification), #32 (sampler memory/diagnostic hardening), and the earlier Account 3 integration and provenance PRs.
-- Still open at inspection: PR #31 (preserve Account 3 interruption/failure evidence) and PR #34 (Account 1 stakeholder-report integration). PRs #26 and #29 contain reporting implementations selected/superseded by the Account 1 integration PR #34; they should not be counted as integrated until #34 itself is merged and verified.
-- The latest main-commit CI run is [`47371999089`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47371999089). It is a CI run only; no current-main integrated review artifact was produced.
-- No separate Account 1 final integration report file was found in the audited main tree; however, Account 1's stakeholder-report integration PR #34 is merged. The renderer is integrated, but final HTML still requires the authoritative completed evidence.
-- No `v1.0.0` tag or GitHub release was created.
+- Current audited main: [`1498ceab32b69aa3b9123ad72064cae763869780`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/commit/1498ceab32b69aa3b9123ad72064cae763869780).
+- Integrated PRs include #27 (allocation robustness review), #28 (fail-closed governance), #30 (project neutrality/workflow integration), #32 (sampling memory/ESS hardening), #34 (stakeholder report integration), #36 (scenario failure/interruption recovery), #39 (CLI checks), #40 (release packaging verification), and #41 (opt-in training-only AKS time-knot experiment).
+- PR #42 (additional cgroup v1/v2 and host-memory telemetry) remains open deliberately; merging it while Account 3 run #47372528953 is active would enqueue a new sensitivity matrix.
+- PR #38 is this acceptance-report draft. The older PRs #31, #35 and #37 are superseded/closed; they are not outstanding release dependencies.
+- Current main CI: [run #47379798369](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798369), passed on Python 3.11 and 3.12 (199 passed, 1 skipped each; Ruff passed).
+- Current main packaging verification: [run #47379798810](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798810), passed on Python 3.11 and 3.12.
+- Main-branch Meridian smoke run [#47379798383](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798383) is pending behind the shared compute concurrency lane. It is configured to run the smoke profile using the merged training-only AKS option.
+- No `v1.0.0` tag or GitHub release has been created.
 
-The README and reproducibility runbook continue to identify the seven-scenario standard matrix as an execution dependency. The latest Account 3 run inspected is not attached to the audited main commit, and the pending workflow has no uploaded evidence.
+The seven-scenario standard matrix is still the main analytical execution dependency. The current run uses sensitivity code including PR #36 interruption recovery; PR #41 changes the optional primary model path, not the sensitivity scenario specifications.
 
 ## 3. Dataset identity, provenance and data quality
 
@@ -65,6 +67,14 @@ The posterior summary has 756 parameters. Of 749 parameters with defined R-hat, 
 
 The newly merged governance implementation checks numeric R-hat and bulk-ESS exports against the JSON summary and treats R-hat above 1.01 as a failed posterior convergence gate. Applying that documented gate to the inspected primary artifact would fail: maximum R-hat is 1.05 and 288 values exceed 1.01. The native Meridian PASS therefore cannot override the independent convergence finding.
 
+### Opt-in primary-model time-effect remediation experiment
+
+The default primary model remains unchanged. PR #41 adds the optional `--train-only-aks` path using Meridian 2.2.2 Automatic Knot Selection (AKS) on an InputData object built only from the 143 pre-holdout weeks. The full model then uses the selected knot indices on the same KPI time coordinate; manifest metadata records the selected knot dates, training cutoff and `holdout_kpi_used_for_selection=false`.
+
+Smoke workflow [#47378289941](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47378289941), artifact `15863251607`, completed successfully. It selected 62 knots between 2021-01-25 and 2023-10-16; the last knot is at the training cutoff and no knot is selected in the final 13-week holdout. However, this was only a smoke profile (2 chains × 200 retained draws), with maximum R-hat 1.22, 399/662 R-hat values above 1.01, and 13 divergences in 400 draws (3.25%). Meridian native health was PASS but goodness-of-fit was REVIEW.
+
+This proves that the opt-in code path executes and preserves the holdout boundary. It does **not** establish convergence remediation. A full standard-profile candidate run must be performed separately, with 4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the same final 13-week holdout. Review its full R-hat, bulk/tail ESS, divergences, MCSE, health, predictive and posterior channel outputs against the unchanged governance gates. The original saved fit remains the baseline.
+
 ### Temporal predictive performance
 
 The saved predictive CSVs agree:
@@ -78,6 +88,9 @@ The saved predictive CSVs agree:
 
 The strongly negative national temporal holdout R-squared is preserved as a material failure/warning. It is not averaged away by positive geo-week R-squared. The OLS benchmark on the same 520 geo-week holdout rows records R-squared 0.682878, MAE 2,527,236.99, RMSE 3,521,542.25 and wMAPE 22.8867%. This is a predictive benchmark, not a causal estimator.
 
+
+**Interpretation boundary:** Meridian's official guidance cautions against using a large contiguous time holdout to assess KPI forecasting; the framework is not designed as a general contiguous-time forecast model. The observed -4.875 R-squared is retained as a serious limitation for that temporal forecast stress test, but it is not itself a test of causal-effect validity or a reason to hide/redefine the metric. See [Meridian holdout guidance](https://developers.google.com/meridian/docs/advanced-modeling/holdout). A balanced geo-time holdout would be a complementary interpolation check, not a replacement for the saved temporal or geographic generalization results.
+
 ### Geographic validation
 
 The separate 32/8 geography holdout is distinct from the primary chronological holdout. Its saved review records geo-level held-out R-squared 0.550751, MAPE 44.15% and wMAPE 30.43%; national aggregation for those held-out geographies has R-squared **-2.661479** and wMAPE 20.46%. All eight held-out geographies have negative R-squared. This is a material generalization warning.
@@ -90,39 +103,46 @@ The primary posterior reports total paid-channel incremental outcome mean about 
 
 ## 5. Seven-scenario sensitivity evidence
 
-### Workflow status
+### Current authoritative run
 
-- Latest main-branch Account 3 run available: [`47362654412`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47362654412), launched from prior main commit `451ee54`. It remained pending with no jobs and no artifacts at inspection.
-- Earlier matrix: [`47353511700`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353511700), on commit `76f773fdd73397fcfb6df2c234831bfbe2772fd2`. Several jobs were cancelled/failed while other scenario jobs remained queued/in progress; it is not a terminal seven-scenario result.
-- Historical aggregate: integrated review `47353524442` used older scenario-start records from `47311345580`, not the latest main workflow.
+The current main-derived Account 3 execution is [run #47372528953](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372528953), launched from sensitivity implementation commit `32bf7c58b96f94dc4b586059fa9b993fb990d328`.
 
-### Independently inspected historical aggregate
+At the latest inspection:
+- Pinned-panel validation completed successfully.
+- The falsification job completed and uploaded artifact `15862207741`.
+- `reference_geometric_lag8_hill_default_prior` was interrupted during the MCMC step by a runner shutdown. Its started marker remains, but the recovery step did not upload a final manifest or failure record. Its analytical state is therefore **PARTIAL / terminal cause unknown**, not a model-level statistical failure and not COMPLETE.
+- `binomial_lag8_hill_default_prior` remains in progress.
+- The other five scenario jobs remain queued.
 
-The downloaded review artifact `15850787990` contains scenario records and a sensitivity manifest:
+The previous legacy run #18 (`47353511700`) has been manually cancelled and no longer holds the concurrency lane. Do not count its attempts as current final evidence.
 
-| Outcome | Scenarios |
+### Current evidence state
+
+| Outcome | Scenarios with final evidence |
 |---|---:|
 | COMPLETE | 0 |
-| PARTIAL | 7 |
-| FAILED | 0 |
-| NOT_RUN | 0 |
+| PARTIAL / interrupted | 1 |
+| FAILED with a terminal model/process record | 0 |
+| In progress | 1 |
+| Queued | 5 |
 | Decision-evidence eligible | 0 / 7 |
 
-All seven records lack a final scenario manifest, assessed health, R-hat, bulk ESS and divergence results. The records preserve the requested standard profile (4 chains, 1,000 adapt, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026), but do not establish that sampling completed. The canonical panel fingerprint is present for the started evidence; cross-workstream sensitivity lineage is `blocked_incomplete`.
+The current run has only the reference scenario's started marker and the binomial scenario's started marker, plus the completed falsification artifact. There are no final scenario manifests or final R-hat, bulk ESS, divergence, model-health, ROI/mROI, predictive or allocation outputs yet.
 
-Scenario ROI/mROI, predictive and allocation CSVs are empty. Sensitivity-conditioned ranges, maximum allocation movements and ranking stability are **not estimable**. No scenario is promoted to PASS.
+No scenario-conditioned ROI/mROI range, allocation movement, cross-scenario comparison or channel-ranking stability is supportable. The aggregator must preserve the interrupted scenario as PARTIAL and the evidence gate must remain BLOCKED until all seven outcomes are terminal and individually inspected.
 
 ## 6. Causal falsification
 
-The historical falsification artifact from run `47353511700` completed future-media lead and circular-shift tests, but it is not a substitute for current-main final evidence.
+The current main-derived Account 3 run #21 produced falsification artifact `15862207741`; its result JSON and report were independently downloaded and inspected. The falsification task completed successfully, but the overall diagnostic status is `potential_falsification_warning`, not causal approval.
 
-It records:
-- Future-media lead joint Wald test across all five channels: p = 0.0018696 (alpha 0.05), `potential_falsification_warning`.
-- Channel3 lead joint p = 0.0222384; Channel0 = 0.8042362; Channel1 = 0.3315403; Channel2 = 0.0810564; Channel4 = 0.8947629.
-- Circular-shift placebo empirical p = 0.6087824.
-- No causal-validity claim.
+The evidence records:
+- 40 geographies and 5,720 training geo-week rows; final 13-week holdout KPI is excluded from all diagnostics.
+- Source commit `4229a279581b11ee09ad6f616324f90778480a25`, raw Git blob SHA-1 `855e25fe5f76cc895d458f456f7a1d45ba5d87b8`, canonical training-panel SHA-256 `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`.
+- Future-media lead joint Wald chi-square 35.83 (15 df), p = 0.0018696, flagged as `potential_falsification_warning`.
+- After multiple-testing correction, no individual channel-level lead relationship is flagged.
+- 500 seeded circular-shift placebo replications: observed partial R-squared 0.000677936, empirical upper-tail p = 0.6088; `no_detectable_placebo_relationship`.
 
-The lead association may reflect reverse targeting, anticipatory demand or omitted temporal confounding; it is not proof of causal invalidity. Its lineage is `warning_primary_hash_unavailable`. The latest Account 3 run has no artifacts, so this historical falsification artifact is not certified as final evidence for audited main.
+The future-media lead association is compatible with reverse targeting, anticipatory demand or omitted temporal confounding; it is not proof of causal invalidity. The placebo result does not prove causal identification. Primary-run lineage remains `warning_primary_hash_unavailable` because the archived primary manifest has no canonical panel SHA-256 for direct hash equality, although source commit, Git blob, row/geography/date/holdout metadata match exactly. No causal-validity claim is made.
 
 ## 7. Allocation robustness
 
@@ -138,9 +158,11 @@ Limitations:
 
 ## 8. Integrated review and stakeholder HTML
 
-Historical integrated review run [`47353524442`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353524442) uploaded artifact [`15850787990`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353524442/artifacts/15850787990). Its overall pipeline status is `WARNING`, not PASS. It records model-run integrity PASS; panel provenance WARNING; sensitivity WARNING; falsification WARNING; geographic validation WARNING; independent diagnostics WARNING; identifiability WARNING; calibration NOT_ASSESSED; allocation WARNING; and stakeholder HTML build PASS.
+The latest available post-fit review is [run #47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100), artifact `15860212631`, created on main commit `32bf7c58b96f94dc4b586059fa9b993fb990d328`. The workflow itself completed successfully, but the integrated assessment is **BLOCKED**. It consumed earlier sensitivity run `47370995516`, which contained no scenario execution records or final manifests; the report therefore recorded 0 complete, 0 partial, 0 failed, 7 not run and 0/7 eligible. It also found falsification results unavailable in that older input. This review predates current Account 3 run #21 and must not be represented as the final review.
 
-The HTML is self-contained, but the artifact is based on an earlier commit and obsolete scenario-start inputs. It is not the final stakeholder report for audited main. A fresh integrated review and report must be generated after the authoritative seven-scenario workflow reaches terminal outcomes and its artifacts are independently checked. The new run must preserve the actual status of every stage.
+The current #21 falsification artifact is now available, but its seven MCMC scenarios are not terminal. The review must be rerun automatically/explicitly against the exact completed Account 3 run after all seven scenarios and their manifests are uploaded. The resulting pipeline disposition, governance assessment, findings register and stakeholder HTML must be inspected; workflow success or report-build PASS is not itself analytical acceptance.
+
+The stakeholder renderer integrated by PR #34 and governed by PR #28 is in main. It can generate a self-contained HTML document, but no current authoritative final HTML report exists yet.
 
 ## 9. Governance and intended use
 
@@ -150,89 +172,91 @@ The inspected primary posterior would fail the new R-hat gate. The sensitivity g
 
 ## 10. CI, tests and packaging
 
-Latest main CI [run `47371999089`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47371999089) on audited commit `d26249e` completed successfully:
+Latest main-branch CI [run `47379798369`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798369) on commit `1498ceab32b69aa3b9123ad72064cae763869780` completed successfully:
 
 | Check | Python 3.11 | Python 3.12 |
 |---|---|---|
-| CI dependency installation | PASS | PASS |
 | `ruff check .` | PASS | PASS |
-| `pytest -q` | 193 passed, 1 skipped | 193 passed, 1 skipped |
+| `pytest -q` | 199 passed, 1 skipped | 199 passed, 1 skipped |
 | Pinned dataset validation | PASS | PASS |
 | Chronological OLS benchmark | PASS | PASS |
 | Training-period identifiability | PASS | PASS |
 | Evidence artifact upload | PASS | PASS |
 
-The single skipped test on each version is the optional Meridian API integration test; the CI environment does not install the optional Meridian dependency. This is not evidence of a successful live Meridian adapter test.
+The one skipped test is the existing optional Meridian integration test in standard CI; Meridian itself is exercised in the dedicated Meridian smoke workflow.
 
-Not verified in this acceptance audit:
-- clean installation of `.[mmm,dev]` in a fresh environment;
-- wheel and source-distribution builds;
-- wheel installation smoke test;
-- `mmm-lab --help` and `mmm-review --help`;
-- fresh-environment execution of the reproducibility runbook;
-- full documentation-link and artifact-reference audit;
-- final integrated review on audited main using the authoritative Account 3 sensitivity/falsification evidence.
+Main-branch release packaging [run `47379798810`](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798810) passed on Python 3.11 and 3.12. Both versions built the wheel and source distribution, passed `twine check`, installed the wheel and sdist in separate fresh virtual environments, passed `pip check`, imported the installed package and smoke-tested `mmm-lab --help`, `mmm-review --help` and the reporting module CLI. Verified distributions were uploaded as workflow artifacts.
 
-Packaging and reproducibility release gates are NOT_ASSESSED, not PASS.
+Still not verified:
+- end-to-end execution of the complete reproducibility runbook in a fresh environment using the final integrated model/sensitivity/review artifacts;
+- full documentation link and artifact-reference audit;
+- the full standard AKS model fit and its convergence/predictive review;
+- final integrated post-fit review and stakeholder HTML from authoritative seven-scenario evidence.
+
+Packaging, wheel/sdist installs and CLI smoke checks are now PASS; the end-to-end analytical reproduction gate remains NOT_ASSESSED/BLOCKED.
 
 ## 11. Artifact inventory
 
-| Evidence | Run | Artifact |
+| Evidence | Run | Artifact / status |
 |---|---|---|
-| Primary standard Meridian model | [47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057) | 15753848694; ZIP SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf` |
-| Historical Account 3 sensitivity/falsification | [47353511700](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353511700) | Falsification artifact 15850328283; scenario starts only |
-| Historical integrated review | [47353524442](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353524442) | 15850787990; SHA-256 `4bb8096fe54037ecb3c43fb0981299af907c7a3ada120d55fbc15625dfcf591d` |
-| Latest main CI | [47371999089](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47371999089) | CI passed on Python 3.11 and 3.12 |
-| Latest Account 3 run available | [47362654412](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47362654412) | Pending; no jobs/artifacts at inspection |
+| Primary standard Meridian baseline | [47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057) | Artifact 15753848694; ZIP SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf` |
+| Current Account 3 sensitivity/falsification | [47372528953](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372528953) | Falsification artifact 15862207741; two scenario-start artifacts; no final scenario manifests yet |
+| Current post-fit review available | [47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100) | Artifact 15860212631; overall BLOCKED; based on older no-scenario input |
+| AKS smoke candidate | [47378289941](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47378289941) | Artifact 15863251607; 2 chains × 200 draws; 62 training-only knots; max R-hat 1.22; 13 divergences |
+| Main CI | [47379798369](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798369) | PASS; 199 passed / 1 skipped on Python 3.11 and 3.12 |
+| Main packaging verification | [47379798810](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47379798810) | PASS; wheel/sdist, twine, clean venv install, pip check and CLI smoke on both Python versions |
 
-Generated model and review outputs are workflow artifacts, not committed model binaries. The historical review artifact includes runner-local absolute paths in JSON inputs, so it does not prove a clean independent reproduction.
+Generated model/review outputs are workflow artifacts, not committed model binaries. The historical primary model artifact does not contain a canonical panel SHA-256 in its original manifest; current falsification carries a canonical fingerprint but direct primary-hash equality is unavailable.
 
 ## 12. Known limitations and blockers
 
-1. Latest Account 3 run remains pending with no jobs/artifacts; the earlier matrix has no terminal seven-scenario outcome.
-2. Historical aggregate is 0/7 complete, 7/7 partial, 0/7 eligible; scenario metric tables are empty.
-3. No current-main integrated review or final stakeholder HTML has been generated from authoritative final evidence.
-4. PR #36 (Account 3 process-exit/interruption recovery) remains open; PR #31 is its older superseded equivalent. Account 1 stakeholder-report integration PR #34 is merged.
-5. The primary model fails the newly merged governance R-hat threshold: max 1.05 and 288 parameters above 1.01; 62 divergences remain.
-6. National temporal holdout R-squared is -4.875; separate geographic holdout national R-squared is -2.661 and all eight held-out geographies have negative R-squared.
-7. Future-media lead tests show a potential falsification warning; primary canonical hash equality is unavailable.
-8. ROI/mROI intervals are broad/overlapping; allocation review has ten uncertainty warnings; sensitivity-conditioned allocation robustness is unavailable.
-9. No randomized experiment calibration exists; dataset is simulated.
-10. Wheel/sdist, wheel install, CLI, clean runbook and full link checks remain unverified.
+1. **Sensitivity matrix incomplete:** Account 3 run #47372528953 has one interrupted/started-only scenario, one MCMC scenario currently in progress and five queued. No final scenario manifests/diagnostics are available, so 0/7 can currently be called complete or evidence-eligible.
+2. **Runner-resource risk:** the reference geometric lag-8 job in run #21 was interrupted after process RSS reached approximately 15.2 GB and the hosted runner signalled shutdown. Cgroup memory counters were unavailable, so this does not establish a definite OOM cause. PR #42 adds cgroup v1/v2 and host MemAvailable/swap fallback telemetry, but remains unmerged until the current matrix is terminal.
+3. **Primary posterior convergence:** archived standard default fit has max R-hat 1.05; 288/749 defined parameters exceed 1.01; 62 divergences (1.55%); minimum bulk ESS 66. It fails the current convergence gate.
+4. **AKS candidate not yet accepted:** merged opt-in training-only AKS path passed a smoke fit, but the smoke posterior has max R-hat 1.22 and 13 divergences. A full standard 4-chain candidate run and independent diagnostics are still required.
+5. **Temporal holdout interpretation:** national R-squared -4.875 is preserved as a result of the original large contiguous 13-week forecast stress test. Meridian's official guidance cautions that Meridian is not designed for forecasting KPI over large contiguous temporal holdouts; this number should not be treated as a causal-effect test or hidden/redefined.
+6. **Geographic generalization:** separate 8-geography holdout has national R-squared -2.661 and all eight held-out geographies have negative individual R-squared. This remains a material unseen-geography generalization warning.
+7. **Channel support and uncertainty:** Channel2 has sparse exposure (64.26% zero-spend geo-weeks in the inspected source profile), identifiability remains review_required, and ROI/mROI intervals overlap broadly. No reliable ranking or Channel2 decision is justified.
+8. **Causal falsification:** current future-media lead joint p = 0.00187 remains a potential falsification warning; circular-shift placebo p = 0.6088 does not establish causal validity.
+9. **No experimental calibration:** no genuine randomized lift-test/experiment data have been supplied; calibration remains `NO_EXPERIMENTS_AVAILABLE`.
+10. **Final integrated review:** latest available review is BLOCKED and predates the current Account 3 run. Final review and stakeholder HTML must be regenerated from the exact terminal sensitivity/falsification run.
+11. **Reproducibility completion:** distribution packaging and CLI smoke checks have passed, but the full fresh-environment end-to-end runbook and full docs/link audit remain outstanding.
+12. **Decision-use restriction:** simulated data, weak generalization, convergence risk, broad channel uncertainty and missing experiment calibration continue to prohibit real campaign-use approval.
 
 ## 13. Final completion checklist
 
 | Requirement | Status | Evidence / reason |
 |---|---|---|
-| Latest main inspected | PASS | `5f3db2ae5c2c7770655b2fd3fc7dc326dd7c419a` |
-| Account 1 stakeholder-report integration | PASS | PR #34 merged into audited main; final evidence-based HTML still awaits authoritative inputs |
-| Account 3 recovery integration | BLOCKED | PR #36 open; older PR #31 superseded |
-| Primary model artifact/provenance inspected | PASS | Run 47153434057, artifact 15753848694 downloaded and reconciled |
-| Primary predictive/model-risk gates | WARNING | National temporal R² -4.875; geographic national R² -2.661; sampler/identifiability warnings |
-| Primary posterior convergence gate | BLOCKED | New governance rule fails: max R-hat 1.05; 288 values >1.01 |
-| Seven scenarios terminal | BLOCKED | Latest run 47362654412 pending; prior matrix not terminal |
-| Seven scenarios complete | BLOCKED | Historical aggregate 0/7 complete, 7/7 partial |
-| Seven scenarios eligible | BLOCKED | 0/7 eligible; no final scenario diagnostics/manifests |
-| Falsification current and lineage-matched | BLOCKED | Only historical warning artifact; current run pending |
-| Integrated review on final evidence | BLOCKED | Historical review stale; current-main review absent |
-| Self-contained stakeholder HTML | WARNING | Historical HTML built, not from authoritative final evidence |
-| Governance implementation integrated | PASS | PR #28 merged; actual primary evidence fails its R-hat gate |
-| Allocation robustness | WARNING | Mechanical feasibility only; 10 uncertainty warnings; sensitivity unavailable |
-| Python 3.11 CI | PASS | 193 passed, 1 skipped; Ruff and ancillary checks passed |
-| Python 3.12 CI | PASS | 193 passed, 1 skipped; Ruff and ancillary checks passed |
-| Wheel and sdist builds | NOT_ASSESSED | Not run |
-| Wheel installation smoke test | NOT_ASSESSED | Not run |
-| CLI help checks | NOT_ASSESSED | Not run |
-| Fresh-environment reproducibility runbook | NOT_ASSESSED | Not run |
-| Documentation links/artifact references | NOT_ASSESSED | Full audit not run |
-| `v1.0.0` release | BLOCKED | Release criteria unmet; no tag created |
+| Latest main inspected | PASS | `1498ceab32b69aa3b9123ad72064cae763869780` |
+| Governance and stakeholder-report integration | PASS | PRs #28 and #34 merged |
+| Sensitivity process failure/interruption recovery | PASS | PR #36 merged; current interrupted job remains PARTIAL |
+| Opt-in training-only AKS implementation | PASS (code path only) | PR #41 merged; smoke fit artifact inspected; full standard run pending |
+| Sensitivity memory telemetry fallback | IN_PROGRESS | PR #42 open; do not merge until current matrix terminal |
+| Primary default model convergence | BLOCKED | Max R-hat 1.05; 288 values >1.01; 62 divergences |
+| AKS standard-profile convergence | NOT_ASSESSED | Smoke only; max R-hat 1.22 and 13 divergences in smoke profile |
+| Seven scenarios terminal | BLOCKED | 1 interrupted/partial, 1 in progress, 5 queued |
+| Seven scenarios complete and eligible | BLOCKED | 0 final manifests / 0 eligible at current inspection |
+| Current falsification artifact | WARNING | Run #21 future-media lead p=0.00187; placebo p=0.6088; primary hash unavailable |
+| Final integrated review on current sensitivity evidence | BLOCKED | Latest available review #47372542100 is BLOCKED and predates current run #21 |
+| Final stakeholder HTML from authoritative evidence | BLOCKED | No current authoritative review artifact |
+| Geographic generalization | WARNING / BLOCKED FOR DEPLOYMENT | 8/8 held-out geographies have negative R-squared |
+| Channel identifiability / ROI-mROI uncertainty | WARNING | Channel2 sparse support; five identifiability warnings; broad overlapping intervals |
+| Experiment calibration | NOT_ASSESSED | `NO_EXPERIMENTS_AVAILABLE` |
+| Python 3.11 CI | PASS | 199 passed, 1 skipped; Ruff and ancillary checks passed |
+| Python 3.12 CI | PASS | 199 passed, 1 skipped; Ruff and ancillary checks passed |
+| Wheel and sdist builds | PASS | Main packaging run #47379798810 |
+| Clean wheel/sdist installs and pip check | PASS | Separate fresh virtual environments on both versions |
+| CLI smoke checks | PASS | `mmm-lab`, `mmm-review`, reporting module |
+| Fresh-environment full reproducibility runbook | NOT_ASSESSED | Not yet executed end to end |
+| Full documentation link/artifact audit | NOT_ASSESSED | Not yet completed |
+| `v1.0.0` release | BLOCKED | Sensitivity, standard AKS diagnostics and final review incomplete |
 | Real campaign-use approval | BLOCKED / PROHIBITED | Must remain `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` |
 
 ## 14. Release decision
 
 **Do not tag, publish or announce `v1.0.0`.**
 
-Reconsider release only after Account 1 integration and Account 3 recovery are merged and verified; the authoritative main-branch matrix has seven genuine terminal scenario outcomes; manifests, diagnostics, numerical outputs and lineage are independently reconciled; sensitivity eligibility is validated; falsification evidence is current; the integrated post-fit review and self-contained HTML are regenerated from those exact artifacts; both Python CI jobs pass on the final release commit; and wheel/sdist, wheel installation, CLI and fresh-environment reproducibility checks pass.
+Reconsider release only after the current authoritative main-branch matrix has seven genuine terminal scenario outcomes; manifests, diagnostics, numerical outputs and lineage are independently reconciled; sensitivity eligibility is validated; falsification evidence is current; the integrated post-fit review and self-contained HTML are regenerated from those exact artifacts; both Python CI jobs pass on the final release commit; wheel/sdist, wheel installation and CLI checks pass; and the full fresh-environment reproducibility runbook is executed successfully.
 
 Analytical warnings may remain in a technical release if fully documented. They do not authorize campaign decisions. The intended-use restriction remains:
 
