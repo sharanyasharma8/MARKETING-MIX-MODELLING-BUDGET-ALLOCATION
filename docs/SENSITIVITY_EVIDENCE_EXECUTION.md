@@ -29,7 +29,7 @@ Manual dispatch is permitted only from `main`; a validation job rejects other re
 - One parallel job calls `run_falsification_checks()` on the same pinned source
   panel with 1-, 4- and 8-week future-media leads, 500 circular shifts, seed 2026,
   an eight-week carryover horizon and alpha 0.05.
-- The matrix uses max-parallel 1 to limit concurrent JAX/TensorFlow memory pressure. A post-step writes an explicit failure record when the model process terminates before its scenario manifest is produced. Every scenario uploads its run manifest and scenario-level outputs even on failure.
+- The matrix uses max-parallel 1 to limit concurrent JAX/TensorFlow memory pressure. A post-step preserves a `PARTIAL` execution/interruption record when the model process ends before its scenario manifest is produced. Each scenario uploads its started record and whatever result or failure files were produced; a missing run manifest is not fabricated.
   The aggregation job preserves complete, partial and failed classifications, then
   combines the sensitivity outputs and compares the canonical fingerprint, source
   identity, dates, holdout and seed across workstreams.
