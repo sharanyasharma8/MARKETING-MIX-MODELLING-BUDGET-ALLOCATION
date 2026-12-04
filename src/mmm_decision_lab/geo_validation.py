@@ -529,8 +529,8 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     """
     if profile_name not in PROFILES:
         raise ValueError(f"Unknown sampling profile: {profile_name}")
-    if stage not in {"all", "fit", "analyze"}:
-        raise ValueError("stage must be one of: all, fit, analyze")
+    if stage not in {"all", "fit", "analyze", "predictive"}:
+        raise ValueError("stage must be one of: all, fit, analyze, predictive")
     data = validate_geographic_panel(frame)
     dataset_source = _dataset_provenance(dataset_path)
     panel_fingerprint = _panel_fingerprint(data)
@@ -564,6 +564,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         "source_ref": os.environ.get("GITHUB_REF"),
         "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
         "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "analysis_code_revision": os.environ.get("MMM_ANALYSIS_REVISION"),
         "python_version": platform.python_version(),
         "dataset_source": dataset_source,
         "sampling": {"chains": sampling.chains, "adapt_draws_per_chain": sampling.adapt,
@@ -594,7 +595,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         },
         "outputs": {},
     }
-    if stage == "analyze":
+    if stage in {"analyze", "predictive"}:
         previous_manifest = json.loads(checkpoint_manifest_path.read_text(encoding="utf-8"))
         if previous_manifest.get("run_status") != "sampling_complete":
             raise RuntimeError(
@@ -621,6 +622,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             raise RuntimeError("ArviZ is required to reload the geographic sampler checkpoint.") from exc
         inference_data = az.from_netcdf(inference_path)
         manifest = previous_manifest
+        manifest["analysis_code_revision"] = os.environ.get("MMM_ANALYSIS_REVISION")
     else:
         _write_manifest(output, manifest)
 
@@ -631,7 +633,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
                                 media_prior_type="roi")
     model_input = build_meridian_input(data, builder)
 
-    if stage == "analyze":
+    if stage in {"analyze", "predictive"}:
         mmm = model_module.Meridian(
             input_data=model_input, model_spec=model_spec, inference_data=inference_data
         )
@@ -702,23 +704,27 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
                 "sampler_evidence": sampler_evidence,
             }
 
-    health = _health(reviewer, mmm, output)
-    _write_json(output / "model_health.json", health)
-    _write_json(output / "geo_model_health.json", health)
-    convergence, convergence_rows = _convergence(inference_data)
-    _write_json(output / "convergence_diagnostics.json", convergence)
-    _write_json(output / "geo_convergence_diagnostics.json", convergence)
-    if not convergence_rows.empty:
-        convergence_rows.to_csv(output / "convergence_parameter_diagnostics.csv", index=False)
-        convergence_rows.to_csv(output / "geo_convergence_parameter_diagnostics.csv", index=False)
-    try:
-        plotter = visualizer.ModelDiagnostics(mmm)
-        chart = plotter.plot_rhat_boxplot()
-        if chart is not None and hasattr(chart, "save"):
-            chart.save(str(output / "rhat_diagnostics.html"))
-    except Exception as exc:
-        convergence["rhat_plot_status"] = f"unavailable: {type(exc).__name__}: {exc}"
+    if stage == "predictive":
+        health = {"status": "unavailable", "reason": "Native ModelReviewer is isolated from predictive analysis."}
+        convergence = {"status": "unavailable", "reason": "Numeric sampler diagnostics are isolated from predictive analysis."}
+    else:
+        health = _health(reviewer, mmm, output)
+        _write_json(output / "model_health.json", health)
+        _write_json(output / "geo_model_health.json", health)
+        convergence, convergence_rows = _convergence(inference_data)
         _write_json(output / "convergence_diagnostics.json", convergence)
+        _write_json(output / "geo_convergence_diagnostics.json", convergence)
+        if not convergence_rows.empty:
+            convergence_rows.to_csv(output / "convergence_parameter_diagnostics.csv", index=False)
+            convergence_rows.to_csv(output / "geo_convergence_parameter_diagnostics.csv", index=False)
+        try:
+            plotter = visualizer.ModelDiagnostics(mmm)
+            chart = plotter.plot_rhat_boxplot()
+            if chart is not None and hasattr(chart, "save"):
+                chart.save(str(output / "rhat_diagnostics.html"))
+        except Exception as exc:
+            convergence["rhat_plot_status"] = f"unavailable: {type(exc).__name__}: {exc}"
+            _write_json(output / "convergence_diagnostics.json", convergence)
 
     model_analyzer = analyzer.Analyzer(mmm)
     try:
@@ -776,7 +782,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     (output / "geo_validation_report.md").write_text(
         _render_markdown_report(report, per_geo), encoding="utf-8"
     )
-    manifest["run_status"] = "completed"
+    manifest["run_status"] = "predictive_analysis_completed" if stage == "predictive" else "completed"
     manifest["profile_is_decision_grade"] = bool(sampling.decision_grade)
     manifest["report_path"] = str(report_path)
     manifest["markdown_report_path"] = "geo_validation_report.md"
@@ -795,8 +801,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-root", type=Path, default=Path("artifacts/geo_validation"))
     parser.add_argument("--profile", choices=sorted(PROFILES), default="standard")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    parser.add_argument("--stage", choices=("all", "fit", "analyze"), default="all",
-                        help="fit exports a reusable posterior checkpoint; analyze reloads it without refitting.")
+    parser.add_argument("--stage", choices=("all", "fit", "analyze", "predictive"), default="all",
+                        help="fit exports a reusable posterior checkpoint; analyze reloads it; predictive skips reviewer diagnostics.")
     parser.add_argument("--force-data", action="store_true")
     return parser
 
