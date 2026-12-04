@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -131,6 +132,9 @@ class FakeInferenceData:
     def groups(self) -> list[str]:
         return []
 
+    def to_netcdf(self, path) -> None:
+        Path(path).write_bytes(b"synthetic-inference-data")
+
 
 FakeSpec.ModelSpec = FakeModelSpec
 
@@ -139,10 +143,10 @@ class FakeModel:
     fail_sampling = False
     last_split: tuple[list[str], list[str]] = ([], [])
 
-    def __init__(self, input_data, model_spec) -> None:
+    def __init__(self, input_data, model_spec, inference_data=None) -> None:
         self.input_data = input_data
         self.model_spec = model_spec
-        self.inference_data = FakeInferenceData()
+        self.inference_data = inference_data or FakeInferenceData()
         self.prior_call = None
         self.posterior_call = None
         type(self).instances.append(self)
@@ -321,6 +325,40 @@ def test_missing_predictive_metrics_are_explicitly_unavailable(panel, tmp_path, 
     report = geo_validation.run_geo_validation(panel, tmp_path / "missing", profile_name="smoke")
     assert report["predictive_accuracy"]["status"] == "unavailable"
     assert any(item["item"] == "predictive_accuracy" for item in report["unavailable_evidence"])
+
+
+def test_fit_checkpoint_can_resume_analysis_without_refitting(panel, tmp_path, monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    install_fake_meridian(monkeypatch, panel)
+    output = tmp_path / "resumable"
+    fit_result = geo_validation.run_geo_validation(
+        panel, output, profile_name="smoke", seed=2026, stage="fit"
+    )
+    assert fit_result["run_status"] == "sampling_complete"
+    assert (output / "geo_inference_data.nc").is_file()
+    checkpoint = json.loads((output / "run_manifest.json").read_text())
+    assert checkpoint["run_status"] == "sampling_complete"
+    assert checkpoint["sampler_evidence"]["status"] == "available"
+    assert FakeModel.instances[-1].posterior_call is not None
+
+    monkeypatch.setitem(
+        sys.modules, "arviz",
+        SimpleNamespace(from_netcdf=lambda _path: FakeInferenceData()),
+    )
+    report = geo_validation.run_geo_validation(
+        panel, output, profile_name="smoke", seed=2026, stage="analyze"
+    )
+    assert report["predictive_accuracy"]["status"] == "available"
+    assert report["heldout_geographies"]["count"] == 8
+    assert len(FakeModel.instances) == 2
+    resumed_model = FakeModel.instances[-1]
+    assert resumed_model.inference_data is not None
+    assert resumed_model.prior_call is None
+    assert resumed_model.posterior_call is None
+    final_manifest = json.loads((output / "run_manifest.json").read_text())
+    assert final_manifest["run_status"] == "completed"
 
 
 def test_sampling_failure_records_manifest_and_raises(panel, tmp_path, monkeypatch) -> None:
