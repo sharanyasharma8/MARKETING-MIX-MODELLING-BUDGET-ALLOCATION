@@ -4,7 +4,9 @@ on:
   push:
     branches:
       - account-3/falsification-checks
+      - account-3/standard-evidence-retry
     paths:
+      - ".github/workflows/account3-evidence.yml"
       - "src/mmm_decision_lab/sensitivity.py"
       - "src/mmm_decision_lab/falsification.py"
       - "src/mmm_decision_lab/provenance.py"
