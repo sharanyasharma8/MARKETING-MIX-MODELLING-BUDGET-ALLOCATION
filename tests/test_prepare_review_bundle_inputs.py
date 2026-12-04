@@ -188,8 +188,8 @@ def test_prepare_review_inputs_preserves_missing_falsification_as_unavailable(tm
         identifiability / "identifiability_assessment.json",
         {"status": "review_required"},
     )
-    falsification = tmp_path / "falsification"
-    falsification.mkdir()
+    # Simulate actions/download-artifact failing before it creates the path.
+    falsification = tmp_path / "falsification-not-downloaded"
 
     result = prepare_review_inputs(
         model_source=model.parent,
