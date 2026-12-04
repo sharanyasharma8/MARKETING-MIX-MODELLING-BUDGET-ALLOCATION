@@ -78,6 +78,19 @@ def _read_json(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return value, None
 
 
+def _read_json_list(path: Path) -> tuple[list[Any] | None, str | None]:
+    """Read a JSON list register without coercing it into the object-only manifest reader."""
+    if not path.is_file():
+        return None, "file is absent"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, f"could not read valid JSON: {exc}"
+    if not isinstance(value, list):
+        return None, "JSON root must be an array"
+    return value, None
+
+
 def _read_csv_records(path: Path) -> tuple[list[str], list[dict[str, str]]] | None:
     """Read a CSV only when it has a valid header; preserve rows for evidence checks."""
     if not path.is_file():
@@ -1103,13 +1116,13 @@ def assess_run(
             record_errors.append(f"Cross-workstream provenance lineage is not matched ({lineage_status}).")
 
         # Consume the aggregator's companion register; do not reconstruct scenario metrics here.
-        statuses_register, statuses_error = _read_json(root / "scenario_statuses.json")
+        statuses_register, statuses_error = _read_json_list(root / "scenario_statuses.json")
         if statuses_register is None:
             record_errors.append(f"scenario_statuses.json is unavailable: {statuses_error}.")
         elif statuses_register != records:
             record_errors.append("scenario_statuses.json conflicts with scenario_statuses in the aggregator manifest.")
 
-        failure_register, failure_error = _read_json(root / "scenario_failure_register.json")
+        failure_register, failure_error = _read_json_list(root / "scenario_failure_register.json")
         if failure_register is None:
             record_errors.append(f"scenario_failure_register.json is unavailable: {failure_error}.")
         elif failure_register:
