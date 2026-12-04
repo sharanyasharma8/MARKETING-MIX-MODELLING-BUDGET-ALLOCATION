@@ -16,9 +16,9 @@ from typing import Any
 import pandas as pd
 
 from mmm_decision_lab.allocation_review import audit_allocation
-from mmm_decision_lab.config import SOURCE_COMMIT, SOURCE_GIT_BLOB_SHA1
+from mmm_decision_lab.config import DATASET_URL, SOURCE_COMMIT, SOURCE_GIT_BLOB_SHA1
 from mmm_decision_lab.governance import assess_run
-from mmm_decision_lab.provenance import canonical_panel_provenance
+from mmm_decision_lab.provenance import PRIMARY_MODEL_REFERENCE, canonical_panel_provenance
 from mmm_decision_lab.reporting import generate_stakeholder_report
 
 ALLOWED_STATUSES = {
@@ -225,12 +225,44 @@ def _model_integrity_stage(
         if str(meridian["optimization_start"]) < str(meridian["training_start"]):
             failures.append("Optimization begins before the model training window.")
 
+    source_url = manifest.get("dataset_url")
     source_commit = manifest.get("dataset_source_commit")
     source_blob = manifest.get("dataset_git_blob_sha1")
+    if source_url != DATASET_URL:
+        failures.append("Dataset URL differs from the pinned Google Meridian source.")
     if source_commit != SOURCE_COMMIT:
         failures.append("Dataset source commit differs from the pinned Google Meridian source.")
     if source_blob != SOURCE_GIT_BLOB_SHA1:
         failures.append("Dataset Git blob SHA-1 differs from the pinned source.")
+
+    profile = data["profile"]
+    quality = data["quality"]
+    required_profile_fields = ("rows", "geographies", "weeks", "start_date", "end_date")
+    absent_profile_fields = [
+        key for key in required_profile_fields if profile.get(key) in (None, "")
+    ]
+    if absent_profile_fields:
+        failures.append(
+            "data_profile.json omits required dimensions/date fields: "
+            + ", ".join(absent_profile_fields)
+        )
+    if manifest.get("dataset_rows") is not None and profile.get("rows") is not None:
+        if int(manifest["dataset_rows"]) != int(profile["rows"]):
+            failures.append("run_manifest dataset_rows differs from data_profile rows.")
+    nested_profile = manifest.get("data_profile")
+    if isinstance(nested_profile, dict):
+        for key in required_profile_fields:
+            if key in nested_profile and key in profile and nested_profile[key] != profile[key]:
+                failures.append(f"run_manifest data_profile {key} differs from data_profile.json.")
+    for key in required_profile_fields:
+        if key in quality and key in profile and quality[key] != profile[key]:
+            failures.append(f"data_quality.json {key} differs from data_profile.json.")
+    if meridian.get("training_start") and profile.get("start_date"):
+        if str(meridian["training_start"]) != str(profile["start_date"]):
+            failures.append("Meridian training_start differs from the data profile start_date.")
+    if meridian.get("holdout_end") and profile.get("end_date"):
+        if str(meridian["holdout_end"]) != str(profile["end_date"]):
+            failures.append("Meridian holdout_end differs from the data profile end_date.")
 
     quality_checks = data["quality"].get("checks")
     if not isinstance(quality_checks, dict):
@@ -266,8 +298,14 @@ def _model_integrity_stage(
         "spend_bounds_relative_to_historical_channel_allocation": meridian.get(
             "spend_bounds_relative_to_historical_channel_allocation"
         ),
+        "dataset_url": source_url,
         "dataset_rows": manifest.get("dataset_rows"),
-        "data_profile": data["profile"],
+        "data_profile": profile,
+        "quality_dimensions": {
+            key: quality.get(key)
+            for key in ("rows", "geographies", "weeks", "start_date", "end_date")
+            if key in quality
+        },
         "checks": checks,
         "missing_files": missing,
     }
@@ -321,12 +359,24 @@ def _panel_provenance_stage(
     profile: dict[str, Any],
     panel_path: Path | None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    expected_geo_ids = profile.get("geography_ids")
+    if not isinstance(expected_geo_ids, list) or not expected_geo_ids:
+        if (
+            manifest.get("dataset_source_commit") == PRIMARY_MODEL_REFERENCE.get("source_commit")
+            and manifest.get("dataset_git_blob_sha1") == PRIMARY_MODEL_REFERENCE.get("source_git_blob_sha1")
+            and int(profile.get("rows") or 0) == int(PRIMARY_MODEL_REFERENCE.get("row_count") or -1)
+            and int(profile.get("geographies") or 0) == int(PRIMARY_MODEL_REFERENCE.get("geography_count") or -1)
+        ):
+            expected_geo_ids = PRIMARY_MODEL_REFERENCE.get("geography_ids")
+        else:
+            expected_geo_ids = None
     expected = {
         "source_commit": manifest.get("dataset_source_commit"),
         "source_git_blob_sha1": manifest.get("dataset_git_blob_sha1"),
         "row_count": manifest.get("dataset_rows", profile.get("rows")),
         "geography_count": profile.get("geographies"),
         "week_count": profile.get("weeks"),
+        "geography_ids": expected_geo_ids,
         "panel_start": profile.get("start_date"),
         "panel_end": profile.get("end_date"),
     }
@@ -381,6 +431,13 @@ def _panel_provenance_stage(
         mismatches.append("panel_start differs from data_profile.json")
     if expected.get("panel_end") and expected["panel_end"] != actual.get("panel_end"):
         mismatches.append("panel_end differs from data_profile.json")
+    expected_ids = expected.get("geography_ids")
+    actual_ids = actual.get("geography_ids")
+    if expected_ids and actual_ids is not None:
+        if sorted(str(value) for value in expected_ids) != sorted(str(value) for value in actual_ids):
+            mismatches.append("geography IDs differ from the saved data profile or pinned primary reference")
+    elif expected_ids and actual_ids is None:
+        mismatches.append("historical panel fingerprint did not return geography IDs")
     if meridian.get("training_end") and meridian.get("holdout_start"):
         dates = pd.to_datetime(frame["time"], errors="coerce")
         if dates.isna().any():
@@ -392,6 +449,8 @@ def _panel_provenance_stage(
         **actual,
         "historical_panel_path": str(panel_path),
         "historical_panel_sha256": _sha256(panel_path),
+        "expected_geography_ids": expected_ids,
+        "geography_ids_verified": bool(expected_ids and actual_ids and sorted(str(v) for v in expected_ids) == sorted(str(v) for v in actual_ids)),
         "archived_primary_canonical_sha256": None,
         "archived_primary_hash_status": "unavailable_in_original_primary_manifest",
     }
@@ -416,7 +475,17 @@ def _panel_provenance_stage(
             inputs=[str(panel_path), "run_manifest.json", "data_profile.json"],
             warnings=["archived primary run has no canonical panel SHA-256"],
             provenance=detail,
-            details={"fingerprint_version": actual.get("fingerprint_version")},
+            details={
+                "fingerprint_version": actual.get("fingerprint_version"),
+                "expected_geography_ids": expected_ids,
+                "actual_geography_ids": actual_ids,
+                "geography_ids_verified": bool(
+                    expected_ids
+                    and actual_ids
+                    and sorted(str(value) for value in expected_ids)
+                    == sorted(str(value) for value in actual_ids)
+                ),
+            },
         ),
         actual,
     )

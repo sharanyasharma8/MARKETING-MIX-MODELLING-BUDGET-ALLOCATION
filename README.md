@@ -164,3 +164,11 @@ After a modelling run, generate an evidence-based review and a self-contained HT
     python -m mmm_decision_lab.reporting --artifacts artifacts
 
 Governance writes a machine-readable assessment, a severity-based findings register and a Markdown summary. Reporting renders available evidence into HTML and explicitly labels missing results. A complete technical evidence set can become ready for independent review, but the project remains **not approved for real campaign decisions** because it uses simulated data and has no experiment-calibration evidence.
+
+## One-command integrated review
+
+Use `mmm-review` to consume saved model and independent-review artifacts, produce a
+stage-level JSON decision bundle and generate a single stakeholder HTML report without
+fitting Meridian or rerunning MCMC. See the
+[reproducible review runbook](docs/REPRODUCIBLE_RUNBOOK.md) for installation,
+GitHub Actions artifact retrieval and the complete command.
