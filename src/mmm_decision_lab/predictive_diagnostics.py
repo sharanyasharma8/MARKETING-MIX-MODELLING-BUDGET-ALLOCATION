@@ -15,8 +15,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-# The artifact's workflow metadata and the run-scoped GitHub listing identify
-# this as the completed standard fit. The task brief contains a different run ID.
+# The artifact metadata and run-scoped listing identify the verified primary fit.
+# The task brief's run ID is retained separately as a documented reference discrepancy.
 TASK_BRIEF_WORKFLOW_RUN_ID = 47153400053
 DEFAULT_WORKFLOW_RUN_ID = 47153434057
 DEFAULT_ARTIFACT_ID = 15753848694
@@ -26,7 +26,6 @@ DEFAULT_WORKFLOW_BRANCH = "account-2/meridian-runtime"
 DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
 TASK_BRIEF_RUN_ARTIFACT_ID = 15751398903
 TASK_BRIEF_RUN_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
-
 
 PRIMARY_MANIFEST_EXPECTATIONS = {
     "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
@@ -58,7 +57,7 @@ PRIMARY_MANIFEST_EXPECTATIONS = {
 
 def _primary_manifest_mismatches(manifest: dict[str, Any]) -> list[str]:
     """Return canonical standard-run manifest fields that do not match the reference."""
-    mismatches = []
+    mismatches: list[str] = []
     for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
         value: Any = manifest
         for part in path.split("."):
@@ -69,7 +68,6 @@ def _primary_manifest_mismatches(manifest: dict[str, Any]) -> list[str]:
         if value != expected:
             mismatches.append(path)
     return mismatches
-
 
 ACCURACY_KEYS = ["metric", "geo_granularity", "evaluation_set"]
 REQUIRED_ACCURACY = {
@@ -300,6 +298,10 @@ def _baseline_revenue_evidence(
     required = {"geo", "time", "revenue_per_conversion"}
     if not required.issubset(rpk.columns):
         raise ValueError(f"Revenue panel is missing columns: {sorted(required - set(rpk.columns))}")
+    # The OLS holdout already contains conversions. Keep only revenue-per-KPI
+    # from the raw panel so a full source CSV does not create conversions_x/y
+    # suffixes during the geo/week merge.
+    rpk = rpk[["geo", "time", "revenue_per_conversion"]].copy()
     rpk["time"] = pd.to_datetime(rpk["time"], errors="raise").dt.strftime("%Y-%m-%d")
     if rpk.duplicated(["geo", "time"]).any():
         raise ValueError("Revenue-per-conversion panel contains duplicate geo/time keys")
@@ -914,7 +916,7 @@ def run_review(
             "task_brief_workflow_run_id": TASK_BRIEF_WORKFLOW_RUN_ID,
             "task_run_reference_status": task_run_reference_status,
             "task_run_reference_note": (
-                f"The brief specified workflow run {TASK_BRIEF_WORKFLOW_RUN_ID}, but artifact "
+                f"The task brief specified workflow run {TASK_BRIEF_WORKFLOW_RUN_ID}, but artifact "
                 f"{DEFAULT_ARTIFACT_ID} is listed under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
                 f"Run {TASK_BRIEF_WORKFLOW_RUN_ID} instead lists artifact {TASK_BRIEF_RUN_ARTIFACT_ID} "
                 f"with SHA-256 {TASK_BRIEF_RUN_ARTIFACT_SHA256}; that is a different archive."
@@ -923,6 +925,7 @@ def run_review(
             "artifact_id": artifact_id,
             "artifact_name": f"meridian-model-{workflow_run_id}",
             "downloaded_archive_sha256": artifact_sha256,
+            "run_artifact_listing_run_id": DEFAULT_WORKFLOW_RUN_ID,
             "run_artifact_listing_id": DEFAULT_ARTIFACT_ID,
             "run_artifact_listing_sha256": DEFAULT_ARTIFACT_SHA256,
             "artifact_run_association_status": artifact_association_status,
@@ -945,6 +948,19 @@ def run_review(
             "dataset_url": manifest.get("dataset_url"),
             "dataset_source_commit": manifest.get("dataset_source_commit"),
             "dataset_git_blob_sha1": manifest.get("dataset_git_blob_sha1"),
+            "row_count": manifest.get("dataset_rows"),
+            "geography_count": (
+                manifest.get("data_profile", {}).get("geographies")
+                if isinstance(manifest.get("data_profile"), dict) else None
+            ),
+            "week_count": (
+                manifest.get("data_profile", {}).get("weeks")
+                if isinstance(manifest.get("data_profile"), dict) else None
+            ),
+            "geography_ids": (
+                manifest.get("data_profile", {}).get("geography_ids")
+                if isinstance(manifest.get("data_profile"), dict) else None
+            ),
             "manifest_created_at_utc": manifest.get("created_at_utc"),
             "package_version": manifest.get("package_version"),
             "meridian_version": manifest.get("meridian", {}).get("framework_version"),
