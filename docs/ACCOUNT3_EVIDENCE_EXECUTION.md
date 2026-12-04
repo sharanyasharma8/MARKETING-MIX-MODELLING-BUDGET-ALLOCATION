@@ -61,3 +61,65 @@ canonical panel SHA-256, so hash parity is marked as unavailable while all recor
 source/panel/date/holdout/sampling metadata are checked. The primary diagnostics were
 max R-hat 1.05, 288/749 defined parameters above 1.01 and 62 divergences; its national
 holdout R-squared was -4.875208 despite positive geo-level holdout R-squared 0.690781.
+
+
+## Execution failure investigation and recovery
+
+The 2026-12-03 workflow run #47166989024 completed the pinned-panel falsification
+job but did not complete the seven-scenario standard MCMC matrix. The job logs show
+process exit 137 with a shell-level `Killed` message for the binomial and
+no-saturation scenarios, and exit 143 after a runner shutdown signal for the lag-4
+scenario. Other scenario attempts were also cancelled during runner shutdown.
+These records establish process termination, but do not prove that every shutdown
+was caused by an out-of-memory condition or identify a single infrastructure root
+cause. They are execution outcomes, not convergence findings.
+
+The aggregation traceback was separately traced to
+`_write_analysis_report()`: the aggregator passed a null
+`primary_model_comparison` when no sensitivity run manifest had been uploaded.
+The aggregator now supplies an explicit not-available comparison and treats absent,
+malformed and partial manifests as data states rather than exceptions.
+
+## Resource controls, scenario identity and recovery
+
+Each matrix leg remains an isolated one-scenario job, serialized with
+`max-parallel: 1`. The requested four chains, 1,000 adaptation, 500 burn-in,
+1,000 retained draws per chain, 500 prior draws and seed 2026 are unchanged.
+CPU thread pools are bounded to reduce oversubscription; this does not lower the
+sampling profile or alter model acceptance thresholds. Each leg has a 240-minute
+job timeout.
+
+Before MCMC, the scenario runner writes a started record containing scenario ID,
+workflow run ID and attempt, commit, profile, seed, holdout and canonical panel
+fingerprint. That marker is uploaded as a separate immutable artifact. The final
+result or explicit exception record is uploaded separately. If the host terminates
+during the fit, the started artifact remains and aggregation classifies the fit as
+`PARTIAL`; no estimate or convergence result is fabricated.
+
+To resume a workflow without repeating successful MCMC fits, use GitHub Actions
+**Re-run failed jobs** for the existing workflow run. Successful scenario jobs and
+their immutable artifacts are retained; only failed or cancelled jobs and the
+dependent aggregation job are retried. Artifact names include the workflow attempt,
+so a later attempt does not overwrite the started/result evidence from an earlier
+attempt. The aggregator selects the latest attempt for each scenario and verifies
+that the analysis commit, pinned source/blob, canonical panel fingerprint, standard
+profile, seed and holdout agree before combining outputs.
+
+Every selected scenario is classified as `COMPLETE`, `PARTIAL`, `FAILED` or
+`NOT_RUN`. A complete result requires a valid scenario manifest, run manifest,
+execution identity, model-health and convergence fields (R-hat, bulk ESS and
+divergences), and schema-valid ROI/mROI, predictive and allocation outputs.
+Combined CSVs contain only schema- and provenance-verified complete scenarios.
+Channel stability is emitted only when all seven are complete, provenance-compatible
+and decision-evidence eligible; otherwise the stability file is empty and the report
+states why.
+
+## Falsification output preservation
+
+The original falsification JSON, CSVs and Markdown report are copied unchanged.
+Lineage assessment is written separately to
+`falsification_lineage_assessment.json`, preserving the observed
+`potential_falsification_warning`, its p-values and the declared alpha. A
+significant future-media lead relationship can reflect reverse targeting,
+anticipatory demand or omitted temporal confounding; it does not independently
+prove or disprove causal validity.

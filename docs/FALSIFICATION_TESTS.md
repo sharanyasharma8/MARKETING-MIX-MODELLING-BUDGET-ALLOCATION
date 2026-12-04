@@ -257,3 +257,19 @@ Those diagnostics and predictive metrics are context, not model approval or caus
 evidence. No separate Account 1 post-fit review-runner branch was present in the
 repository's existing PR record; this comparison therefore uses the archived primary
 standard model fit, and does not claim to execute a distinct Account 1 review runner.
+
+
+## Observed Account 3 falsification run
+
+Pinned-panel workflow run #47166989024 completed the existing lead and circular-shift
+diagnostics. The observed combined diagnostic status was
+`potential_falsification_warning`. The lead omnibus test reported Wald chi-square
+35.83 on 15 degrees of freedom (p = 0.00187); no individual channel passed the
+five-channel Benjamini-Hochberg adjustment. The circular-shift placebo reported an
+observed partial R-squared of 0.000678 and empirical p = 0.6088 over 500
+replications. The original output files and warning are retained as produced.
+
+A significant future-media lead relationship is compatible with reverse targeting,
+anticipatory demand or omitted temporal confounding. It does not independently
+prove or disprove causal validity. It is not a license to alter the predeclared
+alpha, omit the result or rewrite the p-values.

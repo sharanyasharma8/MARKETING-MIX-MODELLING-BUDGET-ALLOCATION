@@ -1,18 +1,29 @@
-"""Aggregate seven standard-profile scenario artifacts and falsification output."""
+"""Validate, classify and aggregate Account 3 standard sensitivity evidence."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
-from mmm_decision_lab.config import DEFAULT_HOLDOUT_WEEKS, PROFILES
+from mmm_decision_lab.config import (
+    CHANNELS,
+    DEFAULT_HOLDOUT_WEEKS,
+    EXPECTED_GEOS,
+    EXPECTED_ROWS,
+    EXPECTED_WEEKS,
+    PROFILES,
+    SOURCE_COMMIT,
+    SOURCE_GIT_BLOB_SHA1,
+)
 from mmm_decision_lab.provenance import build_primary_model_comparison
 from mmm_decision_lab.sensitivity import (
     _stability_table,
@@ -20,66 +31,363 @@ from mmm_decision_lab.sensitivity import (
     build_sensitivity_matrix,
 )
 
+PUBLIC_STATUSES = ("COMPLETE", "PARTIAL", "FAILED", "NOT_RUN")
+EXPECTED_SAMPLING = {
+    "chains": 4,
+    "adapt": 1000,
+    "burnin": 500,
+    "draws": 1000,
+    "prior_draws": 500,
+}
+ROI_COLUMNS = (
+    "prior_roi_mean", "prior_roi_ci_lo", "prior_roi_ci_hi",
+    "posterior_roi_mean", "posterior_roi_ci_lo", "posterior_roi_ci_hi",
+    "prior_mroi_mean", "prior_mroi_ci_lo", "prior_mroi_ci_hi",
+    "posterior_mroi_mean", "posterior_mroi_ci_lo", "posterior_mroi_ci_hi",
+    "roi_prior_to_posterior_shift", "mroi_prior_to_posterior_shift",
+)
+ALLOCATION_COLUMNS = (
+    "scenario_id", "channel", "optimized_spend", "allocation_share", "allocation_rank",
+)
 
-def _read_json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+
+def _read_json(path: Path) -> dict[str, Any] | None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
-def _write_json(path: Path, payload: dict[str, Any]) -> None:
+def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
 
 
-def _scenario_artifact(root: Path, scenario_id: str) -> tuple[dict[str, Any], Path | None, dict[str, Any]]:
-    scenario_manifest_paths = list(root.rglob("scenario_manifest.json"))
-    for manifest_path in scenario_manifest_paths:
-        manifest = _read_json(manifest_path)
-        if manifest.get("scenario_id") == scenario_id:
-            return manifest, manifest_path.parent, {}
-    failure_paths = list(root.rglob("scenario_failure.json"))
-    for failure_path in failure_paths:
-        failure = _read_json(failure_path)
-        if failure.get("scenario_id") == scenario_id:
-            scenario = next(item for item in build_sensitivity_matrix() if item.scenario_id == scenario_id)
-            manifest = {
-                **asdict(scenario),
-                "status": "failed",
-                "health": {"overall_status": "not_run"},
-                "convergence": {"status": "not_assessed", "max_rhat": None},
-                "decision_evidence_eligible": False,
-                "errors": [f"{failure.get('error_type')}: {failure.get('error')}"],
-                "sampling_profile": "standard",
-                "decision_grade_sampling_profile": True,
-                "seed": failure.get("seed", 2026),
-                "holdout_weeks": failure.get("holdout_weeks", DEFAULT_HOLDOUT_WEEKS),
-            }
-            return manifest, None, failure
+def _fallback_manifest(scenario_id: str, status: str, reason: str | None = None) -> dict[str, Any]:
     scenario = next(item for item in build_sensitivity_matrix() if item.scenario_id == scenario_id)
-    return (
-        {
-            **asdict(scenario),
-            "status": "failed",
-            "health": {"overall_status": "not_run"},
-            "convergence": {"status": "not_assessed", "max_rhat": None},
-            "decision_evidence_eligible": False,
-            "errors": ["No scenario manifest or failure artifact was uploaded."],
-            "sampling_profile": "standard",
-            "decision_grade_sampling_profile": True,
-            "seed": 2026,
-            "holdout_weeks": DEFAULT_HOLDOUT_WEEKS,
+    errors = [reason] if reason else []
+    return {
+        **asdict(scenario),
+        "scenario_id": scenario_id,
+        "status": status.casefold(),
+        "health": {"overall_status": "not_run"},
+        "convergence": {
+            "status": "not_assessed",
+            "max_rhat": None,
+            "divergences": None,
+            "bulk_ess_status": "not_assessed",
+            "bulk_ess_min": None,
+            "bulk_ess_median": None,
         },
-        None,
-        {"scenario_id": scenario_id, "status": "failed", "error": "Missing scenario artifact."},
+        "decision_evidence_eligible": False,
+        "errors": errors,
+        "sampling_profile": "standard",
+        "sampling_settings": EXPECTED_SAMPLING,
+        "decision_grade_sampling_profile": True,
+        "seed": 2026,
+        "holdout_weeks": DEFAULT_HOLDOUT_WEEKS,
+    }
+
+
+def _attempt_number(payload: dict[str, Any]) -> int:
+    try:
+        return int(payload.get("run_attempt") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _scenario_artifact(
+    root: Path, scenario_id: str
+) -> tuple[dict[str, Any], Path | None, dict[str, Any]]:
+    """Select the latest attempt for a scenario; never equate missing with failure."""
+    executions: list[tuple[tuple[int, int, str], Path, dict[str, Any]]] = []
+    for path in root.rglob("scenario_execution.json") if root.exists() else []:
+        execution = _read_json(path)
+        if not execution or execution.get("scenario_id") != scenario_id:
+            continue
+        terminal = str(execution.get("status", "")).upper() in {
+            "COMPLETE", "PARTIAL", "FAILED"
+        }
+        key = (_attempt_number(execution), int(terminal), str(path))
+        executions.append((key, path, execution))
+
+    for _, execution_path, execution in sorted(executions, reverse=True):
+        artifact_root = execution_path.parent
+        manifest_path = None
+        manifest = None
+        malformed_manifest = False
+        for candidate in artifact_root.rglob("scenario_manifest.json"):
+            payload = _read_json(candidate)
+            if payload and payload.get("scenario_id") == scenario_id:
+                manifest_path, manifest = candidate, payload
+                break
+            if candidate.parent.name == scenario_id:
+                malformed_manifest = True
+
+        failure = None
+        for candidate in artifact_root.rglob("scenario_failure.json"):
+            payload = _read_json(candidate)
+            if payload and payload.get("scenario_id") == scenario_id:
+                failure = payload
+                break
+
+        details = {
+            "execution": execution,
+            "artifact_root": artifact_root,
+            "execution_path": execution_path,
+            "failure": failure,
+        }
+        if manifest is not None:
+            return manifest, manifest_path.parent, details
+        if failure is not None or str(execution.get("status", "")).upper() == "FAILED":
+            reason = (failure or execution).get("error") or "Scenario process recorded a failure."
+            return _fallback_manifest(scenario_id, "failed", str(reason)), None, details
+        reason = (
+            "A scenario manifest was present but malformed."
+            if malformed_manifest
+            else "Scenario started, but no final scenario manifest was uploaded."
+        )
+        return _fallback_manifest(scenario_id, "partial", reason), None, details
+
+    # Older artifacts may not contain scenario_execution.json; keep them visible,
+    # but they cannot be marked complete without the new execution identity.
+    for path in root.rglob("scenario_manifest.json") if root.exists() else []:
+        manifest = _read_json(path)
+        if manifest and manifest.get("scenario_id") == scenario_id:
+            artifact_root = next(
+                (
+                    parent for parent in (path.parent, *path.parents)
+                    if (parent / "sensitivity_run_manifest.json").exists()
+                ),
+                path.parent,
+            )
+            return manifest, path.parent, {
+                "execution": None,
+                "artifact_root": artifact_root,
+                "execution_path": None,
+                "failure": None,
+            }
+
+    for path in root.rglob("scenario_failure.json") if root.exists() else []:
+        failure = _read_json(path)
+        if failure and failure.get("scenario_id") == scenario_id:
+            return _fallback_manifest(
+                scenario_id, "failed", str(failure.get("error") or failure.get("error_type"))
+            ), None, {"execution": None, "artifact_root": path.parent, "failure": failure}
+
+    malformed = [
+        path for path in root.rglob("scenario_manifest.json")
+        if path.parent.name == scenario_id and _read_json(path) is None
+    ] if root.exists() else []
+    if malformed:
+        return _fallback_manifest(
+            scenario_id, "partial", "The scenario manifest was malformed and could not be parsed."
+        ), None, {"execution": None, "artifact_root": malformed[0].parent, "failure": None}
+
+    return _fallback_manifest(
+        scenario_id, "not_run", "No scenario start record, result manifest or failure record was uploaded."
+    ), None, {"execution": None, "artifact_root": None, "failure": None}
+
+
+def _read_scenario_csv(
+    scenario_dir: Path,
+    filename: str,
+    required_columns: tuple[str, ...],
+    scenario_id: str,
+) -> tuple[pd.DataFrame | None, list[str]]:
+    path = scenario_dir / filename
+    errors: list[str] = []
+    if not path.exists() or path.stat().st_size == 0:
+        return None, [f"Missing or empty {filename}."]
+    try:
+        frame = pd.read_csv(path)
+    except (OSError, UnicodeDecodeError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
+        return None, [f"Could not read {filename}: {type(exc).__name__}: {exc}"]
+
+    missing = [column for column in required_columns if column not in frame.columns]
+    if missing:
+        errors.append(f"{filename} is missing columns: {missing}.")
+    if "scenario_id" not in frame.columns:
+        errors.append(f"{filename} has no scenario_id column.")
+    elif not frame.empty and set(frame["scenario_id"].astype(str)) != {scenario_id}:
+        errors.append(f"{filename} contains scenario IDs other than {scenario_id}.")
+    if frame.empty:
+        errors.append(f"{filename} contains no rows.")
+    return (frame if not errors else None), errors
+
+
+def _validate_complete_scenario(
+    scenario_id: str,
+    scenario_manifest: dict[str, Any],
+    scenario_dir: Path,
+    run_manifest: dict[str, Any] | None,
+    execution: dict[str, Any] | None,
+    *,
+    expected_commit: str,
+    seed: int,
+    holdout_weeks: int,
+) -> tuple[list[str], dict[str, pd.DataFrame]]:
+    errors: list[str] = []
+    frames: dict[str, pd.DataFrame] = {}
+    if str(scenario_manifest.get("status", "")).casefold() != "complete":
+        errors.append("Scenario model status is not complete.")
+    if run_manifest is None:
+        errors.append("The scenario-specific sensitivity_run_manifest.json is missing or malformed.")
+    if execution is None:
+        errors.append("The provenance-bearing scenario_execution.json is missing.")
+    if errors:
+        return errors, frames
+
+    assert run_manifest is not None and execution is not None
+    if str(execution.get("status", "")).upper() != "COMPLETE":
+        errors.append("The execution record is not COMPLETE.")
+    if execution.get("profile") != "standard" or run_manifest.get("profile") != "standard":
+        errors.append("The run does not use the standard profile.")
+    if execution.get("seed") != seed or run_manifest.get("seed") != seed or scenario_manifest.get("seed") != seed:
+        errors.append("Scenario seed does not match the requested seed.")
+    if (
+        execution.get("holdout_weeks") != holdout_weeks
+        or run_manifest.get("holdout_weeks") != holdout_weeks
+        or scenario_manifest.get("holdout_weeks") != holdout_weeks
+    ):
+        errors.append("Scenario holdout length does not match the requested holdout.")
+    if run_manifest.get("selected_scenarios") != [scenario_id]:
+        errors.append("The run manifest does not identify exactly this one-factor scenario.")
+
+    settings = execution.get("sampling_profile")
+    if settings != EXPECTED_SAMPLING or run_manifest.get("sampling_settings") != EXPECTED_SAMPLING:
+        errors.append("The MCMC settings do not match the required standard sampling profile.")
+    for key, expected in (
+        ("chains", EXPECTED_SAMPLING["chains"]),
+        ("adapt_draws_per_chain", EXPECTED_SAMPLING["adapt"]),
+        ("burnin_draws_per_chain", EXPECTED_SAMPLING["burnin"]),
+        ("kept_draws_per_chain", EXPECTED_SAMPLING["draws"]),
+        ("prior_draws", EXPECTED_SAMPLING["prior_draws"]),
+    ):
+        if scenario_manifest.get(key) != expected:
+            errors.append(f"Scenario manifest field {key} does not match the standard profile.")
+
+    run_id = execution.get("run_id")
+    commit = execution.get("commit")
+    if not run_id:
+        errors.append("Execution record has no GitHub run ID.")
+    if not commit or not re.fullmatch(r"[0-9a-f]{40}", str(commit)):
+        errors.append("Execution record has no valid 40-character commit SHA.")
+    if expected_commit != "unknown" and commit != expected_commit:
+        errors.append("Execution commit does not match the aggregation workflow commit.")
+    if str(run_manifest.get("workflow_run_id")) != str(run_id):
+        errors.append("Run manifest and execution record have different workflow run IDs.")
+    if str(run_manifest.get("workflow_run_attempt")) != str(execution.get("run_attempt")):
+        errors.append("Run manifest and execution record have different workflow attempts.")
+    if run_manifest.get("analysis_code_commit") != commit:
+        errors.append("Run manifest analysis-code commit does not match the execution record.")
+    if scenario_manifest.get("analysis_code_commit") != commit:
+        errors.append("Scenario manifest analysis-code commit does not match the execution record.")
+
+    provenance = run_manifest.get("panel_provenance")
+    execution_provenance = execution.get("panel_provenance")
+    scenario_provenance = scenario_manifest.get("panel_provenance")
+    if not isinstance(provenance, dict):
+        errors.append("Run manifest has no panel provenance object.")
+        provenance = {}
+    panel_hash = provenance.get("canonical_panel_sha256")
+    if not isinstance(panel_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", panel_hash):
+        errors.append("Canonical panel SHA-256 is missing or malformed.")
+    for other in (execution_provenance, scenario_provenance):
+        if not isinstance(other, dict) or other.get("canonical_panel_sha256") != panel_hash:
+            errors.append("Scenario, execution and run manifests do not share one panel fingerprint.")
+            break
+    if execution.get("panel_sha256") != panel_hash or run_manifest.get("panel_sha256") != panel_hash:
+        errors.append("Top-level panel hash does not match canonical panel provenance.")
+    if provenance.get("source_commit") != SOURCE_COMMIT:
+        errors.append("Panel source commit does not match the pinned Meridian data source.")
+    if provenance.get("source_git_blob_sha1") != SOURCE_GIT_BLOB_SHA1:
+        errors.append("Panel source Git blob does not match the pinned Meridian data source.")
+    if provenance.get("row_count") != EXPECTED_ROWS:
+        errors.append("Panel row count does not match the pinned 6,240-row panel.")
+    if provenance.get("geography_count") != EXPECTED_GEOS:
+        errors.append("Panel geography count does not match the pinned 40-geography panel.")
+    if provenance.get("week_count") != EXPECTED_WEEKS:
+        errors.append("Panel week count does not match the pinned 156-week panel.")
+    if len(provenance.get("geography_ids") or []) != EXPECTED_GEOS:
+        errors.append("Panel geography IDs are missing or incomplete.")
+    for key in ("training_end", "holdout_start", "holdout_end"):
+        if not run_manifest.get(key) or scenario_manifest.get(key) != run_manifest.get(key):
+            errors.append(f"Scenario and run manifest {key} boundaries do not match.")
+    if run_manifest.get("holdout_end") != provenance.get("panel_end"):
+        errors.append("The holdout end does not coincide with the pinned panel end.")
+
+    health = scenario_manifest.get("health")
+    convergence = scenario_manifest.get("convergence")
+    if not isinstance(health, dict) or not health.get("overall_status"):
+        errors.append("Model-health status is missing.")
+    if not isinstance(convergence, dict):
+        errors.append("Convergence diagnostics are missing.")
+        convergence = {}
+    if convergence.get("max_rhat") is None or convergence.get("divergences") is None:
+        errors.append("R-hat or divergence evidence is missing.")
+    if convergence.get("bulk_ess_status") != "assessed" or convergence.get("bulk_ess_min") is None:
+        errors.append("ArviZ bulk effective sample size was not assessed.")
+    if scenario_manifest.get("errors"):
+        errors.extend(str(value) for value in scenario_manifest["errors"])
+
+    roi, roi_errors = _read_scenario_csv(
+        scenario_dir,
+        "channel_roi_mroi.csv",
+        ("scenario_id", "channel", *ROI_COLUMNS),
+        scenario_id,
     )
+    predictive, predictive_errors = _read_scenario_csv(
+        scenario_dir,
+        "predictive_accuracy.csv",
+        ("scenario_id",),
+        scenario_id,
+    )
+    allocation, allocation_errors = _read_scenario_csv(
+        scenario_dir,
+        "optimized_budget_by_channel.csv",
+        ALLOCATION_COLUMNS,
+        scenario_id,
+    )
+    errors.extend(roi_errors + predictive_errors + allocation_errors)
+    if roi is not None:
+        if set(roi["channel"].astype(str)) != set(CHANNELS) or roi["channel"].duplicated().any():
+            errors.append("ROI/mROI output does not contain exactly one row for each paid channel.")
+        else:
+            for column in ROI_COLUMNS:
+                values = pd.to_numeric(roi[column], errors="coerce").to_numpy(dtype=float)
+                if not np.isfinite(values).all():
+                    errors.append(f"ROI/mROI output contains non-finite values in {column}.")
+                    break
+            frames["roi"] = roi
+    if predictive is not None:
+        numeric = predictive.select_dtypes(include=[np.number]).columns
+        if not len(numeric) or not np.isfinite(predictive[numeric].to_numpy(dtype=float)).all():
+            errors.append("Predictive comparison has no finite numeric accuracy metrics.")
+        else:
+            frames["predictive"] = predictive
+    if allocation is not None:
+        if set(allocation["channel"].astype(str)) != set(CHANNELS) or allocation["channel"].duplicated().any():
+            errors.append("Allocation output does not contain exactly one row for each paid channel.")
+        elif not np.isfinite(
+            allocation[["optimized_spend", "allocation_share", "allocation_rank"]]
+            .apply(pd.to_numeric, errors="coerce")
+            .to_numpy(dtype=float)
+        ).all():
+            errors.append("Allocation output contains non-finite spend, share or rank values.")
+        else:
+            frames["allocation"] = allocation
+    return errors, frames
 
 
-def _concat_csv(scenario_dirs: list[Path], filename: str) -> pd.DataFrame:
-    frames = []
-    for scenario_dir in scenario_dirs:
-        path = scenario_dir / filename
-        if path.exists() and path.stat().st_size:
-            frames.append(pd.read_csv(path))
+def _concat_frames(frames: list[pd.DataFrame]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def _append_report(path: Path, text: str) -> None:
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(text)
 
 
 def main() -> int:
@@ -94,98 +402,146 @@ def main() -> int:
 
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
-    scenario_results = []
-    scenario_dirs = []
-    failures = []
-    run_manifests = []
     scenario_ids = [scenario.scenario_id for scenario in build_sensitivity_matrix()]
+    scenario_results: list[dict[str, Any]] = []
+    status_records: list[dict[str, Any]] = []
+    failure_register: list[dict[str, Any]] = []
+    run_manifests: list[dict[str, Any]] = []
+    roi_frames: list[pd.DataFrame] = []
+    predictive_frames: list[pd.DataFrame] = []
+    allocation_frames: list[pd.DataFrame] = []
+    eligible_ids: set[str] = set()
 
     for scenario_id in scenario_ids:
-        source_manifest, source_scenario_dir, failure = _scenario_artifact(
+        source_manifest, source_scenario_dir, details = _scenario_artifact(
             args.sensitivity_input, scenario_id
         )
-        run_manifest_paths = list(args.sensitivity_input.rglob("sensitivity_run_manifest.json"))
-        matching_run_manifest = None
-        for run_manifest_path in run_manifest_paths:
-            manifest = _read_json(run_manifest_path)
-            if scenario_id in manifest.get("selected_scenarios", []):
-                matching_run_manifest = manifest
-                run_manifests.append(manifest)
-                break
-        if source_manifest.get("status") == "failed":
-            failures.append({"scenario_id": scenario_id, "error": failure.get("error", "Scenario failed.")})
+        execution = details.get("execution")
+        artifact_root = details.get("artifact_root")
+        run_manifest = (
+            _read_json(artifact_root / "sensitivity_run_manifest.json")
+            if isinstance(artifact_root, Path)
+            else None
+        )
+        if run_manifest is not None:
+            run_manifests.append(run_manifest)
 
+        raw_status = str(source_manifest.get("status", "not_run")).casefold()
+        status = "NOT_RUN" if raw_status == "not_run" else raw_status.upper()
+        reasons: list[str] = []
         scenario_output = output / "scenarios" / scenario_id
         if source_scenario_dir is not None:
             shutil.copytree(source_scenario_dir, scenario_output, dirs_exist_ok=True)
-            scenario_dirs.append(scenario_output)
         else:
             scenario_output.mkdir(parents=True, exist_ok=True)
+        if isinstance(artifact_root, Path):
+            for filename in ("sensitivity_run_manifest.json", "scenario_execution.json"):
+                source = artifact_root / filename
+                if source.exists():
+                    shutil.copy2(source, scenario_output / filename)
+        failure = details.get("failure")
+        if isinstance(failure, dict):
             _write_json(scenario_output / "scenario_failure.json", failure)
+        elif status == "NOT_RUN":
+            _write_json(
+                scenario_output / "scenario_execution.json",
+                {
+                    "scenario_id": scenario_id,
+                    "status": "NOT_RUN",
+                    "reason": "No scenario artifact was uploaded.",
+                },
+            )
 
+        if status == "FAILED":
+            reasons.extend(source_manifest.get("errors") or [])
+            if failure and failure.get("error"):
+                reasons.append(str(failure["error"]))
+            if not reasons:
+                reasons.append("Scenario execution recorded a failure.")
+        elif status == "PARTIAL":
+            reasons.extend(source_manifest.get("errors") or [])
+            if not reasons:
+                reasons.append("Scenario started but did not produce validated complete evidence.")
+        elif status == "NOT_RUN":
+            reasons.extend(source_manifest.get("errors") or [])
+        elif status == "COMPLETE":
+            validation_errors, frames = _validate_complete_scenario(
+                scenario_id,
+                source_manifest,
+                scenario_output,
+                run_manifest,
+                execution,
+                expected_commit=args.analysis_code_commit,
+                seed=args.seed,
+                holdout_weeks=args.holdout_weeks,
+            )
+            if validation_errors:
+                status = "PARTIAL"
+                reasons.extend(validation_errors)
+            else:
+                roi_frames.append(frames["roi"])
+                predictive_frames.append(frames["predictive"])
+                allocation_frames.append(frames["allocation"])
+                if source_manifest.get("decision_evidence_eligible") is True:
+                    eligible_ids.add(scenario_id)
+
+        report_manifest = dict(source_manifest)
+        report_manifest["status"] = {
+            "COMPLETE": "complete",
+            "PARTIAL": "partial",
+            "FAILED": "failed",
+            "NOT_RUN": "not_run",
+        }[status]
+        if not isinstance(report_manifest.get("health"), dict):
+            report_manifest["health"] = {"overall_status": "not_run"}
+        if not isinstance(report_manifest.get("convergence"), dict):
+            report_manifest["convergence"] = {"status": "not_assessed", "max_rhat": None}
+        if not isinstance(report_manifest.get("prior"), dict):
+            spec = next(item for item in build_sensitivity_matrix() if item.scenario_id == scenario_id)
+            report_manifest["prior"] = asdict(spec.prior)
+        if not report_manifest.get("errors"):
+            report_manifest["errors"] = reasons
         scenario_results.append(
             {
-                "manifest": source_manifest,
+                "manifest": report_manifest,
                 "roi_metrics": pd.DataFrame(),
                 "predictive": pd.DataFrame(),
                 "allocation": pd.DataFrame(),
             }
         )
-        if matching_run_manifest is None and source_manifest["status"] != "failed":
-            failures.append({"scenario_id": scenario_id, "error": "Scenario run manifest is missing."})
 
-    # Preserve a representative full matrix document from any scenario run.
-    matrix_json = next(args.sensitivity_input.rglob("sensitivity_matrix.json"), None)
-    matrix_csv = next(args.sensitivity_input.rglob("sensitivity_matrix.csv"), None)
-    if matrix_json is not None:
-        shutil.copy2(matrix_json, output / "sensitivity_matrix.json")
-    if matrix_csv is not None:
-        shutil.copy2(matrix_csv, output / "sensitivity_matrix.csv")
+        convergence = source_manifest.get("convergence")
+        health = source_manifest.get("health")
+        status_record = {
+            "scenario_id": scenario_id,
+            "status": status,
+            "run_id": (execution or {}).get("run_id"),
+            "run_attempt": (execution or {}).get("run_attempt"),
+            "commit": (execution or {}).get("commit"),
+            "seed": (execution or {}).get("seed", source_manifest.get("seed")),
+            "profile": (execution or {}).get("profile", source_manifest.get("profile", source_manifest.get("sampling_profile"))),
+            "panel_sha256": (execution or {}).get("panel_sha256", source_manifest.get("panel_sha256")),
+            "health_status": health.get("overall_status") if isinstance(health, dict) else None,
+            "max_rhat": convergence.get("max_rhat") if isinstance(convergence, dict) else None,
+            "bulk_ess_min": convergence.get("bulk_ess_min") if isinstance(convergence, dict) else None,
+            "bulk_ess_status": convergence.get("bulk_ess_status") if isinstance(convergence, dict) else None,
+            "divergences": convergence.get("divergences") if isinstance(convergence, dict) else None,
+            "decision_evidence_eligible": bool(source_manifest.get("decision_evidence_eligible", False)),
+            "reason": "; ".join(reasons) if reasons else None,
+        }
+        status_records.append(status_record)
+        if status != "COMPLETE":
+            failure_register.append(status_record)
 
-    roi = _concat_csv(scenario_dirs, "channel_roi_mroi.csv")
-    predictive = _concat_csv(scenario_dirs, "predictive_accuracy.csv")
-    allocations = _concat_csv(scenario_dirs, "optimized_budget_by_channel.csv")
-    roi.to_csv(output / "sensitivity_roi_mroi.csv", index=False)
-    predictive.to_csv(output / "sensitivity_predictive_accuracy.csv", index=False)
-    allocations.to_csv(output / "sensitivity_allocations.csv", index=False)
-
-    eligible_ids = {
-        item["manifest"]["scenario_id"]
-        for item in scenario_results
-        if item["manifest"].get("decision_evidence_eligible", False)
-    }
-    eligible_roi = roi.loc[roi["scenario_id"].isin(eligible_ids)].copy() if not roi.empty else roi
-    eligible_allocations = (
-        allocations.loc[allocations["scenario_id"].isin(eligible_ids)].copy()
-        if not allocations.empty
-        else allocations
-    )
-    stability = _stability_table(eligible_roi, eligible_allocations)
-    stability.to_csv(output / "sensitivity_ranking_stability.csv", index=False)
-
-    base = run_manifests[0] if run_manifests else {}
-    provenance = base.get("panel_provenance")
-    if provenance:
-        base = dict(base)
-        base["primary_model_comparison"] = build_primary_model_comparison(
-            provenance,
-            holdout_weeks=int(base.get("holdout_weeks", args.holdout_weeks)),
-            training_end=base.get("training_end"),
-            holdout_start=base.get("holdout_start"),
-            holdout_end=base.get("holdout_end"),
-            seed=int(base.get("seed", args.seed)),
-            profile_name="standard",
-        )
+    counts = {status: sum(item["status"] == status for item in status_records) for status in PUBLIC_STATUSES}
     hashes = {
         item.get("panel_provenance", {}).get("canonical_panel_sha256")
         for item in run_manifests
-        if item.get("panel_provenance")
+        if isinstance(item.get("panel_provenance"), dict)
+        and item["panel_provenance"].get("canonical_panel_sha256")
     }
-    hash_missing = any(
-        not item.get("panel_provenance", {}).get("canonical_panel_sha256")
-        for item in run_manifests
-    )
-    paired_settings = {
+    commits = {item.get("analysis_code_commit") for item in run_manifests if item.get("analysis_code_commit")}
+    control_sets = {
         (
             item.get("profile"),
             item.get("seed"),
@@ -193,49 +549,66 @@ def main() -> int:
             item.get("training_end"),
             item.get("holdout_start"),
             item.get("holdout_end"),
+            json.dumps(item.get("sampling_settings"), sort_keys=True),
         )
         for item in run_manifests
     }
-    settings_match = (
-        len(paired_settings) == 1
-        and all(item.get("profile") == "standard" for item in run_manifests)
-        and all(item.get("seed") == args.seed for item in run_manifests)
-        and all(item.get("holdout_weeks") == args.holdout_weeks for item in run_manifests)
-    )
-    cross_sensitivity_status = (
-        "matched"
-        if len(hashes) == 1
-        and not hash_missing
-        and len(run_manifests) == len(scenario_ids)
-        and settings_match
-        else "blocked_mismatch"
-    )
-    if len(hashes) > 1:
-        cross_sensitivity_message = "Scenario artifacts do not share one canonical panel fingerprint."
-    elif len(run_manifests) != len(scenario_ids):
-        cross_sensitivity_message = "One or more scenario runs did not produce a run manifest."
-    elif hash_missing:
-        cross_sensitivity_message = "One or more scenario manifests omit the canonical panel fingerprint."
-    elif not settings_match:
-        cross_sensitivity_message = "Scenario profile, seed or holdout metadata do not match the requested standard run."
+    known_mismatch = len(hashes) > 1 or len(commits) > 1 or len(control_sets) > 1
+    if known_mismatch:
+        cross_sensitivity_status = "blocked_mismatch"
+        cross_sensitivity_message = "Scenario runs differ in panel hash, analysis commit or standard execution controls."
+    elif counts["COMPLETE"] != len(scenario_ids) or len(run_manifests) != len(scenario_ids):
+        cross_sensitivity_status = "incomplete"
+        cross_sensitivity_message = "The full seven-scenario standard evidence set is not complete and provenance-verified."
     else:
-        cross_sensitivity_message = "All seven scenarios used the same canonical panel fingerprint, standard profile, seed and holdout."
+        cross_sensitivity_status = "matched"
+        cross_sensitivity_message = "All seven scenarios share the canonical panel, source, code commit, standard sampling, seed and holdout."
 
-    status_counts = {
-        status: sum(item["manifest"].get("status") == status for item in scenario_results)
-        for status in ("complete", "partial", "failed")
-    }
-    failed_ids = {
-        item["manifest"]["scenario_id"]
-        for item in scenario_results
-        if item["manifest"].get("status") == "failed"
-    }
-    for failure in failures:
-        if failure["scenario_id"] not in failed_ids:
-            failed_ids.add(failure["scenario_id"])
-    failed_scenarios = [
-        failure for failure in failures if failure["scenario_id"] in failed_ids
-    ]
+    all_eligible = (
+        counts["COMPLETE"] == len(scenario_ids)
+        and len(eligible_ids) == len(scenario_ids)
+        and cross_sensitivity_status == "matched"
+    )
+    roi = _concat_frames(roi_frames)
+    predictive = _concat_frames(predictive_frames)
+    allocations = _concat_frames(allocation_frames)
+    roi.to_csv(output / "sensitivity_roi_mroi.csv", index=False)
+    predictive.to_csv(output / "sensitivity_predictive_accuracy.csv", index=False)
+    predictive.to_csv(output / "sensitivity_predictive_comparison.csv", index=False)
+    allocations.to_csv(output / "sensitivity_allocations.csv", index=False)
+    if all_eligible:
+        stability = _stability_table(roi, allocations)
+    else:
+        stability = pd.DataFrame()
+    stability.to_csv(output / "sensitivity_ranking_stability.csv", index=False)
+
+    base = next(
+        (item for item in run_manifests if isinstance(item.get("panel_provenance"), dict)),
+        {},
+    )
+    provenance = base.get("panel_provenance") if isinstance(base.get("panel_provenance"), dict) else None
+    primary_comparison = base.get("primary_model_comparison")
+    if not isinstance(primary_comparison, dict):
+        if provenance:
+            primary_comparison = build_primary_model_comparison(
+                provenance,
+                holdout_weeks=int(base.get("holdout_weeks", args.holdout_weeks)),
+                training_end=base.get("training_end"),
+                holdout_start=base.get("holdout_start"),
+                holdout_end=base.get("holdout_end"),
+                seed=int(base.get("seed", args.seed)),
+                profile_name="standard",
+            )
+        else:
+            primary_comparison = {
+                "status": "not_available",
+                "message": "No scenario run manifest with panel provenance was available.",
+                "checks": [],
+                "mismatches": [],
+            }
+    base = dict(base)
+    base["primary_model_comparison"] = primary_comparison
+
     manifest = {
         **base,
         "framework": "Google Meridian",
@@ -243,31 +616,27 @@ def main() -> int:
         "design": "one_factor_at_a_time",
         "profile": "standard",
         "decision_grade_sampling_profile": PROFILES["standard"].decision_grade,
+        "sampling_settings": EXPECTED_SAMPLING,
         "analysis_code_commit": args.analysis_code_commit,
-        "analysis_workflow": "account3-evidence",
+        "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
         "selected_scenarios": scenario_ids,
         "scenario_count": len(scenario_ids),
-        "completed_scenarios": status_counts["complete"],
-        "partial_scenarios": status_counts["partial"],
-        "failed_scenarios": failed_scenarios,
-        "decision_evidence_eligible_scenarios": len(eligible_ids),
-        "scenario_statuses": [
-            {
-                "scenario_id": item["manifest"]["scenario_id"],
-                "status": item["manifest"].get("status"),
-                "health": item["manifest"].get("health", {}).get("overall_status"),
-                "max_rhat": item["manifest"].get("convergence", {}).get("max_rhat"),
-                "divergences": item["manifest"].get("convergence", {}).get("divergences"),
-                "decision_evidence_eligible": item["manifest"].get("decision_evidence_eligible", False),
-                "errors": item["manifest"].get("errors", []),
-            }
-            for item in scenario_results
+        "completed_scenarios": counts["COMPLETE"],
+        "partial_scenarios": counts["PARTIAL"],
+        "failed_scenarios": [
+            {"scenario_id": item["scenario_id"], "error": item["reason"] or "Scenario failed."}
+            for item in status_records if item["status"] == "FAILED"
         ],
+        "not_run_scenarios": [item["scenario_id"] for item in status_records if item["status"] == "NOT_RUN"],
+        "decision_evidence_eligible_scenarios": len(eligible_ids) if all_eligible else 0,
+        "scenario_statuses": status_records,
         "canonical_panel_sha256": (provenance or {}).get("canonical_panel_sha256"),
         "panel_sha256": (provenance or {}).get("canonical_panel_sha256"),
         "geographies": (provenance or {}).get("geography_count"),
         "panel_start": (provenance or {}).get("panel_start"),
         "panel_end": (provenance or {}).get("panel_end"),
+        "rows": (provenance or {}).get("row_count"),
+        "geography_ids": (provenance or {}).get("geography_ids"),
         "holdout_weeks": args.holdout_weeks,
         "training_end": base.get("training_end"),
         "holdout_start": base.get("holdout_start"),
@@ -276,8 +645,9 @@ def main() -> int:
         "sensitivity_cross_run_lineage": {
             "status": cross_sensitivity_status,
             "message": cross_sensitivity_message,
-            "canonical_panel_hashes": sorted(value for value in hashes if value),
-            "scenario_manifests_found": len(run_manifests),
+            "canonical_panel_hashes": sorted(hashes),
+            "analysis_code_commits": sorted(commits),
+            "scenario_run_manifests_found": len(run_manifests),
         },
         "seed": args.seed,
     }
@@ -285,143 +655,145 @@ def main() -> int:
     falsification_output = output / "falsification"
     if args.falsification_input.exists():
         shutil.copytree(args.falsification_input, falsification_output, dirs_exist_ok=True)
-    falsification_json = falsification_output / "falsification_results.json"
-    falsification = _read_json(falsification_json) if falsification_json.exists() else None
+    falsification_path = falsification_output / "falsification_results.json"
+    falsification = _read_json(falsification_path) if falsification_path.exists() else None
     if falsification is None:
         cross_lineage = {
-            "status": "blocked_mismatch",
-            "message": "Falsification evidence artifact is missing.",
+            "status": "not_available",
+            "message": "Falsification results artifact is missing or malformed.",
+            "mismatches": [],
         }
+        diagnostic_status = "not_available"
     else:
-        falsification_provenance = falsification.get("panel_provenance") or {}
-        if falsification_provenance:
-            falsification["primary_model_comparison"] = build_primary_model_comparison(
-                falsification_provenance,
-                holdout_weeks=int(falsification.get("panel", {}).get("holdout_weeks", args.holdout_weeks)),
-                training_end=falsification.get("panel", {}).get("training_end"),
-                holdout_start=falsification.get("panel", {}).get("holdout_start"),
-                holdout_end=falsification.get("panel", {}).get("holdout_end"),
-                seed=int(falsification.get("random_seed", args.seed)),
-                profile_name=None,
-            )
-            falsification["lineage_status"] = falsification["primary_model_comparison"]["status"]
-        sensitivity_hash = manifest.get("canonical_panel_sha256")
-        falsification_hash = falsification_provenance.get("canonical_panel_sha256")
-        fields = [
-            "source_commit", "source_git_blob_sha1", "row_count", "geography_count",
-            "geography_ids", "week_count", "panel_start", "panel_end",
-        ]
-        mismatches = [
-            field for field in fields
-            if (provenance or {}).get(field) != falsification_provenance.get(field)
-        ]
-        falsification_panel = falsification.get("panel", {})
-        run_fields = {
-            "holdout_weeks": (manifest.get("holdout_weeks"), falsification_panel.get("holdout_weeks")),
-            "training_end": (manifest.get("training_end"), falsification_panel.get("training_end")),
-            "holdout_start": (manifest.get("holdout_start"), falsification_panel.get("holdout_start")),
-            "holdout_end": (manifest.get("holdout_end"), falsification_panel.get("holdout_end")),
-            "seed": (manifest.get("seed"), falsification.get("random_seed")),
-        }
-        mismatches.extend(
-            name for name, (left, right) in run_fields.items() if left != right
-        )
-        if (
-            mismatches
-            or not sensitivity_hash
-            or sensitivity_hash != falsification_hash
-            or not manifest.get("sensitivity_cross_run_lineage", {}).get("status") == "matched"
-        ):
+        falsification_provenance = falsification.get("panel_provenance")
+        if not isinstance(falsification_provenance, dict):
+            falsification_provenance = {}
+        if not provenance or cross_sensitivity_status != "matched":
             cross_lineage = {
-                "status": "blocked_mismatch",
-                "message": "Sensitivity and falsification outputs do not share identical pinned panel provenance.",
-                "mismatches": mismatches,
-                "sensitivity_panel_sha256": sensitivity_hash,
-                "falsification_panel_sha256": falsification_hash,
-            }
-        else:
-            cross_lineage = {
-                "status": "matched",
-                "message": "Sensitivity and falsification outputs share the same canonical panel SHA-256 and panel metadata.",
+                "status": "blocked_incomplete",
+                "message": "The standard sensitivity matrix is incomplete; no cross-workstream comparison is claimed.",
                 "mismatches": [],
-                "canonical_panel_sha256": sensitivity_hash,
             }
-        falsification["analysis_code_commit"] = args.analysis_code_commit
-        falsification["cross_workstream_lineage"] = cross_lineage
-        if (
-            cross_lineage["status"] == "blocked_mismatch"
-            or falsification.get("lineage_status") == "blocked_mismatch"
-        ):
-            falsification["overall_status"] = "blocked_lineage_mismatch"
         else:
-            falsification["overall_status"] = falsification.get(
-                "diagnostic_status", falsification.get("overall_status")
+            fields = (
+                "source_commit", "source_git_blob_sha1", "row_count", "geography_count",
+                "geography_ids", "week_count", "panel_start", "panel_end",
+                "canonical_panel_sha256",
             )
-        _write_json(falsification_json, falsification)
+            mismatches = [
+                field for field in fields
+                if provenance.get(field) != falsification_provenance.get(field)
+            ]
+            falsification_panel = falsification.get("panel")
+            if not isinstance(falsification_panel, dict):
+                falsification_panel = {}
+            for field, left, right in (
+                ("holdout_weeks", manifest.get("holdout_weeks"), falsification_panel.get("holdout_weeks")),
+                ("training_end", manifest.get("training_end"), falsification_panel.get("training_end")),
+                ("holdout_start", manifest.get("holdout_start"), falsification_panel.get("holdout_start")),
+                ("holdout_end", manifest.get("holdout_end"), falsification_panel.get("holdout_end")),
+                ("seed", manifest.get("seed"), falsification.get("random_seed")),
+            ):
+                if left != right:
+                    mismatches.append(field)
+            cross_lineage = {
+                "status": "blocked_mismatch" if mismatches else "matched",
+                "message": (
+                    "Sensitivity and falsification outputs share identical pinned panel provenance and execution controls."
+                    if not mismatches
+                    else "Sensitivity and falsification outputs do not share identical pinned panel provenance or execution controls."
+                ),
+                "mismatches": mismatches,
+                "sensitivity_panel_sha256": provenance.get("canonical_panel_sha256"),
+                "falsification_panel_sha256": falsification_provenance.get("canonical_panel_sha256"),
+            }
+        diagnostic_status = falsification.get("diagnostic_status") or falsification.get("overall_status") or "not_available"
+
+    _write_json(
+        output / "falsification_lineage_assessment.json",
+        {
+            "observed_diagnostic_status": diagnostic_status,
+            "raw_overall_status": falsification.get("overall_status") if falsification else None,
+            "cross_workstream_lineage": cross_lineage,
+            "raw_falsification_file_preserved": bool(falsification),
+            "interpretation": (
+                "A significant future-media lead relationship is compatible with reverse targeting, "
+                "anticipatory demand or omitted temporal confounding. It does not independently prove "
+                "or disprove causal validity. The diagnostic result and alpha are preserved unchanged."
+            ),
+        },
+    )
 
     manifest["cross_workstream_lineage"] = cross_lineage
-    manifest["primary_model_comparison"] = base.get("primary_model_comparison")
-    primary_status = (manifest.get("primary_model_comparison") or {}).get("status")
-    if cross_lineage["status"] == "blocked_mismatch" or primary_status == "blocked_mismatch":
-        manifest["evidence_integration_status"] = "blocked_lineage_mismatch"
-    elif primary_status == "warning_primary_hash_unavailable":
-        manifest["evidence_integration_status"] = "warning_primary_hash_unavailable"
-    else:
-        manifest["evidence_integration_status"] = "ready_for_review"
-
+    manifest["primary_model_comparison"] = primary_comparison
+    manifest["evidence_integration_status"] = (
+        "ready_for_review"
+        if cross_lineage.get("status") == "matched" and cross_sensitivity_status == "matched"
+        else "blocked_incomplete_or_mismatched"
+    )
     _write_json(output / "sensitivity_run_manifest.json", manifest)
     _write_analysis_report(output, manifest, scenario_results, stability)
+    _append_report(
+        output / "sensitivity_report.md",
+        "\n## Not-run scenarios\n\n"
+        + (
+            "\n".join(f"- {item['scenario_id']}: {item['reason']}" for item in status_records if item["status"] == "NOT_RUN")
+            if counts["NOT_RUN"] else "- None."
+        )
+        + "\n",
+    )
+    _write_json(output / "scenario_statuses.json", status_records)
+    _write_json(output / "scenario_failure_register.json", failure_register)
+    _write_json(output / "scenario_execution_log.json", status_records)
 
-    report = [
+    report_lines = [
         "# Account 3 robustness, sensitivity and falsification evidence",
         "",
-        f"- Analysis code commit: `{args.analysis_code_commit}`",
-        "- Pinned data source: Google Meridian simulated panel",
-        f"- Canonical panel SHA-256: `{manifest.get('canonical_panel_sha256')}`",
-        f"- Source commit: `{(provenance or {}).get('source_commit')}`",
-        f"- Source Git blob SHA-1: `{(provenance or {}).get('source_git_blob_sha1')}`",
-        f"- Cross-workstream lineage: **{cross_lineage['status']}** — {cross_lineage['message']}",
-        f"- Primary reference comparison: **{(manifest.get('primary_model_comparison') or {}).get('status', 'not available')}**",
-        f"- Sensitivity scenarios: **{status_counts['complete']} complete, {status_counts['partial']} partial, {status_counts['failed']} failed**",
-        f"- Decision-evidence-eligible scenarios: **{len(eligible_ids)} of 7**",
+        f"- Analysis code commit: {args.analysis_code_commit}",
+        f"- Workflow run ID: {os.environ.get('GITHUB_RUN_ID', 'local / unavailable')}",
+        f"- Standard scenarios COMPLETE / PARTIAL / FAILED / NOT_RUN: {counts['COMPLETE']} / {counts['PARTIAL']} / {counts['FAILED']} / {counts['NOT_RUN']}",
+        f"- Sensitivity provenance: {cross_sensitivity_status} — {cross_sensitivity_message}",
+        f"- Cross-workstream lineage: {cross_lineage.get('status')}",
+        f"- Model-health and convergence-eligible scenarios: {len(eligible_ids)} of 7; stability gate: {'OPEN' if all_eligible else 'WITHHELD'}",
+        f"- Pinned panel SHA-256: {(provenance or {}).get('canonical_panel_sha256', 'not available')}",
+        f"- Panel: {(provenance or {}).get('row_count', 'not available')} rows; {(provenance or {}).get('geography_count', 'not available')} geographies; {(provenance or {}).get('week_count', 'not available')} weeks",
+        f"- Holdout: {manifest.get('training_end')} training end; {manifest.get('holdout_start')} to {manifest.get('holdout_end')}",
         "",
-        "## Sensitivity summary",
+        "## Scenario execution register",
         "",
-        "See `sensitivity_report.md`, `sensitivity_run_manifest.json` and per-scenario outputs under `scenarios/`.",
-        "",
-        "## Falsification summary",
-        "",
+        "| Scenario | Status | Run ID | Commit | Health | Max R-hat | Min bulk ESS | Divergences | Eligible | Reason |",
+        "|---|---|---|---|---|---:|---:|---:|---|---|",
     ]
-    if falsification is None:
-        report.append("Falsification output is missing; integration is blocked.")
-    else:
-        report.extend([
-            f"- Overall status: **{falsification.get('overall_status')}**",
-            f"- Future-media lead test: **{falsification.get('future_media_lead_test', {}).get('status')}**",
-            f"- Circular-shift placebo: **{falsification.get('temporal_circular_shift_placebo', {}).get('status')}**",
-            f"- Placebo reps / seed / carryover: **{falsification.get('placebo_replication_count_requested')} / {falsification.get('random_seed')} / {falsification.get('carryover_horizon_weeks')} weeks**",
+    for item in status_records:
+        report_lines.append(
+            "| {scenario_id} | {status} | {run_id} | {commit} | {health_status} | {max_rhat} | "
+            "{bulk_ess_min} | {divergences} | {decision_evidence_eligible} | {reason} |".format(
+                **{key: str(value if value is not None else "—").replace("|", "/") for key, value in item.items()}
+            )
+        )
+    report_lines.extend(
+        [
             "",
-            "See `falsification_report.md` and the lead/placebo CSV files.",
-        ])
-    report.extend([
-        "",
-        "## Interpretation",
-        "",
-        "This diagnostic suite does not establish causal validity. Holdout metrics are context, not a model-selection objective. Model health, convergence, prior-to-posterior learning, uncertainty and allocation stability must be considered together.",
-        "",
-    ])
-    (output / "account3_evidence_report.md").write_text("\n".join(report), encoding="utf-8")
-    primary_status = (manifest.get("primary_model_comparison") or {}).get("status")
-    sensitivity_status = manifest.get("sensitivity_cross_run_lineage", {}).get("status")
-    return (
-        0
-        if cross_lineage["status"] == "matched"
-        and sensitivity_status == "matched"
-        and primary_status != "blocked_mismatch"
-        and status_counts["failed"] == 0
-        and status_counts["partial"] == 0
-        else 1
+            "## Falsification evidence",
+            "",
+            f"- Observed diagnostic status: {diagnostic_status}",
+            f"- Raw overall status: {falsification.get('overall_status') if falsification else 'not available'}",
+            "- The original falsification_results.json and falsification_report.md are copied without editing their p-values, alpha or warning status.",
+            "- A significant future-media lead relationship can indicate reverse targeting, anticipatory demand or omitted temporal confounding. It does not independently prove or disprove causal validity.",
+            "",
+            "## Interpretation limits",
+            "",
+            "- Standard model artifacts are aggregated only after schema and provenance checks.",
+            "- ROI/mROI, allocation and predictive CSVs contain only validated COMPLETE scenarios.",
+            "- Channel stability classifications are withheld unless all seven standard scenarios are COMPLETE, compatible and decision-evidence eligible.",
+            "- Missing or interrupted scenarios are not zero ROI, convergence failures or completed fits.",
+            "- See scenario_failure_register.json, scenario_execution_log.json and falsification_lineage_assessment.json for the machine-readable register.",
+            "",
+        ]
     )
+    (output / "account3_evidence_report.md").write_text("\n".join(report_lines), encoding="utf-8")
+
+    return 0 if counts["COMPLETE"] == len(scenario_ids) and cross_sensitivity_status == "matched" else 1
 
 
 if __name__ == "__main__":
