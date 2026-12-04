@@ -46,6 +46,7 @@ def _seed_geo_source(root: Path, *, kind: str) -> None:
         manifest["analysis_code_revision"] = "revision-c"
         _write_json(root / "geo_validation_manifest.json", manifest)
         _write_json(root / "geo_convergence_diagnostics.json", {"status": "partially_available"})
+        _write_json(root / "geo_sampler_evidence.json", {"inference_data_sha256": "same"})
         (root / "geo_convergence_parameter_diagnostics.csv").write_text("parameter\nrhat\n")
     else:
         _write_json(root / "geo_validation_manifest.json", manifest)
@@ -134,6 +135,32 @@ def test_prepare_review_inputs_rejects_geo_posterior_mismatch(tmp_path: Path) ->
     _write_json(falsification / "falsification_results.json", {"overall_status": "warning"})
 
     with pytest.raises(ValueError, match="different posterior exports"):
+        prepare_review_inputs(
+            model_source=model,
+            geo_predictive_source=predictive,
+            geo_health_source=health,
+            geo_diagnostics_source=diagnostics,
+            identifiability_source=identifiability,
+            falsification_source=falsification,
+            output_root=tmp_path / "prepared",
+        )
+
+ 
+def test_prepare_review_inputs_rejects_diagnostics_posterior_mismatch(tmp_path: Path) -> None:
+    model = tmp_path / "model-source"
+    _write_json(model / "run_manifest.json", {"meridian": {"profile": "standard"}})
+    predictive = tmp_path / "geo-predictive"
+    health = tmp_path / "geo-health"
+    diagnostics = tmp_path / "geo-diagnostics"
+    _seed_geo_source(predictive, kind="predictive")
+    _seed_geo_source(health, kind="health")
+    _seed_geo_source(diagnostics, kind="diagnostics")
+    _write_json(diagnostics / "geo_sampler_evidence.json", {"inference_data_sha256": "different"})
+    identifiability = tmp_path / "identifiability"
+    _write_json(identifiability / "identifiability_assessment.json", {"status": "review_required"})
+    falsification = tmp_path / "falsification"
+    _write_json(falsification / "falsification_results.json", {"overall_status": "warning"})
+    with pytest.raises(ValueError, match="same posterior export"):
         prepare_review_inputs(
             model_source=model,
             geo_predictive_source=predictive,

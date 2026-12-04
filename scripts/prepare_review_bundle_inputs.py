@@ -127,11 +127,21 @@ def prepare_review_inputs(
     # separate analyses, but all refer to this exact posterior export.
     predictive_sampler = _read_json(sampler_file)
     health_sampler_file = _find_file(sources["geo_health"], "geo_sampler_evidence.json")
+    diagnostics_sampler_file = _find_file(
+        sources["geo_diagnostics"], "geo_sampler_evidence.json"
+    )
     health_sampler = _read_json(health_sampler_file)
-    if predictive_sampler.get("inference_data_sha256") != health_sampler.get(
-        "inference_data_sha256"
-    ):
-        raise ValueError("Geographic health and predictive artifacts reference different posterior exports.")
+    diagnostics_sampler = _read_json(diagnostics_sampler_file)
+    posterior_hashes = {
+        predictive_sampler.get("inference_data_sha256"),
+        health_sampler.get("inference_data_sha256"),
+        diagnostics_sampler.get("inference_data_sha256"),
+    }
+    if None in posterior_hashes or len(posterior_hashes) != 1:
+        raise ValueError(
+            "Geographic predictive, health and convergence artifacts do not all "
+            "reference the same posterior export."
+        )
 
     geo_output = output / "geo_validation"
     geo_output.mkdir(parents=True)
@@ -155,6 +165,7 @@ def prepare_review_inputs(
         geo_output / "geo_convergence_parameter_diagnostics.csv",
     )
     _copy_file(health_sampler_file, geo_output / "geo_health_sampler_evidence.json")
+    _copy_file(diagnostics_sampler_file, geo_output / "geo_diagnostics_sampler_evidence.json")
 
     report_path = geo_output / "geographic_validation_report.json"
     report = _read_json(report_path)
