@@ -14,6 +14,13 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from mmm_decision_lab.config import (
+    DATASET_URL,
+    PROFILES,
+    SOURCE_COMMIT,
+    SOURCE_GIT_BLOB_SHA1,
+)
+
 _FATAL_DATA_CHECKS = (
     "required_schema",
     "unique_geo_week",
@@ -34,17 +41,27 @@ _RHAT_EVIDENCE_FILES = (
     "posterior_diagnostics.json",
     "rhat_plot_unavailable.json",
 )
+_PRIMARY_MODEL_FILES = (
+    "data_profile.json",
+    "meridian_model.binpb",
+    "model_health.html",
+    "analyzer_summary_metrics.csv",
+    "channel_summary.csv",
+)
+_MODEL_INVENTORY_FILES = (
+    "meridian_model.binpb",
+    "model_health.html",
+    "analyzer_summary_metrics.csv",
+    "channel_summary.csv",
+)
 _SENSITIVITY_FILES = (
     "sensitivity_run_manifest.json",
-    "sensitivity_report.md",
+    "scenario_statuses.json",
+    "scenario_failure_register.json",
     "sensitivity_roi_mroi.csv",
     "sensitivity_allocations.csv",
     "sensitivity_predictive_accuracy.csv",
     "sensitivity_ranking_stability.csv",
-    "sensitivity_report.json",
-    "sensitivity_summary.json",
-    "sensitivity_summary.csv",
-    "sensitivity_results.csv",
 )
 
 
@@ -60,14 +77,163 @@ def _read_json(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return value, None
 
 
-def _read_csv_header(path: Path) -> list[str] | None:
+def _read_csv_records(path: Path) -> tuple[list[str], list[dict[str, str]]] | None:
+    """Read a CSV only when it has a valid header; preserve rows for evidence checks."""
     if not path.is_file():
         return None
     try:
         with path.open("r", newline="", encoding="utf-8-sig") as handle:
-            return next(csv.reader(handle), [])
+            reader = csv.DictReader(handle)
+            if not reader.fieldnames:
+                return None
+            return list(reader.fieldnames), list(reader)
     except (OSError, csv.Error):
         return None
+
+
+def _csv_has_data(path: Path, *, require_numeric: bool = False) -> bool:
+    """Return True only for a readable CSV with a header and at least one data row."""
+    parsed = _read_csv_records(path)
+    if parsed is None:
+        return False
+    _, rows = parsed
+    if not rows:
+        return False
+    if not require_numeric:
+        return True
+    saw_numeric = False
+    for row in rows:
+        for raw_value in row.values():
+            if raw_value in (None, ""):
+                continue
+            try:
+                numeric_value = float(raw_value)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(numeric_value):
+                return False
+            saw_numeric = True
+    return saw_numeric
+
+
+def _posterior_diagnostics(root: Path) -> tuple[str, str, list[str], dict[str, Any]]:
+    """Validate the saved numeric posterior diagnostics without re-running MCMC."""
+    diagnostics, diagnostics_error = _read_json(root / "posterior_diagnostics.json")
+    rhat_table = _read_csv_records(root / "rhat_by_parameter.csv")
+    evidence = [
+        name
+        for name in ("posterior_diagnostics.json", "rhat_by_parameter.csv")
+        if (root / name).is_file()
+    ]
+    if diagnostics is None or rhat_table is None:
+        missing = []
+        if diagnostics is None:
+            missing.append(f"posterior_diagnostics.json ({diagnostics_error})")
+        if rhat_table is None:
+            missing.append("rhat_by_parameter.csv (missing or unreadable)")
+        return (
+            "NOT_ASSESSED",
+            "Structured posterior diagnostics are incomplete: " + "; ".join(missing) + ".",
+            evidence,
+            {},
+        )
+
+    fields, rows = rhat_table
+    required_columns = {"r_hat", "ess_bulk"}
+    if not rows or not required_columns.issubset(set(fields)):
+        return (
+            "NOT_ASSESSED",
+            "R-hat/ESS export has no parameter rows or omits required r_hat / ess_bulk columns.",
+            evidence,
+            {"columns": fields, "rows": len(rows)},
+        )
+
+    rhat_values: list[float] = []
+    ess_values: list[float] = []
+    try:
+        for row in rows:
+            rhat = float(row["r_hat"])
+            ess = float(row["ess_bulk"])
+            if not math.isfinite(rhat) or not math.isfinite(ess) or rhat <= 0 or ess <= 0:
+                raise ValueError("R-hat and bulk ESS values must be finite and positive")
+            rhat_values.append(rhat)
+            ess_values.append(ess)
+        max_rhat = float(diagnostics["max_r_hat"])
+        over_1_01 = int(diagnostics["parameters_r_hat_over_1_01"])
+        divergence_count = int(diagnostics["divergence_count"])
+        divergence_rate = float(diagnostics["divergence_rate"])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        return (
+            "NOT_ASSESSED",
+            f"Posterior diagnostics contain missing or invalid numeric fields: {exc}.",
+            evidence,
+            {},
+        )
+
+    table_max_rhat = max(rhat_values)
+    table_over_1_01 = sum(value > 1.01 for value in rhat_values)
+    if (
+        not math.isfinite(max_rhat)
+        or max_rhat <= 0
+        or not math.isfinite(divergence_rate)
+        or not 0.0 <= divergence_rate <= 1.0
+        or divergence_count < 0
+        or over_1_01 < 0
+    ):
+        return (
+            "NOT_ASSESSED",
+            "Posterior diagnostics contain invalid summary statistics.",
+            evidence,
+            {},
+        )
+
+    details = {
+        "max_r_hat": max_rhat,
+        "rhat_table_max": table_max_rhat,
+        "parameters_r_hat_over_1_01": over_1_01,
+        "rhat_table_parameters_over_1_01": table_over_1_01,
+        "bulk_ess_min": min(ess_values),
+        "divergence_count": divergence_count,
+        "divergence_rate": divergence_rate,
+        "parameter_count": len(rows),
+    }
+    if not math.isclose(max_rhat, table_max_rhat, rel_tol=1e-5, abs_tol=1e-6):
+        return (
+            "FAIL",
+            "posterior_diagnostics.json max_r_hat conflicts with rhat_by_parameter.csv.",
+            evidence,
+            details,
+        )
+    if over_1_01 != table_over_1_01:
+        return (
+            "FAIL",
+            "posterior_diagnostics.json R-hat threshold count conflicts with rhat_by_parameter.csv.",
+            evidence,
+            details,
+        )
+    if max_rhat > 1.01 or over_1_01 > 0:
+        return (
+            "FAIL",
+            f"Posterior convergence check failed: max R-hat={max_rhat:.5f}; "
+            f"parameters above 1.01={over_1_01}.",
+            evidence,
+            details,
+        )
+    if divergence_count > 0 or divergence_rate > 0:
+        return (
+            "WARNING",
+            f"R-hat and bulk ESS exports are internally consistent, but {divergence_count} "
+            f"divergences ({divergence_rate:.4%}) require analyst review.",
+            evidence,
+            details,
+        )
+    return (
+        "PASS",
+        f"Numeric posterior diagnostics are internally consistent; max R-hat={max_rhat:.5f}, "
+        f"minimum bulk ESS={min(ess_values):.1f}, divergences=0.",
+        evidence,
+        details,
+    )
 
 
 def _gate(
@@ -130,8 +296,8 @@ def _write_summary(path: Path, assessment: dict[str, Any]) -> None:
         f"- Real-campaign decision use: **{assessment['decision_use_status']}**",
         f"- Dataset scope: {assessment['dataset_scope']}",
         "",
-        "This assessment checks the presence and consistency of run evidence. It does "
-        "not replace statistical review, causal identification, or business approval.",
+        "This assessment checks evidence completeness and internal consistency. It does not "
+        "replace statistical review, causal identification, experiment calibration or business approval.",
         "",
         "## Evidence gates",
         "",
@@ -141,39 +307,69 @@ def _write_summary(path: Path, assessment: dict[str, Any]) -> None:
     for item in assessment["gates"]:
         summary = item["summary"].replace("|", "\\|").replace("\n", " ")
         lines.append(f"| {item['name']} | {item['status']} | {summary} |")
-    lines.extend(["", "## Findings", ""])
+    lines.extend(
+        [
+            "",
+            "## Findings register",
+            "",
+            f"Total findings: **{len(assessment['findings'])}**; "
+            f"unresolved HIGH/CRITICAL findings: **{sum(item['severity'] in {'HIGH', 'CRITICAL'} and item['status'] != 'CLOSED' for item in assessment['findings'])}**.",
+            "",
+        ]
+    )
     if not assessment["findings"]:
         lines.append("No automated findings were generated; independent review is still required.")
     else:
         lines.extend(
             [
-                "| ID | Severity | Finding | Evidence | Recommendation |",
-                "|---|---|---|---|---|",
+                "| ID | Severity | Category | Finding | Evidence reference | Impact | Recommended remediation | Status |",
+                "|---|---|---|---|---|---|---|---|",
             ]
         )
         for item in assessment["findings"]:
             values = [
-                item["id"],
-                item["severity"],
-                item["title"],
-                item["evidence"],
-                item["recommendation"],
+                item["id"], item["severity"], item["category"], item["title"],
+                item["evidence"], item["impact"], item["recommendation"], item["status"],
             ]
-            lines.append("| " + " | ".join(v.replace("|", "\\|") for v in values) + " |")
+            lines.append(
+                "| " + " | ".join(
+                    str(value).replace("|", "\\|").replace("\n", " ")
+                    for value in values
+                ) + " |"
+            )
     lines.extend(
         [
             "",
             "## Mandatory interpretation limits",
             "",
             "- The supplied marketing panel is simulated, not a real advertiser dataset.",
-            "- No lift-test or randomized experiment evidence is supplied.",
+            "- No lift-test or randomized experiment evidence is supplied; calibration is not claimed.",
             "- Predictive performance is not proof of causal media effectiveness.",
             "- Smoke sampling is plumbing evidence, not decision-grade model evidence.",
             "- Budget optimization is a model-conditional scenario, not a guaranteed outcome.",
+            "- A complete technical evidence bundle does not approve real campaign use.",
             "",
         ]
     )
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def _validate_findings(findings: list[dict[str, str]]) -> None:
+    """Reject malformed or colliding findings before any register/report is emitted."""
+    required = {
+        "id", "severity", "evidence", "title", "impact", "recommendation", "status"
+    }
+    valid_severities = {"CRITICAL", "HIGH", "MODERATE", "LOW", "INFO"}
+    identifiers: set[str] = set()
+    for finding in findings:
+        missing = [key for key in required if not str(finding.get(key, "")).strip()]
+        if missing:
+            raise ValueError(f"Governance finding is missing required fields: {missing}")
+        if finding["id"] in identifiers:
+            raise ValueError(f"Duplicate governance finding identifier: {finding['id']}")
+        identifiers.add(finding["id"])
+        if finding["severity"] not in valid_severities:
+            raise ValueError(f"Unsupported governance finding severity: {finding['severity']}")
 
 
 def assess_run(
@@ -274,12 +470,12 @@ def assess_run(
                 "Inspect the affected channel and document whether it should remain in the model.",
             )
 
-    # Immutable provenance is only considered present when the run manifest records it.
-    provenance_fields = (
-        "dataset_url",
-        "dataset_source_commit",
-        "dataset_git_blob_sha1",
-    )
+    # Dataset provenance must match the pinned source, not merely contain plausible-looking strings.
+    provenance_fields = {
+        "dataset_url": DATASET_URL,
+        "dataset_source_commit": SOURCE_COMMIT,
+        "dataset_git_blob_sha1": SOURCE_GIT_BLOB_SHA1,
+    }
     if manifest is None:
         gates.append(
             _gate(
@@ -288,31 +484,167 @@ def assess_run(
                 f"Run manifest unavailable: {manifest_error}.",
             )
         )
+        _finding(
+            findings, "GOV-010", "HIGH", "Provenance",
+            "Pinned dataset provenance is unavailable", str(manifest_error),
+            "The source panel cannot be independently tied to the project's immutable data reference.",
+            "Restore run_manifest.json and record the exact pinned source URL, commit and Git blob SHA-1.",
+        )
     else:
         absent = [field for field in provenance_fields if not manifest.get(field)]
-        gates.append(
-            _gate(
-                "dataset_provenance",
-                "NOT_ASSESSED" if absent else "PASS",
-                (
-                    f"Provenance fields missing from run manifest: {absent}."
-                    if absent
-                    else "Dataset URL, immutable source commit and Git blob hash are recorded."
-                ),
-                ["run_manifest.json"],
+        mismatched = [
+            field for field, expected in provenance_fields.items()
+            if manifest.get(field) and manifest.get(field) != expected
+        ]
+        if mismatched:
+            gates.append(
+                _gate(
+                    "dataset_provenance",
+                    "FAIL",
+                    f"Run manifest provenance conflicts with the pinned dataset reference: {mismatched}.",
+                    ["run_manifest.json"],
+                )
             )
-        )
-        if absent:
             _finding(
-                findings,
-                "GOV-001",
-                "MODERATE",
-                "Provenance",
+                findings, "GOV-010", "CRITICAL", "Provenance",
+                "Dataset provenance conflicts with the pinned source",
+                ", ".join(f"{field}: {manifest.get(field)!r}" for field in mismatched),
+                "The model run may have been fitted to a different or unverifiable dataset.",
+                "Rebuild the run evidence from the pinned Google Meridian panel and verify its immutable commit and Git blob SHA-1.",
+            )
+        elif absent:
+            gates.append(
+                _gate(
+                    "dataset_provenance",
+                    "NOT_ASSESSED",
+                    f"Pinned provenance fields are missing from run_manifest.json: {absent}.",
+                    ["run_manifest.json"],
+                )
+            )
+            _finding(
+                findings, "GOV-010", "HIGH", "Provenance",
                 "Dataset provenance is incomplete",
                 ", ".join(absent),
-                "The exact data source cannot be fully reproduced from the run record.",
-                "Preserve the source URL, immutable revision and content hash in the run manifest.",
+                "The exact data source cannot be independently reproduced from the run record.",
+                "Preserve the source URL, immutable source commit and exact Git blob hash in run_manifest.json.",
             )
+        else:
+            gates.append(
+                _gate(
+                    "dataset_provenance",
+                    "PASS",
+                    "Dataset URL, immutable source commit and Git blob SHA-1 exactly match the pinned project source.",
+                    ["run_manifest.json"],
+                )
+            )
+
+    # Primary model artifacts are required evidence, not optional presentation files.
+    missing_primary = [
+        name for name in _PRIMARY_MODEL_FILES
+        if not (root / name).is_file() or (root / name).stat().st_size == 0
+    ]
+    profile, profile_error = _read_json(root / "data_profile.json")
+    if missing_primary:
+        gates.append(
+            _gate(
+                "primary_model_artifacts",
+                "NOT_ASSESSED",
+                f"Primary model artifacts are absent, empty or unreadable: {missing_primary}.",
+                [name for name in _PRIMARY_MODEL_FILES if (root / name).is_file()],
+            )
+        )
+        _finding(
+            findings, "GOV-016", "HIGH", "Primary model evidence",
+            "Primary Meridian model artifacts are incomplete",
+            ", ".join(missing_primary),
+            "The fitted model, model-health card, channel summary or core model exports cannot be independently inspected.",
+            "Restore the missing non-empty artifacts from the same immutable model run and rerun the saved-evidence review.",
+        )
+    elif profile is None:
+        gates.append(
+            _gate(
+                "primary_model_artifacts",
+                "NOT_ASSESSED",
+                f"data_profile.json is not a readable JSON object: {profile_error}.",
+                ["data_profile.json"],
+            )
+        )
+        _finding(
+            findings, "GOV-016", "HIGH", "Primary model evidence",
+            "Primary model data profile is unreadable",
+            str(profile_error),
+            "Panel dimensions and time bounds cannot be compared with the model manifest.",
+            "Regenerate data_profile.json from the pinned panel and preserve it beside the model artifacts.",
+        )
+    else:
+        gates.append(
+            _gate(
+                "primary_model_artifacts",
+                "PASS",
+                "The serialized Meridian model, profile, model-health card, channel summary and analyzer metrics are present and non-empty.",
+                list(_PRIMARY_MODEL_FILES),
+            )
+        )
+
+    # Check consistency between the run-level manifest, data profile and model inventory.
+    consistency_errors: list[str] = []
+    if manifest is None or profile is None:
+        consistency_errors.append("run_manifest.json or data_profile.json is unavailable.")
+    else:
+        dimensions = ("rows", "geographies", "weeks", "start_date", "end_date")
+        for field in dimensions:
+            if profile.get(field) in (None, ""):
+                consistency_errors.append(f"data_profile.json omits {field}.")
+        if manifest.get("dataset_rows") is None or profile.get("rows") is None:
+            consistency_errors.append("Dataset row count is missing from the run manifest or data profile.")
+        elif manifest.get("dataset_rows") != profile.get("rows"):
+            consistency_errors.append("run_manifest dataset_rows conflicts with data_profile.json rows.")
+        manifest_profile = manifest.get("data_profile")
+        if not isinstance(manifest_profile, dict):
+            consistency_errors.append("run_manifest.json has no data_profile object.")
+        else:
+            for field in dimensions:
+                if field in profile and manifest_profile.get(field) != profile.get(field):
+                    consistency_errors.append(f"run_manifest data_profile {field} conflicts with data_profile.json.")
+        quality_profile, _ = _read_json(root / "data_quality.json")
+        if isinstance(quality_profile, dict):
+            for field in dimensions:
+                if field in quality_profile and field in profile and quality_profile.get(field) != profile.get(field):
+                    consistency_errors.append(f"data_quality.json {field} conflicts with data_profile.json.")
+        meridian_manifest = manifest.get("meridian")
+        if not isinstance(meridian_manifest, dict):
+            consistency_errors.append("run_manifest.json has no Meridian model manifest.")
+        else:
+            inventory = meridian_manifest.get("artifacts")
+            if not isinstance(inventory, list):
+                consistency_errors.append("Meridian manifest artifact inventory is missing or malformed.")
+            else:
+                absent_inventory = [name for name in _MODEL_INVENTORY_FILES if name not in inventory]
+                if absent_inventory:
+                    consistency_errors.append(
+                        "Meridian manifest artifact inventory omits required files: "
+                        + ", ".join(absent_inventory)
+                    )
+    gates.append(
+        _gate(
+            "manifest_consistency",
+            "FAIL" if consistency_errors else "PASS",
+            (
+                "Model manifest, data profile, data-quality dimensions and artifact inventory are consistent."
+                if not consistency_errors
+                else "Model manifest consistency checks failed: " + "; ".join(consistency_errors)
+            ),
+            ["run_manifest.json", "data_profile.json", "data_quality.json"],
+        )
+    )
+    if consistency_errors:
+        _finding(
+            findings, "GOV-018", "CRITICAL", "Manifest integrity",
+            "Model and dataset manifests are missing or inconsistent",
+            "; ".join(consistency_errors),
+            "Conflicting run identity or panel metadata can attach valid-looking outputs to the wrong model/data run.",
+            "Recreate the complete evidence bundle from one run; align manifest dimensions and model artifact inventory before review.",
+        )
 
     # Benchmark metrics: existence is not interpreted as acceptable performance.
     if baseline is None:
@@ -420,25 +752,37 @@ def assess_run(
             )
         )
 
-    # Sampling profile must be standard before even considering decision-grade diagnostics.
+    # A profile label alone is insufficient: verify the actual standard sampling settings.
     if isinstance(meridian, dict) and meridian:
-        profile = str(meridian.get("profile", "")).lower()
+        profile_name = str(meridian.get("profile", "")).lower()
         decision_grade = meridian.get("decision_grade_sampling_profile") is True
-        if profile == "standard" and decision_grade:
+        expected_sampling = {
+            "chains": PROFILES["standard"].chains,
+            "adapt_draws_per_chain": PROFILES["standard"].adapt,
+            "burnin_draws_per_chain": PROFILES["standard"].burnin,
+            "kept_draws_per_chain": PROFILES["standard"].draws,
+            "prior_draws": PROFILES["standard"].prior_draws,
+        }
+        sampling_mismatches = [
+            f"{key}={meridian.get(key)!r} (expected {expected})"
+            for key, expected in expected_sampling.items()
+            if meridian.get(key) != expected
+        ]
+        if profile_name == "standard" and decision_grade and not sampling_mismatches:
             gates.append(
                 _gate(
                     "meridian_sampling",
                     "PASS",
-                    "The run manifest records the standard sampling profile; convergence still requires review.",
+                    "The manifest records the complete standard profile (4 chains, 1000 adapt, 500 burn-in, 1000 kept draws/chain and 500 prior draws); convergence is assessed separately.",
                     ["run_manifest.json"],
                 )
             )
-        elif profile == "smoke" or not decision_grade:
+        elif profile_name == "smoke" or not decision_grade:
             gates.append(
                 _gate(
                     "meridian_sampling",
                     "WARNING",
-                    "Only smoke or otherwise non-decision-grade sampling is recorded.",
+                    "The saved run is smoke or otherwise explicitly non-decision-grade.",
                     ["run_manifest.json"],
                 )
             )
@@ -448,9 +792,29 @@ def assess_run(
                 "HIGH",
                 "Bayesian estimation",
                 "The Meridian run is not decision-grade",
-                f"profile={profile or 'unknown'}, decision_grade_sampling_profile={decision_grade}",
+                f"profile={profile_name or 'unknown'}, decision_grade_sampling_profile={decision_grade}",
                 "Short sampling may not adequately explore the posterior and must not support channel or budget recommendations.",
-                "Complete the standard profile and review convergence, health and posterior diagnostics.",
+                "Complete the standard sampling profile and review convergence, health and posterior diagnostics.",
+            )
+        elif sampling_mismatches:
+            gates.append(
+                _gate(
+                    "meridian_sampling",
+                    "FAIL",
+                    "The run is labelled standard but one or more sampling settings conflict with the standard profile: "
+                    + "; ".join(sampling_mismatches),
+                    ["run_manifest.json"],
+                )
+            )
+            _finding(
+                findings,
+                "GOV-004",
+                "HIGH",
+                "Bayesian estimation",
+                "The claimed standard sampling profile is inconsistent",
+                "; ".join(sampling_mismatches),
+                "A mislabeled or altered sampling profile can make posterior diagnostics incomparable and unsuitable for independent review.",
+                "Rerun or document the exact approved standard profile; do not label reduced sampling as standard.",
             )
         else:
             gates.append(
@@ -561,67 +925,117 @@ def assess_run(
                 )
             )
 
+    posterior_status, posterior_summary, posterior_evidence, posterior_details = _posterior_diagnostics(root)
+    gates.append(
+        _gate(
+            "posterior_diagnostics",
+            posterior_status,
+            posterior_summary,
+            posterior_evidence,
+        )
+    )
+    if posterior_status != "PASS":
+        severity = "HIGH" if posterior_status in {"FAIL", "NOT_ASSESSED"} else "MODERATE"
+        _finding(
+            findings,
+            "GOV-014" if posterior_status == "NOT_ASSESSED" else "GOV-012",
+            severity,
+            "Posterior diagnostics",
+            "Posterior convergence evidence is incomplete or requires remediation",
+            posterior_summary,
+            "Unverified or failed convergence undermines the reliability of posterior estimates and downstream ROI/allocation summaries.",
+            "Preserve numeric R-hat and bulk ESS exports, reconcile them with posterior_diagnostics.json, and resolve convergence warnings before interpretation.",
+        )
+
     diagnostic_present = [name for name in _DIAGNOSTIC_FILES if (root / name).is_file()]
     rhat_present = [name for name in _RHAT_EVIDENCE_FILES if (root / name).is_file()]
-    accuracy_file = next(
+    if len(diagnostic_present) == len(_DIAGNOSTIC_FILES) and rhat_present:
+        gates.append(
+            _gate(
+                "diagnostic_artifacts",
+                "PASS",
+                "Prior/posterior and model-fit diagnostic artifacts are present; numeric convergence is assessed in posterior_diagnostics.",
+                [*diagnostic_present, *rhat_present],
+            )
+        )
+    else:
+        missing = [name for name in _DIAGNOSTIC_FILES if name not in diagnostic_present]
+        if not rhat_present:
+            missing.append("R-hat plot or numeric posterior diagnostic exports")
+        gates.append(
+            _gate(
+                "diagnostic_artifacts",
+                "NOT_ASSESSED",
+                f"Required model diagnostic artifacts are missing: {missing}.",
+            )
+        )
+
+    predictive_file = next(
         (
-            name
+            root / name
             for name in ("predictive_accuracy.csv", "analyzer_predictive_accuracy.csv")
             if (root / name).is_file()
         ),
         None,
     )
-    if len(diagnostic_present) == len(_DIAGNOSTIC_FILES) and rhat_present and accuracy_file:
-        gates.append(
-            _gate(
-                "diagnostic_artifacts",
-                "PASS",
-                "Core model-fit, prior/posterior, R-hat and predictive-accuracy artifacts are present; diagnostic values still require independent interpretation.",
-                [*diagnostic_present, *rhat_present, accuracy_file],
-            )
+    if predictive_file is None:
+        predictive_status = "NOT_ASSESSED"
+        predictive_summary = "Predictive accuracy metrics are missing."
+        predictive_evidence: list[str] = []
+    elif not _csv_has_data(predictive_file, require_numeric=True):
+        predictive_status = "FAIL"
+        predictive_summary = (
+            f"{predictive_file.name} is empty, malformed or contains no finite numeric metric values."
         )
+        predictive_evidence = [predictive_file.name]
     else:
-        missing = [
-            name for name in _DIAGNOSTIC_FILES if name not in diagnostic_present
-        ]
-        if not rhat_present:
-            missing.append("R-hat plot or numeric posterior diagnostic exports")
-        if not accuracy_file:
-            missing.append("predictive_accuracy.csv or analyzer_predictive_accuracy.csv")
-        gates.append(
-            _gate(
-                "diagnostic_artifacts",
-                "NOT_ASSESSED",
-                f"Required diagnostic artifacts are missing: {missing}.",
-            )
+        predictive_status = "PASS"
+        predictive_summary = (
+            f"{predictive_file.name} contains a readable header, data rows and finite numeric values; "
+            "metric quality still requires analyst interpretation."
+        )
+        predictive_evidence = [predictive_file.name]
+    gates.append(
+        _gate("predictive_metrics", predictive_status, predictive_summary, predictive_evidence)
+    )
+    if predictive_status != "PASS":
+        _finding(
+            findings, "GOV-013", "HIGH", "Predictive evaluation",
+            "Predictive accuracy evidence is missing or invalid",
+            predictive_summary,
+            "The model's out-of-sample predictive performance cannot be independently assessed.",
+            "Export a non-empty predictive-accuracy table with finite numeric metrics from the same fitted run.",
         )
 
     allocation_files = ("budget_optimized.csv", "budget_nonoptimized.csv")
-    missing_allocation = [name for name in allocation_files if not (root / name).is_file()]
+    missing_allocation = [
+        name for name in allocation_files
+        if not _csv_has_data(root / name, require_numeric=True)
+    ]
     if missing_allocation:
         gates.append(
             _gate(
                 "allocation_evidence",
                 "NOT_ASSESSED",
-                f"Allocation comparison files are missing: {missing_allocation}.",
+                f"Allocation comparison exports are missing, empty, malformed or lack finite numeric values: {missing_allocation}.",
             )
         )
         _finding(
             findings,
             "GOV-007",
-            "MODERATE",
+            "HIGH",
             "Budget allocation",
             "Allocation comparison evidence is incomplete",
             ", ".join(missing_allocation),
-            "The optimized scenario cannot be compared with the historical allocation.",
-            "Export both optimized and non-optimized allocation tables and inspect constraints and historical support.",
+            "The optimized scenario cannot be independently compared with the historical allocation.",
+            "Export non-empty optimized and non-optimized allocation tables from the same model run and inspect constraints and historical support.",
         )
     else:
         gates.append(
             _gate(
                 "allocation_evidence",
                 "PASS",
-                "Optimized and non-optimized allocation tables are present; allocation validity still requires review.",
+                "Optimized and non-optimized allocation tables contain non-empty, finite numeric exports; allocation validity still requires review.",
                 list(allocation_files),
             )
         )
@@ -629,78 +1043,113 @@ def assess_run(
     sensitivity_present = [name for name in _SENSITIVITY_FILES if (root / name).is_file()]
     sensitivity_manifest, sensitivity_error = _read_json(root / "sensitivity_run_manifest.json")
     sensitivity_status = "NOT_ASSESSED"
-    sensitivity_summary = "No recognised sensitivity-analysis evidence is present."
+    sensitivity_summary = "No recognized sensitivity-analysis evidence is present."
     sensitivity_evidence = sensitivity_present
 
     if sensitivity_manifest is not None:
-        scenario_records = sensitivity_manifest.get("scenario_statuses")
-        if isinstance(scenario_records, list) and scenario_records:
-            scenario_statuses = [
-                str(item.get("status", "NOT_RUN")).upper()
-                for item in scenario_records
-                if isinstance(item, dict)
-            ]
-            eligible = sum(
-                bool(item.get("decision_evidence_eligible", False))
-                for item in scenario_records
-                if isinstance(item, dict)
+        records = sensitivity_manifest.get("scenario_statuses")
+        record_errors: list[str] = []
+        expected_count = sensitivity_manifest.get("scenario_count")
+        eligible_count = sensitivity_manifest.get("decision_evidence_eligible_scenarios")
+        if expected_count != 7 or isinstance(expected_count, bool):
+            record_errors.append(f"scenario_count must be exactly 7, received {expected_count!r}.")
+        if not isinstance(records, list) or len(records) != 7:
+            record_errors.append(
+                f"scenario_statuses must contain exactly 7 records, received "
+                f"{len(records) if isinstance(records, list) else 'a non-list value'}."
             )
-            expected_count = int(sensitivity_manifest.get("scenario_count") or len(scenario_records))
-            cross_lineage = sensitivity_manifest.get("cross_workstream_lineage")
-            if not isinstance(cross_lineage, dict):
-                cross_lineage = sensitivity_manifest.get("sensitivity_cross_run_lineage")
-            lineage_status = (
-                str(cross_lineage.get("status", "not_available")).lower()
-                if isinstance(cross_lineage, dict)
-                else "not_available"
+            records = records if isinstance(records, list) else []
+        record_ids: list[str] = []
+        malformed_records = 0
+        for item in records:
+            if not isinstance(item, dict):
+                malformed_records += 1
+                continue
+            scenario_id = item.get("scenario_id")
+            if not isinstance(scenario_id, str) or not scenario_id.strip():
+                malformed_records += 1
+                continue
+            record_ids.append(scenario_id)
+            if str(item.get("status", "")).upper() != "COMPLETE":
+                record_errors.append(f"{scenario_id} is not COMPLETE.")
+            if item.get("decision_evidence_eligible") is not True:
+                record_errors.append(f"{scenario_id} is not explicitly decision-evidence eligible.")
+        if malformed_records:
+            record_errors.append(f"{malformed_records} scenario record(s) are malformed or lack scenario_id.")
+        if len(record_ids) != len(set(record_ids)):
+            record_errors.append("scenario_statuses contains duplicate scenario_id values.")
+        if eligible_count != 7 or isinstance(eligible_count, bool):
+            record_errors.append(
+                f"decision_evidence_eligible_scenarios must be exactly 7, received {eligible_count!r}."
             )
-            if lineage_status in {"blocked_mismatch", "blocked_lineage_mismatch"}:
-                sensitivity_status = "FAIL"
-                sensitivity_summary = (
-                    "Sensitivity evidence is blocked by a provenance or cross-workstream lineage issue."
-                )
-            elif (
-                expected_count >= 7
-                and len(scenario_statuses) == expected_count
-                and all(status == "COMPLETE" for status in scenario_statuses)
-                and eligible == expected_count
-                and lineage_status == "matched"
-            ):
-                sensitivity_status = "PASS"
-                sensitivity_summary = (
-                    f"All {expected_count} standard scenarios completed, passed the evidence-eligibility "
-                    "gate and have matched cross-workstream lineage."
-                )
-            else:
-                sensitivity_status = "WARNING"
-                sensitivity_summary = (
-                    f"Sensitivity matrix is incomplete or not fully eligible: "
-                    f"{sum(status == 'COMPLETE' for status in scenario_statuses)} complete, "
-                    f"{sum(status == 'PARTIAL' for status in scenario_statuses)} partial, "
-                    f"{sum(status == 'FAILED' for status in scenario_statuses)} failed, "
-                    f"{sum(status == 'NOT_RUN' for status in scenario_statuses)} not run; "
-                    f"{eligible} evidence-eligible of {expected_count}. Stability must remain withheld."
-                )
-            sensitivity_evidence = [
-                "sensitivity_run_manifest.json",
-                *[name for name in sensitivity_present if name != "sensitivity_run_manifest.json"],
-            ]
+
+        lineage = sensitivity_manifest.get("cross_workstream_lineage")
+        if not isinstance(lineage, dict):
+            lineage = sensitivity_manifest.get("sensitivity_cross_run_lineage")
+        lineage_status = (
+            str(lineage.get("status", "not_available")).lower()
+            if isinstance(lineage, dict)
+            else "not_available"
+        )
+        if lineage_status != "matched":
+            record_errors.append(f"Cross-workstream provenance lineage is not matched ({lineage_status}).")
+
+        # Consume the aggregator's companion register; do not reconstruct scenario metrics here.
+        statuses_register, statuses_error = _read_json(root / "scenario_statuses.json")
+        if statuses_register is None:
+            record_errors.append(f"scenario_statuses.json is unavailable: {statuses_error}.")
+        elif statuses_register != records:
+            record_errors.append("scenario_statuses.json conflicts with scenario_statuses in the aggregator manifest.")
+
+        failure_register, failure_error = _read_json(root / "scenario_failure_register.json")
+        if failure_register is None:
+            record_errors.append(f"scenario_failure_register.json is unavailable: {failure_error}.")
+        elif failure_register:
+            record_errors.append("scenario_failure_register.json contains unresolved scenario failures.")
+
+        missing_outputs = [
+            name for name in (
+                "sensitivity_roi_mroi.csv",
+                "sensitivity_allocations.csv",
+                "sensitivity_predictive_accuracy.csv",
+                "sensitivity_ranking_stability.csv",
+            )
+            if not _csv_has_data(root / name)
+        ]
+        if missing_outputs:
+            record_errors.append("Aggregator output tables are missing, empty or malformed: " + ", ".join(missing_outputs) + ".")
+
+        integration_status = str(
+            sensitivity_manifest.get("evidence_integration_status", "")
+        ).lower()
+        if integration_status != "ready_for_review":
+            record_errors.append(
+                f"Aggregator evidence_integration_status is not ready_for_review ({integration_status or 'missing'})."
+            )
+
+        if record_errors:
+            sensitivity_status = "FAIL" if any(
+                "duplicate" in error or "conflicts" in error or "not matched" in error
+                or "not ready_for_review" in error
+                for error in record_errors
+            ) else "WARNING"
+            sensitivity_summary = "Sensitivity evidence is incomplete or inconsistent: " + "; ".join(record_errors)
         else:
-            sensitivity_status = "WARNING"
+            sensitivity_status = "PASS"
             sensitivity_summary = (
-                "A sensitivity manifest exists but does not contain the aggregator's scenario_statuses "
-                "register; scenario completion cannot be verified."
+                "All seven unique standard-scenario records are COMPLETE and explicitly eligible; "
+                "the aggregator register, output tables and matched provenance lineage are consistent."
             )
+        sensitivity_evidence = [
+            name for name in _SENSITIVITY_FILES if (root / name).is_file()
+        ]
     elif sensitivity_error and (root / "sensitivity_run_manifest.json").exists():
         sensitivity_status = "FAIL"
         sensitivity_summary = f"Sensitivity manifest is malformed: {sensitivity_error}."
     elif sensitivity_present:
-        # Legacy summary/report files prove that something was exported, not that all
-        # standard scenarios completed or passed their evidence-eligibility checks.
         sensitivity_status = "WARNING"
         sensitivity_summary = (
-            "Legacy sensitivity output is present, but complete standard-scenario execution "
-            "and provenance eligibility cannot be verified."
+            "Sensitivity output files exist, but the aggregator's seven-scenario eligibility manifest is unavailable."
         )
 
     gates.append(
@@ -715,13 +1164,60 @@ def assess_run(
         _finding(
             findings,
             "GOV-008",
-            "HIGH" if sensitivity_status == "FAIL" else "MODERATE",
+            "HIGH",
             "Robustness",
             "Specification sensitivity is incomplete or not verified",
             sensitivity_summary,
             "Channel effects and the optimized mix may depend on adstock, lag, saturation or prior assumptions.",
-            "Complete all seven comparable standard scenarios, verify panel provenance and sampler eligibility, and only then publish ranking stability.",
+            "Complete all seven standard scenarios, consume the aggregator's eligibility register and confirm matched provenance before interpreting ranking stability.",
         )
+    elif not (root / "sensitivity_ranking_stability.csv").is_file():
+        _finding(
+            findings,
+            "GOV-008",
+            "HIGH",
+            "Robustness",
+            "Sensitivity ranking stability output is missing",
+            "sensitivity_ranking_stability.csv is unavailable despite a complete scenario manifest.",
+            "Channel ranking robustness cannot be reviewed.",
+            "Restore the aggregator's ranking-stability table without rerunning or altering the sensitivity calculations.",
+        )
+
+    calibration, calibration_error = _read_json(root / "calibration_readiness.json")
+    if calibration is None:
+        calibration_status = "NOT_ASSESSED"
+        calibration_summary = (
+            f"Experiment calibration evidence is unavailable: {calibration_error}; no calibration is claimed."
+        )
+    else:
+        calibration_state = str(calibration.get("status", "not_available")).upper()
+        try:
+            experiment_count = int(calibration.get("experiment_count", 0))
+        except (TypeError, ValueError):
+            experiment_count = -1
+        if calibration_state == "NO_EXPERIMENTS_AVAILABLE" and experiment_count == 0:
+            calibration_status = "WARNING"
+            calibration_summary = (
+                "No genuine experiment or lift-test evidence is available; the model remains uncalibrated."
+            )
+        elif experiment_count > 0:
+            calibration_status = "WARNING"
+            calibration_summary = (
+                f"{experiment_count} experiment record(s) exist, but calibration and independent design/result review are not established."
+            )
+        else:
+            calibration_status = "WARNING"
+            calibration_summary = (
+                f"Experiment calibration state={calibration_state}; calibration is not independently established."
+            )
+    gates.append(
+        _gate(
+            "experiment_calibration",
+            calibration_status,
+            calibration_summary,
+            ["calibration_readiness.json"] if calibration is not None else [],
+        )
+    )
 
     _finding(
         findings,
@@ -744,6 +1240,7 @@ def assess_run(
         "Do not claim experimental calibration; triangulate with genuine, documented experiments before any real-world use.",
     )
 
+    _validate_findings(findings)
     statuses = [item["status"] for item in gates]
     if "FAIL" in statuses:
         technical_readiness = "NOT_READY"
@@ -753,7 +1250,7 @@ def assess_run(
         technical_readiness = "READY_FOR_INDEPENDENT_REVIEW"
 
     assessment: dict[str, Any] = {
-        "assessment_version": "1.0",
+        "assessment_version": "1.1",
         "artifact_directory": str(root),
         "technical_readiness": technical_readiness,
         "decision_use_status": "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
