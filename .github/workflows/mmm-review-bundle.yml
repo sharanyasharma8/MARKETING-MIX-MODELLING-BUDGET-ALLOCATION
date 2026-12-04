@@ -158,7 +158,7 @@ jobs:
           print(f"Scenario execution records downloaded: {len(executions)}")
           print(f"Completed scenario manifests downloaded: {len(manifests)}")
           for path in executions:
-              print(path, path.read_text(encoding="utf-8").strip().replace("\\n", " ")[:240])
+              print(path, path.read_text(encoding="utf-8").strip().replace("\n", " ")[:240])
           PY
 
       - name: Download Account 3 falsification result
