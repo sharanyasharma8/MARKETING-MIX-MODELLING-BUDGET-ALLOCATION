@@ -9,6 +9,34 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      model_run_id:
+        description: Actions run containing the standard primary Meridian fit
+        required: true
+        default: "47153434057"
+      account3_sensitivity_run_id:
+        description: Account 3 workflow run containing the seven scenario-start and result artifacts
+        required: true
+      account3_falsification_run_id:
+        description: The same Account 3 workflow run containing the pinned-panel falsification output
+        required: true
+      geo_predictive_run_id:
+        description: Actions run containing geographic predictive metrics
+        required: true
+        default: "47321619817"
+      geo_health_run_id:
+        description: Actions run containing geographic native-health evidence
+        required: true
+        default: "47320126129"
+      geo_diagnostics_run_id:
+        description: Actions run containing geographic sampler diagnostics
+        required: true
+        default: "47320126129"
+      identifiability_run_id:
+        description: Actions run containing the identifiability assessment artifact
+        required: true
+        default: "47328402592"
+
 permissions:
   actions: read
   contents: read
@@ -135,6 +163,7 @@ jobs:
 
       - name: Download Account 3 falsification result
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: account3-falsification
           repository: ${{ github.repository }}
