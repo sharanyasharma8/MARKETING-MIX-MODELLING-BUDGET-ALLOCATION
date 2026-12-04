@@ -77,7 +77,12 @@ def prepare_review_inputs(
     }
     for name, path in sources.items():
         if not path.is_dir():
-            raise FileNotFoundError(f"{name} artifact directory is missing: {path}")
+            if name == "falsification" and not path.exists():
+                # The workflow permits a missing falsification artifact so the
+                # final review can report it as unavailable instead of crashing.
+                path.mkdir(parents=True, exist_ok=True)
+            else:
+                raise FileNotFoundError(f"{name} artifact directory is missing: {path}")
 
     output = Path(output_root).resolve()
     if output in sources.values():
