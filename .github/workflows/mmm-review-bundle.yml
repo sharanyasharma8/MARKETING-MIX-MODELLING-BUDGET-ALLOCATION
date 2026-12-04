@@ -163,7 +163,7 @@ jobs:
           python scripts/aggregate_account3_evidence.py \
             --sensitivity-input artifacts/downloads/sensitivity \
             --falsification-input artifacts/downloads/falsification \
-            --output artifacts/prepared/sensitivity \
+            --output artifacts/aggregate-sensitivity \
             --holdout-weeks 13 \
             --seed 2026 \
             --analysis-code-commit "$GITHUB_SHA"
@@ -216,7 +216,7 @@ jobs:
             --artifacts artifacts/prepared/model_run \
             --output artifacts/final_review \
             --historical-panel artifacts/inputs/geo_all_channels.csv \
-            --sensitivity-dir artifacts/prepared/sensitivity \
+            --sensitivity-dir artifacts/aggregate-sensitivity \
             --falsification-dir artifacts/prepared/falsification \
             --geo-validation-dir artifacts/prepared/geo_validation \
             --identifiability-dir artifacts/prepared/identifiability \
@@ -247,5 +247,6 @@ jobs:
           path: |
             artifacts/final_review/
             artifacts/prepared/
+            artifacts/aggregate-sensitivity/
           if-no-files-found: error
           retention-days: 30
