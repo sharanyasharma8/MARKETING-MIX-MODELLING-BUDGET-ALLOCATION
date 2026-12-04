@@ -9,7 +9,7 @@
 
 The main-branch scalar-safe R-hat correction is now merged (PR #50). The previous completed seven-scenario matrix, run #47385751179, exposed a zero-dimensional xarray conversion defect and produced seven PARTIAL scenario records. It is a superseded pre-fix attempt, not a valid statistical-convergence assessment. A corrected standard-profile replacement matrix, run #47408638621, is now executing on the updated main commit.
 
-As of the latest inspection of run #47408638621, the authoritative-main guard and pinned-panel falsification job had passed; the reference scenario was still running its MCMC step and the remaining six scenarios were queued. No terminal scenario manifests or final sensitivity aggregate were available. It is therefore too early to report sensitivity convergence, specification robustness, channel-rank stability, or a current integrated post-fit disposition.
+As of the latest inspection of run #47408638621, the authoritative-main guard and pinned-panel falsification job had passed. The reference scenario has completed its standard-profile fit and uploaded result artifact #15880504526, but it is not decision-evidence eligible: max R-hat 1.09012, 330 parameters above 1.01, 97 divergences, minimum bulk ESS 31.45 and Meridian native health FAIL. The binomial lag-8 scenario is currently running; five scenarios remain queued. The cross-scenario aggregate and ranking-stability evidence are not yet available, so specification robustness and matrix-wide sensitivity eligibility remain blocked.
 
 Engineering checks on the current audited main commit `aabb1cf28c234d85c8a2b8386630eaa894f43822` passed after the documentation refresh merge. Core CI run #47410885317 on Python 3.11 and 3.12 reported 203 passed and one optional Meridian-dependent test skipped on each version; Ruff passed. Packaging run #47410885501 passed wheel and source-distribution builds, metadata validation, clean-environment installs and CLI/package smoke checks on both Python versions. These checks do not substitute for the outstanding Bayesian evidence.
 
@@ -25,7 +25,7 @@ Audited main: `aabb1cf28c234d85c8a2b8386630eaa894f43822` (post-merge docs refres
 |---|---|---|
 | Core CI | [#47410885317](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885317) | Python 3.11: 203 passed, 1 optional skip; Python 3.12: 203 passed, 1 optional skip; Ruff passed on both |
 | Release packaging | [#47410885501](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885501) | Wheel and source distribution built, metadata checked, clean installs and CLI/package smoke checks passed on Python 3.11 and 3.12 |
-| Corrected sensitivity/falsification | [#47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621) | In progress at latest inspection; falsification job passed, reference MCMC in progress, six scenario jobs queued |
+| Corrected sensitivity/falsification | [#47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621) | Reference scenario COMPLETE but ineligible; binomial lag-8 active; five scenario jobs queued; falsification execution passed |
 | Latest integrated post-fit review | [#47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100) | Historical; predates the latest sensitivity attempts |
 
 The standard CI job intentionally installs the core development extra, not the optional Meridian extra. The one skipped test imports a Meridian integration dependency that is not present in that environment. A dedicated Meridian workflow exercises the heavy dependency path; a green core CI run does not assert that MCMC sampling has completed.
@@ -110,6 +110,14 @@ At the latest inspection:
 
 Therefore the corrected run's terminal scenario counts, posterior diagnostics, health results, eligibility and ranking stability remain **NOT_ASSESSED** at this audit. Do not reuse the pre-fix matrix's missing R-hat values or health states as if they described the corrected run. Refresh this section from the terminal run manifests and exact run artifact when the matrix completes.
 
+### First corrected scenario diagnostics and memory evidence
+
+The reference scenario result is [artifact #15880504526](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621/artifacts/15880504526). Its execution record is COMPLETE with exit code 0 and a standard-profile manifest. It reproduces the full sampling configuration and the pinned panel fingerprint `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`; source commit/blob, 6,240 rows, 40 geographies, 156 weeks, holdout dates, seed and sampling controls all match.
+
+The R-hat export now succeeds and explicitly records seven undefined zero-variance parameter values rather than aborting. Numeric diagnostics for the 749 assessable values are poor: maximum R-hat **1.09012**, median 1.00546 and **330** above 1.01. There are **97** divergent transitions in 4,000 retained draws. Bulk ESS was assessed for 756 parameters, with minimum **31.45** and median **884.34**. Meridian native health is `Status.FAIL`, with its convergence check FAIL and goodness-of-fit REVIEW. The scenario is COMPLETE as an execution record but has `decision_evidence_eligible=false`; its ROI/mROI and allocation outputs must not be interpreted as decision-grade.
+
+The same artifact includes `memory_telemetry.log`. The fit process peak resident high-water mark was **3,509,740 kB (3.35 GiB)** and peak `VmRSS` 3,442,628 kB (3.28 GiB). Host `MemAvailable` remained at least **11.37 GiB** during the recorded window. The runner did not expose cgroup v1/v2 usage or limits, so container-level limits remain unknown. This is substantially lower than the earlier reported process RSS readings near 12.6–15.2 GB, but it is one scenario/runner observation and not proof that every scenario has identical memory use.
+
 The current main execution settings remain posterior chain batches `[1,1,1,1]`, prior sampling batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`, with four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The separate proposal to reduce prior/reconstruction batch sizes was closed as superseded; those reduced values are not current main behavior. Inspect the replacement run's per-process VmRSS/VmHWM trace before deciding whether further memory tuning is warranted.
 
 ## 7. Falsification and lineage
@@ -157,9 +165,12 @@ No champion specification, channel ranking, optimized budget mix or campaign rec
 | Wheel and source distribution build | PASS | Run #47410885501 on both Python versions |
 | Clean distribution installs and CLI smoke checks | PASS | Run #47410885501 on both Python versions |
 | Scalar-safe R-hat implementation merged | PASS | PR #50 |
-| Corrected seven-scenario run | IN_PROGRESS | Run #47408638621; one MCMC scenario running, six queued at latest inspection |
-| Seven terminal scenario manifests | NOT_ASSESSED | Corrected run not terminal |
-| R-hat / ESS / divergence gates for corrected scenarios | NOT_ASSESSED | No final scenario diagnostics available |
+| Corrected seven-scenario run | IN_PROGRESS | Run #47408638621; one scenario COMPLETE but ineligible, binomial lag-8 active, five queued |
+| Reference scenario execution | COMPLETE | Artifact #15880504526; standard sample profile and panel lineage match |
+| Reference scenario convergence / native health | FAIL | Max R-hat 1.09012; 330 above 1.01; 97 divergences; ESS min 31.45; Meridian health FAIL |
+| Reference scenario memory telemetry | OBSERVED | VmHWM 3.35 GiB; host MemAvailable minimum 11.37 GiB; cgroup limits unavailable |
+| Seven terminal scenario manifests | NOT_ASSESSED | Six scenario outcomes not yet terminal |
+| Matrix-wide R-hat / ESS / divergence / eligibility gates | IN_PROGRESS | Only the reference scenario has final diagnostics; it is not eligible |
 | Sensitivity ranking stability | NOT_ASSESSED | No eligible corrected scenario set yet |
 | Current falsification statistics | NOT_ASSESSED | Corrected-run job completed; its artifact must be inspected |
 | Primary historical hash parity | WARNING | Original primary manifest has no canonical panel SHA-256 |
