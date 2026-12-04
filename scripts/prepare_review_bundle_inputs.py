@@ -213,16 +213,17 @@ def prepare_review_inputs(
     except FileNotFoundError:
         # Preserve any partial diagnostic files, but do not invent a result.
         _copy_directory(sources["falsification"], falsification_dir)
-        _write_json(
-            falsification_dir / "falsification_evidence_availability.json",
-            {
-                "status": "unavailable",
-                "reason": (
-                    "The Account 3 run did not upload falsification_results.json. "
-                    "The integrated review must retain this as blocked/unavailable "
-                    "evidence rather than treating the diagnostic as a pass."
-                ),
-            },
+        availability = {
+            "status": "unavailable",
+            "reason": (
+                "The Account 3 run did not upload falsification_results.json. "
+                "The integrated review must retain this as blocked/unavailable "
+                "evidence rather than treating the diagnostic as a pass."
+            ),
+        }
+        (falsification_dir / "falsification_evidence_availability.json").write_text(
+            json.dumps(availability, indent=2, sort_keys=True) + "\\n",
+            encoding="utf-8",
         )
     else:
         _copy_directory(falsification_file.parent, falsification_dir)
