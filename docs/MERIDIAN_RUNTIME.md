@@ -23,7 +23,7 @@ The exact values are defined in `src/mmm_decision_lab/config.py`. Adaptation, bu
 | Prior draws | 200 | 500 |
 | Decision-grade profile flag | false | true |
 
-Smoke is only a plumbing check. Its low draw count is not evidence of convergence, stable ROI or decision-grade budget recommendations. Standard is the full configured profile, not an automatic approval gate. Its current GitHub Actions job timeout is 180 minutes. A timeout, out-of-memory termination or sampling exception must be reported as a failed/incomplete run rather than as a model result.
+Smoke is only a plumbing check. Its low draw count is not evidence of convergence, stable ROI or decision-grade budget recommendations. Standard is the full configured profile, not an automatic approval gate. Its current GitHub Actions job timeout is 360 minutes. A timeout, out-of-memory termination or sampling exception must be reported as a failed/incomplete run rather than as a model result.
 
 Run locally with:
 
@@ -32,7 +32,22 @@ mmm-lab run --profile smoke
 mmm-lab run --profile standard
 ```
 
-The separate GitHub Actions workflow is named **Meridian model fit**. It accepts a `smoke` or `standard` profile through `workflow_dispatch`. The pull-request event uses the standard profile so the full sampler can be exercised against the proposed runtime branch; a push to `main` continues to use smoke.
+The separate GitHub Actions workflow is named **Meridian model fit**. It accepts a `smoke` or `standard` profile through `workflow_dispatch`. Pull-request and push events use the smoke profile to validate the code path; a full standard fit must be deliberately dispatched after the serialized seven-scenario sensitivity run has finished.
+
+## Sensitivity-run memory controls
+
+The seven-scenario sensitivity workflow keeps the standard sampling contract unchanged (four chains, 1,000 adaptation steps, 500 burn-in draws, 1,000 retained draws per chain, 500 prior draws, seed 2026). To reduce temporary memory, the workflow uses Meridian's supported batching controls:
+
+| Control | Current value | Purpose |
+|---|---:|---|
+| Posterior chain batches | `[1, 1, 1, 1]` | Runs the four chains sequentially instead of simultaneously |
+| Prior sample batch size | `5` | Caps temporary draws processed together during prior-derived transformations |
+| Posterior reconstruction batch size | `1` | Caps combined chain/draw samples reconstructed in one forward pass |
+| Posterior parallel iterations | `1` | Limits parallel loop execution |
+
+These batch sizes change how the requested samples are processed, not the number of requested chains or draws. Meridian documents that lowering prior `batch_size` and posterior `reconstruction_batch_size` reduces peak memory at a potential runtime cost. See [Meridian sample_prior](https://developers.google.com/meridian/reference/api/meridian/model/model#sample_prior) and [Meridian sample_posterior](https://developers.google.com/meridian/reference/api/meridian/model/model#sample_posterior).
+
+The sensitivity workflow also records cgroup v1/v2 usage and limit when exposed by the runner, plus host `MemAvailable` and swap values. If the runner sends an external shutdown signal, a started-only record must remain PARTIAL; no model-level failure or convergence conclusion may be inferred unless the process exit and diagnostic evidence are captured.
 
 ## Training, holdout and optimization boundary
 
