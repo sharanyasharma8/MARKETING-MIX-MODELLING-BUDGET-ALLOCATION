@@ -198,25 +198,13 @@ def _stage_details(stages: dict[str, dict[str, Any]], name: str) -> dict[str, An
     return details if isinstance(details, dict) else {}
 
 
-def _scenario_rows(manifest: dict[str, Any], stages: dict[str, dict[str, Any]]) -> list[list[Any]]:
+def _scenario_rows(
+    manifest: dict[str, Any], stages: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     records = manifest.get("scenario_statuses")
     if not isinstance(records, list) or not records:
         records = _stage_details(stages, "sensitivity").get("scenario_statuses", [])
-    return [
-        [
-            item.get("scenario_id"),
-            item.get("status", "NOT_RUN"),
-            item.get("decision_evidence_eligible", False),
-            item.get("health_status", "not_assessed"),
-            item.get("max_rhat"),
-            item.get("bulk_ess_min"),
-            item.get("divergences"),
-            item.get("run_id"),
-            item.get("reason"),
-        ]
-        for item in records
-        if isinstance(item, dict)
-    ] if isinstance(records, list) else []
+    return [item for item in records if isinstance(item, dict)] if isinstance(records, list) else []
 
 
 def _overall_disposition(pipeline: dict[str, Any], stages: dict[str, dict[str, Any]]) -> str:
@@ -488,7 +476,33 @@ def generate_stakeholder_report(
             "Interpretation boundary": geography.get("interpretation_boundary"),
         }
     )
-    geo_html += _dict_table(geo_metrics if isinstance(geo_metrics, dict) else {})
+    geo_metric_rows: list[list[Any]] = []
+    for metric_name, metric in geo_metrics.items() if isinstance(geo_metrics, dict) else []:
+        if not isinstance(metric, dict):
+            continue
+        granularities = metric.get("by_geo_granularity", {})
+        if not isinstance(granularities, dict):
+            continue
+        for granularity, values in granularities.items():
+            if not isinstance(values, dict):
+                continue
+            geo_metric_rows.append(
+                [
+                    metric_name,
+                    granularity,
+                    values.get("training"),
+                    values.get("heldout"),
+                    values.get("heldout_minus_training"),
+                    metric.get("status"),
+                ]
+            )
+    if geo_metric_rows:
+        geo_html += _table(
+            ["Metric", "Granularity", "Training", "Held out", "Held-out minus training", "Status"],
+            geo_metric_rows,
+        )
+    else:
+        geo_html += _dict_table(geo_metrics if isinstance(geo_metrics, dict) else {})
     geo_html += _load_table(root, "geo_level_metrics.csv", "Per-geography predictive metrics")
     geo_html += _table(
         ["Recorded limitation"],
@@ -526,9 +540,7 @@ def generate_stakeholder_report(
     # Sensitivity
     scenario_rows = _scenario_rows(sensitivity, stages)
     scenario_counts = {
-        status: sum(
-            str(row[1]).upper() == status for row in scenario_rows
-        )
+        status: sum(str(row.get("status", "NOT_RUN")).upper() == status for row in scenario_rows)
         for status in ("COMPLETE", "PARTIAL", "FAILED", "NOT_RUN")
     }
     sensitivity_html = _cards(
@@ -554,9 +566,64 @@ def generate_stakeholder_report(
         }
     )
     sensitivity_html += _table(
-        ["Scenario", "Status", "Eligible", "Health", "Max R-hat", "Min bulk ESS", "Divergences", "Run ID", "Reason"],
-        scenario_rows,
+        [
+            "Scenario",
+            "Status",
+            "Eligible",
+            "Health",
+            "Max R-hat",
+            "Min bulk ESS",
+            "Bulk ESS status",
+            "Divergences",
+            "Run ID",
+            "Reason",
+        ],
+        [
+            [
+                row.get("scenario_id"),
+                row.get("status", "NOT_RUN"),
+                row.get("decision_evidence_eligible", False),
+                row.get("health_status", "not_assessed"),
+                row.get("max_rhat"),
+                row.get("bulk_ess_min"),
+                row.get("bulk_ess_status"),
+                row.get("divergences"),
+                row.get("run_id"),
+                row.get("reason"),
+            ]
+            for row in scenario_rows
+        ],
         empty="No scenario execution register is available. Sensitivity is not assessed.",
+    )
+    sensitivity_html += _table(
+        [
+            "Scenario",
+            "Run ID",
+            "Attempt",
+            "Commit",
+            "Seed",
+            "Profile",
+            "Panel SHA-256",
+            "Sampling settings",
+            "Sampling execution",
+            "Spend constraint relative",
+        ],
+        [
+            [
+                row.get("scenario_id"),
+                row.get("run_id"),
+                row.get("run_attempt"),
+                row.get("commit"),
+                row.get("seed"),
+                row.get("profile"),
+                row.get("panel_sha256"),
+                row.get("sampling_settings"),
+                row.get("sampling_execution"),
+                row.get("spend_constraint_relative"),
+            ]
+            for row in scenario_rows
+        ],
+        empty="No per-scenario run lineage or execution settings are available.",
     )
     for filename, title in (
         ("sensitivity_roi_mroi.csv", "Scenario ROI and mROI"),
@@ -565,7 +632,7 @@ def generate_stakeholder_report(
         ("sensitivity_ranking_stability.csv", "Channel ranking stability"),
     ):
         sensitivity_html += _load_table(root, filename, title)
-    if len(scenario_rows) != 7 or any(str(row[1]).upper() != "COMPLETE" for row in scenario_rows):
+    if len(scenario_rows) != 7 or any(str(row.get("status", "NOT_RUN")).upper() != "COMPLETE" for row in scenario_rows):
         sensitivity_html += _notice(
             "The standard seven-scenario matrix is incomplete or includes non-complete scenarios. "
             "Do not interpret missing scenario results as zero effects, and do not claim ranking stability.",
@@ -595,7 +662,14 @@ def generate_stakeholder_report(
             "Joint lead-test degrees of freedom": joint.get("df"),
             "Joint lead-test p-value": joint.get("p_value"),
             "Alpha": falsification.get("alpha", lead.get("alpha")),
-            "Circular-shift placebo": placebo,
+            "Placebo method": placebo.get("method"),
+            "Placebo replications requested": placebo.get("replications_requested"),
+            "Placebo replications completed": placebo.get("replications_completed"),
+            "Placebo empirical upper-tail p-value": placebo.get(
+                "empirical_upper_tail_probability", placebo.get("empirical_p_value")
+            ),
+            "Placebo observed partial R-squared": placebo.get("observed_partial_r_squared"),
+            "Placebo 95th percentile": placebo.get("placebo_95th_percentile"),
             "Interpretation": lead.get("interpretation"),
             "Causal validity claimed": falsification.get("causal_validity_claimed"),
         }
