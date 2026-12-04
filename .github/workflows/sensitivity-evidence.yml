@@ -3,7 +3,7 @@ name: MMM sensitivity and falsification evidence
 on:
   push:
     # The expensive standard MCMC matrix has one authoritative execution lane.
-    # Changes to the workflow definition itself do not launch another matrix.
+    # Workflow-definition changes may launch a matrix so the authoritative runner configuration is tested.
     branches:
       - main
     paths:
@@ -11,14 +11,16 @@ on:
       - "src/mmm_decision_lab/falsification.py"
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
+      - ".github/workflows/sensitivity-evidence.yml"
   workflow_dispatch:
 
-# Use the exact main-branch concurrency key already held by existing main runs.
-# This serializes future push and manual runs regardless of the selected ref.
-# Never cancel an active standard MCMC matrix automatically.
+# Keep one shared lane with the primary Meridian workflow. A single, explicitly
+# marked recovery push may reclaim a stale runner lock after the job's fit step
+# was externally interrupted and the step is already terminal-cancelled. All
+# ordinary pushes and manual dispatches preserve an active matrix.
 concurrency:
   group: account3-standard-evidence-refs/heads/main
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[reclaim-stale-lock]') }}
 
 permissions:
   contents: read
