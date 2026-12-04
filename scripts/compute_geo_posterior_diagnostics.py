@@ -67,22 +67,27 @@ def compute_diagnostics(posterior_path: Path) -> tuple[dict[str, Any], pd.DataFr
         if values.ndim < 2 or values.shape[0] < 2 or values.shape[1] < 4:
             variable_errors[str(variable)] = "Expected at least two chains and four draws."
             continue
-        try:
-            rhat = np.asarray(az.rhat(values, method="rank"), dtype=float).reshape(-1)
-            ess = np.asarray(az.ess(values, method="bulk"), dtype=float).reshape(-1)
-            mcse = np.asarray(az.mcse(values, method="mean"), dtype=float).reshape(-1)
-        except Exception as exc:
-            variable_errors[str(variable)] = f"{type(exc).__name__}: {exc}"
-            continue
-
         labels = _parameter_labels(data_array, values.shape[2:])
-        for index, label in enumerate(labels):
+        parameter_indices = list(np.ndindex(values.shape[2:])) if values.ndim > 2 else [()]
+        for index, label in zip(parameter_indices, labels, strict=True):
             name = str(variable) + label
+            parameter_values = values[(slice(None), slice(None)) + index]
+            try:
+                # ArviZ 0.19 accepts a 2-D chain × draw array per scalar parameter.
+                # Passing an entire multi-dimensional Meridian variable silently
+                # fails for vector/tensor parameters, so reduce each coordinate
+                # independently and retain a row for every scalar parameter.
+                rhat = float(np.asarray(az.rhat(parameter_values, method="rank"), dtype=float))
+                ess = float(np.asarray(az.ess(parameter_values, method="bulk"), dtype=float))
+                mcse = float(np.asarray(az.mcse(parameter_values, method="mean"), dtype=float))
+            except Exception as exc:
+                variable_errors[name] = f"{type(exc).__name__}: {exc}"
+                rhat = ess = mcse = np.nan
             rows.append({
                 "parameter": name,
-                "r_hat": float(rhat[index]) if index < len(rhat) else np.nan,
-                "ess_bulk": float(ess[index]) if index < len(ess) else np.nan,
-                "mcse_mean": float(mcse[index]) if index < len(mcse) else np.nan,
+                "r_hat": rhat,
+                "ess_bulk": ess,
+                "mcse_mean": mcse,
             })
 
     table = pd.DataFrame(rows, columns=["parameter", "r_hat", "ess_bulk", "mcse_mean"])
@@ -105,9 +110,10 @@ def compute_diagnostics(posterior_path: Path) -> tuple[dict[str, Any], pd.DataFr
 
     summary = {
         "status": "available" if (
-            rhat_values.notna().any() and ess_values.notna().any() and mcse_values.notna().any()
+            rhat_values.notna().all() and ess_values.notna().all() and mcse_values.notna().all()
+            and len(table) > 1
         ) else "partially_available",
-        "diagnostic_method": "ArviZ rank-normalized R-hat, bulk ESS and mean MCSE; variable by variable",
+        "diagnostic_method": "ArviZ rank-normalized R-hat, bulk ESS and mean MCSE; per scalar parameter from each posterior variable",
         "arviz_version": az.__version__,
         "posterior_variable_count": int(len(posterior.data_vars)),
         "parameter_count": int(len(table)),
