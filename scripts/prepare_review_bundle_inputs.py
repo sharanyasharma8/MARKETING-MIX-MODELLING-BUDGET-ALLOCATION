@@ -222,7 +222,7 @@ def prepare_review_inputs(
             ),
         }
         (falsification_dir / "falsification_evidence_availability.json").write_text(
-            json.dumps(availability, indent=2, sort_keys=True) + "\\n",
+            json.dumps(availability, indent=2, sort_keys=True) + chr(10),
             encoding="utf-8",
         )
     else:
