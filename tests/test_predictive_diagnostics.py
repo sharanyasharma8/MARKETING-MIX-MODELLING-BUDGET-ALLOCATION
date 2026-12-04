@@ -12,8 +12,10 @@ from mmm_decision_lab.predictive_diagnostics import (
     DEFAULT_MODEL_COMMIT,
     DEFAULT_RUN_HEAD_SHA,
     DEFAULT_WORKFLOW_RUN_ID,
+    PRIMARY_MANIFEST_EXPECTATIONS,
     TASK_BRIEF_WORKFLOW_RUN_ID,
     _load_accuracy_exports,
+    _primary_manifest_mismatches,
     _load_model_fit_series,
     _posterior_risk_register,
     _validate_posterior_exports,
@@ -333,7 +335,7 @@ def test_review_outputs_are_idempotent_and_include_ols_comparison(tmp_path):
 
 
 
-def test_default_artifact_identity_resolves_to_canonical_standard_run(tmp_path):
+def test_default_run_identity_does_not_pass_for_synthetic_manifest(tmp_path):
     artifact, output = _make_artifact(tmp_path)
 
     review = run_review(artifact, output)
@@ -346,12 +348,28 @@ def test_default_artifact_identity_resolves_to_canonical_standard_run(tmp_path):
     assert TASK_BRIEF_WORKFLOW_RUN_ID == 47153400053
     assert review["provenance"]["workflow_run_id"] == DEFAULT_WORKFLOW_RUN_ID
     assert review["provenance"]["artifact_id"] == DEFAULT_ARTIFACT_ID
-    assert review["provenance"]["artifact_run_association_status"] == "PASS"
-    assert review["dispositions"]["provenance"] == "PASS"
-    assert review["dispositions"]["artifact_run_association"] == "PASS"
+    assert review["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert review["dispositions"]["provenance"] == "WARNING"
+    assert review["dispositions"]["artifact_run_association"] == "WARNING"
+    assert "dataset_source_commit" in review["provenance"]["manifest_identity_mismatches"]
     assert review["dispositions"]["task_workflow_reference"] == "WARNING"
     assert str(TASK_BRIEF_WORKFLOW_RUN_ID) in (output / "model_diagnostics_review.md").read_text()
     assert str(DEFAULT_WORKFLOW_RUN_ID) in (output / "model_diagnostics_review.md").read_text()
+
+
+def test_canonical_primary_manifest_matches_all_reference_fields():
+    manifest = {}
+    for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
+        current = manifest
+        parts = path.split(".")
+        for part in parts[:-1]:
+            current = current.setdefault(part, {})
+        current[parts[-1]] = expected
+
+    assert _primary_manifest_mismatches(manifest) == []
+    manifest["dataset_source_commit"] = "wrong-source-commit"
+    assert _primary_manifest_mismatches(manifest) == ["dataset_source_commit"]
+
 
 def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
     artifact, output = _make_artifact(tmp_path)
