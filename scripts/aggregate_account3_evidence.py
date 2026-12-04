@@ -428,6 +428,8 @@ def main() -> int:
 
         raw_status = str(source_manifest.get("status", "not_run")).casefold()
         status = "NOT_RUN" if raw_status == "not_run" else raw_status.upper()
+        if status not in PUBLIC_STATUSES:
+            status = "PARTIAL"
         reasons: list[str] = []
         scenario_output = output / "scenarios" / scenario_id
         if source_scenario_dir is not None:
@@ -501,6 +503,10 @@ def main() -> int:
             report_manifest["prior"] = asdict(spec.prior)
         if not report_manifest.get("errors"):
             report_manifest["errors"] = reasons
+        _write_json(
+            scenario_output / "scenario_validation.json",
+            {"scenario_id": scenario_id, "status": status, "reasons": reasons},
+        )
         scenario_results.append(
             {
                 "manifest": report_manifest,
@@ -527,6 +533,9 @@ def main() -> int:
             "bulk_ess_status": convergence.get("bulk_ess_status") if isinstance(convergence, dict) else None,
             "divergences": convergence.get("divergences") if isinstance(convergence, dict) else None,
             "decision_evidence_eligible": bool(source_manifest.get("decision_evidence_eligible", False)),
+            "started_at": (execution or {}).get("started_at"),
+            "updated_at": (execution or {}).get("updated_at"),
+            "sampling_settings": (execution or {}).get("sampling_profile", source_manifest.get("sampling_settings")),
             "reason": "; ".join(reasons) if reasons else None,
         }
         status_records.append(status_record)
@@ -628,7 +637,7 @@ def main() -> int:
             for item in status_records if item["status"] == "FAILED"
         ],
         "not_run_scenarios": [item["scenario_id"] for item in status_records if item["status"] == "NOT_RUN"],
-        "decision_evidence_eligible_scenarios": len(eligible_ids) if all_eligible else 0,
+        "decision_evidence_eligible_scenarios": len(eligible_ids),
         "scenario_statuses": status_records,
         "canonical_panel_sha256": (provenance or {}).get("canonical_panel_sha256"),
         "panel_sha256": (provenance or {}).get("canonical_panel_sha256"),

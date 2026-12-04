@@ -251,6 +251,7 @@ def main() -> int:
             {
                 "profile": "standard",
                 "sampling_settings": sampling,
+                "holdout_weeks": args.holdout_weeks,
                 "panel_provenance": provenance,
                 "panel_sha256": provenance["canonical_panel_sha256"],
                 "analysis_code_commit": identity["commit"],

@@ -95,23 +95,24 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
 
-          scenario_id = Path("artifacts/sensitivity-one") / "$SCENARIO_ID"
-          execution_path = scenario_id / "scenario_execution.json"
-          failure_path = scenario_id / "scenarios" / scenario_id.name / "scenario_failure.json"
-          manifest_path = scenario_id / "scenarios" / scenario_id.name / "scenario_manifest.json"
+          scenario_root = Path("artifacts/sensitivity-one") / os.environ["SCENARIO_ID"]
+          execution_path = scenario_root / "scenario_execution.json"
+          failure_path = scenario_root / "scenarios" / scenario_root.name / "scenario_failure.json"
+          manifest_path = scenario_root / "scenarios" / scenario_root.name / "scenario_manifest.json"
           if not manifest_path.exists() and not failure_path.exists():
-              scenario_id.mkdir(parents=True, exist_ok=True)
+              scenario_root.mkdir(parents=True, exist_ok=True)
               record = json.loads(execution_path.read_text()) if execution_path.exists() else {
-                  "scenario_id": scenario_id.name,
+                  "scenario_id": scenario_root.name,
                   "profile": "standard",
                   "seed": 2026,
                   "holdout_weeks": 13,
               }
               record.update({
                   "status": "PARTIAL",
-                  "step_outcome": "$SCENARIO_STEP_OUTCOME",
+                  "step_outcome": os.environ.get("SCENARIO_STEP_OUTCOME", "unknown"),
                   "interruption_note": "The process ended before a final scenario manifest or explicit model-failure record was written. Inspect the job log for its signal and exit code.",
               })
               execution_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
