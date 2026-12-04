@@ -1,0 +1,60 @@
+name: Geographic holdout — standard MCMC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geo-validation-standard-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  standard-geographic-holdout:
+    name: Single standard 32/8 geographic holdout
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MMM_SOURCE_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out selected source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install pinned Meridian and project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[mmm,dev]"
+
+      - name: Record execution environment
+        run: |
+          mkdir -p artifacts/geo_validation
+          python --version > artifacts/geo_validation/python-version.txt
+          python -m pip freeze > artifacts/geo_validation/pip-freeze.txt
+          git rev-parse HEAD > artifacts/geo_validation/source-revision.txt
+
+      - name: Run the single standard geographic holdout
+        run: |
+          python -m mmm_decision_lab.geo_validation \
+            --data data/raw/geo_all_channels.csv \
+            --parquet-cache data/processed/meridian_panel.parquet \
+            --output-root artifacts/geo_validation \
+            --profile standard \
+            --seed 2026
+
+      - name: Upload complete geographic evidence directory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geo-validation-standard-${{ github.sha }}
+          path: artifacts/geo_validation/
+          if-no-files-found: warn
+          retention-days: 30

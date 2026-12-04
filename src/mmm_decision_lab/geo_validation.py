@@ -5,6 +5,8 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import os
+import platform
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -146,6 +148,12 @@ def _write_json(path: Path, value: dict[str, Any]) -> None:
                     encoding="utf-8")
 
 
+def _write_manifest(output: Path, value: dict[str, Any]) -> None:
+    """Write the canonical manifest and the pre-existing compatibility filename."""
+    _write_json(output / "geo_validation_manifest.json", value)
+    _write_json(output / "run_manifest.json", value)
+
+
 def _panel_fingerprint(frame: pd.DataFrame) -> dict[str, Any]:
     """Hash the exact normalized panel in a stable column and row order."""
     canonical = frame.loc[:, list(REQUIRED_COLUMNS)].copy()
@@ -274,13 +282,18 @@ def _per_geo_metrics(dataset: Any, training: Sequence[str],
                 "geo": geo, "cohort": cohort, "n_observations": int(len(actual)),
                 "metric_scale": "KPI",
                 "prediction_source": "Meridian expected_vs_actual_data expected posterior mean by geo/time",
-                "r_squared": None, "mape": None, "wmape": None, "unavailable_metrics": [],
+                "r_squared": None, "mape": None, "wmape": None,
+                "mae": None, "rmse": None, "mean_error": None,
+                "unavailable_metrics": [],
             }
             if not len(actual):
                 result.update(status="unavailable", unavailable_metrics=list(PREDICTIVE_METRICS),
                               reason="No finite posterior-mean predictions for this evaluation set.")
                 records.append(result)
                 continue
+            result["mae"] = float(np.mean(np.abs(error)))
+            result["rmse"] = float(np.sqrt(np.mean(error ** 2)))
+            result["mean_error"] = float(np.mean(error))
             if len(actual) > 1 and np.var(actual) > 0:
                 result["r_squared"] = float(1 - np.mean(error ** 2) / np.var(actual))
             else:
@@ -317,35 +330,77 @@ def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
     except ImportError:
         return {"status": "unavailable", "reason": "ArviZ is not installed."}, pd.DataFrame()
     try:
-        if "posterior" not in set(inference_data.groups()):
+        groups = set(inference_data.groups())
+        if "posterior" not in groups:
             return {"status": "unavailable", "reason": "InferenceData has no posterior group."}, pd.DataFrame()
-        rhat = az.rhat(inference_data, method="rank").to_dataframe(name="r_hat").reset_index()
-        ess = az.ess(inference_data, method="bulk").to_dataframe(name="ess_bulk").reset_index()
-        keys = [c for c in rhat.columns if c != "r_hat" and c in ess.columns]
-        table = rhat.merge(ess, on=keys, how="outer")
-        params = [c for c in table.columns if c not in {"r_hat", "ess_bulk"}]
-        table["parameter"] = table[params].astype(str).agg("[".join, axis=1) if params else "scalar"
-        rv, ev = pd.to_numeric(table.r_hat, errors="coerce"), pd.to_numeric(table.ess_bulk, errors="coerce")
+
+        def diagnostic_frame(result: Any, metric_name: str) -> pd.DataFrame:
+            """Flatten ArviZ xarray DataArray/Dataset output to parameter/value rows."""
+            try:
+                frame = result.to_dataframe(name=metric_name).reset_index()
+            except TypeError:
+                frame = result.to_dataframe().reset_index()
+                variable_names = list(getattr(result, "data_vars", {}))
+                coordinate_columns = [column for column in frame.columns if column not in variable_names]
+                frame = frame.melt(
+                    id_vars=coordinate_columns, var_name="variable", value_name=metric_name
+                )
+            dimensions = [column for column in frame.columns if column != metric_name]
+            frame["parameter"] = (
+                frame[dimensions].astype(str).agg("[".join, axis=1)
+                if dimensions else "scalar"
+            )
+            return frame[["parameter", metric_name]]
+
+        rhat = diagnostic_frame(az.rhat(inference_data, method="rank"), "r_hat")
+        ess = diagnostic_frame(az.ess(inference_data, method="bulk"), "ess_bulk")
+        mcse = diagnostic_frame(az.mcse(inference_data, method="mean"), "mcse_mean")
+        table = rhat.merge(ess, on="parameter", how="outer").merge(
+            mcse, on="parameter", how="outer"
+        )
+        rv = pd.to_numeric(table["r_hat"], errors="coerce")
+        ev = pd.to_numeric(table["ess_bulk"], errors="coerce")
+        mv = pd.to_numeric(table["mcse_mean"], errors="coerce")
         summary: dict[str, Any] = {
             "status": "available",
-            "r_hat": {"count": int(rv.notna().sum()), "median": float(rv.median()) if rv.notna().any() else None,
-                      "p95": float(rv.quantile(.95)) if rv.notna().any() else None,
-                      "maximum": float(rv.max()) if rv.notna().any() else None,
-                      "count_above_1_01": int((rv > 1.01).sum()), "count_above_1_05": int((rv > 1.05).sum())},
-            "bulk_ess": {"count": int(ev.notna().sum()), "minimum": float(ev.min()) if ev.notna().any() else None,
-                         "median": float(ev.median()) if ev.notna().any() else None},
+            "r_hat": {
+                "count": int(rv.notna().sum()),
+                "median": float(rv.median()) if rv.notna().any() else None,
+                "p95": float(rv.quantile(.95)) if rv.notna().any() else None,
+                "maximum": float(rv.max()) if rv.notna().any() else None,
+                "count_above_1_01": int((rv > 1.01).sum()),
+                "count_above_1_05": int((rv > 1.05).sum()),
+            },
+            "bulk_ess": {
+                "count": int(ev.notna().sum()),
+                "minimum": float(ev.min()) if ev.notna().any() else None,
+                "median": float(ev.median()) if ev.notna().any() else None,
+            },
+            "mcse_mean": {
+                "count": int(mv.notna().sum()),
+                "median": float(mv.median()) if mv.notna().any() else None,
+                "p95": float(mv.quantile(.95)) if mv.notna().any() else None,
+                "maximum": float(mv.max()) if mv.notna().any() else None,
+            },
         }
-        if "sample_stats" in inference_data.groups() and "diverging" in inference_data.sample_stats:
+        if "sample_stats" in groups and "diverging" in inference_data.sample_stats:
             divergent = np.asarray(inference_data.sample_stats["diverging"])
-            summary["divergences"] = {"count": int(np.nansum(divergent)),
-                                      "draws": int(divergent.size),
-                                      "fraction": float(np.nansum(divergent) / divergent.size) if divergent.size else None}
+            summary["divergences"] = {
+                "count": int(np.nansum(divergent)),
+                "draws": int(divergent.size),
+                "fraction": float(np.nansum(divergent) / divergent.size) if divergent.size else None,
+            }
         else:
-            summary["divergences"] = {"status": "unavailable", "reason": "sample_stats.diverging not present."}
+            summary["divergences"] = {
+                "status": "unavailable",
+                "reason": "sample_stats.diverging not present.",
+            }
         return summary, table
     except Exception as exc:
-        return {"status": "unavailable",
-                "reason": f"Numeric convergence extraction failed: {type(exc).__name__}: {exc}"}, pd.DataFrame()
+        return {
+            "status": "unavailable",
+            "reason": f"Numeric convergence extraction failed: {type(exc).__name__}: {exc}",
+        }, pd.DataFrame()
 
 
 def _health(reviewer_module: Any, model: Any, output: Path) -> dict[str, Any]:
@@ -370,6 +425,92 @@ def _health(reviewer_module: Any, model: Any, output: Path) -> dict[str, Any]:
     except Exception as exc:
         return {"status": "unavailable",
                 "reason": f"ModelReviewer failed: {type(exc).__name__}: {exc}"}
+
+
+def _render_markdown_report(report: dict[str, Any], per_geo: pd.DataFrame) -> str:
+    """Render a reviewer-facing report without inventing unavailable metrics."""
+    lines = [
+        "# Geographic holdout validation report",
+        "",
+        f"- Assessment: {report.get('assessment_type', 'unavailable')}",
+        f"- Sampling profile: {report.get('sampling_profile', {}).get('name', 'unavailable')}",
+        f"- Period: {report.get('input_period', {}).get('start_date', 'unavailable')} to "
+        f"{report.get('input_period', {}).get('end_date', 'unavailable')}",
+        f"- Training geographies: {report.get('training_geographies', {}).get('count', 'unavailable')}",
+        f"- Held-out geographies: {report.get('heldout_geographies', {}).get('count', 'unavailable')}",
+        "",
+        "## Native predictive accuracy",
+        "",
+        "| Metric | Granularity | Train | Held-out | Held-out minus train |",
+        "|---|---|---:|---:|---:|",
+    ]
+    accuracy = report.get("predictive_accuracy", {})
+    metrics = accuracy.get("metrics", {}) if isinstance(accuracy, dict) else {}
+    any_metric = False
+    for metric, details in metrics.items():
+        for granularity, values in details.get("by_geo_granularity", {}).items():
+            any_metric = True
+            fmt = lambda value: "unavailable" if value is None else f"{float(value):.6g}"
+            lines.append(
+                f"| {metric} | {granularity} | {fmt(values.get('training'))} | "
+                f"{fmt(values.get('heldout'))} | {fmt(values.get('heldout_minus_training'))} |"
+            )
+    if not any_metric:
+        lines.append("| unavailable | unavailable | unavailable | unavailable | unavailable |")
+
+    lines.extend([
+        "",
+        "## Held-out geography error analysis",
+        "",
+        "| Geography | Observations | R-squared | MAPE | wMAPE | MAE | RMSE | Mean error |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+    heldout_rows = (
+        per_geo[per_geo.cohort.eq("heldout")].copy()
+        if not per_geo.empty and "cohort" in per_geo.columns else pd.DataFrame()
+    )
+    if heldout_rows.empty:
+        lines.append("| unavailable | — | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |")
+    else:
+        heldout_rows = heldout_rows.sort_values("wmape", ascending=False, na_position="last")
+        for row in heldout_rows.to_dict("records"):
+            def fmt(value: Any) -> str:
+                return "unavailable" if value is None or pd.isna(value) else f"{float(value):.6g}"
+            lines.append(
+                f"| {row.get('geo', 'unavailable')} | {row.get('n_observations', 0)} | "
+                f"{fmt(row.get('r_squared'))} | {fmt(row.get('mape'))} | "
+                f"{fmt(row.get('wmape'))} | {fmt(row.get('mae'))} | "
+                f"{fmt(row.get('rmse'))} | {fmt(row.get('mean_error'))} |"
+            )
+
+    health = report.get("model_health", {})
+    convergence = report.get("numeric_convergence", {})
+    lines.extend([
+        "",
+        "## Model and sampler health",
+        "",
+        f"- Meridian native health: {health.get('overall_status', health.get('status', 'unavailable'))}",
+        f"- Rank-normalized R-hat: {json.dumps(convergence.get('r_hat', 'unavailable'), default=_json_default)}",
+        f"- Bulk ESS: {json.dumps(convergence.get('bulk_ess', 'unavailable'), default=_json_default)}",
+        f"- MCSE of posterior mean: {json.dumps(convergence.get('mcse_mean', 'unavailable'), default=_json_default)}",
+        f"- Divergences: {json.dumps(convergence.get('divergences', 'unavailable'), default=_json_default)}",
+        "",
+        "## Interpretation and limitations",
+        "",
+        report.get("interpretation_boundary", "Interpretation boundary unavailable."),
+        "",
+    ])
+    for item in report.get("limitations", []):
+        lines.append(f"- {item}")
+    lines.extend(["", "### Evidence unavailable", ""])
+    unavailable = report.get("unavailable_evidence", [])
+    if unavailable:
+        for item in unavailable:
+            lines.append(f"- {item.get('item', 'unknown')}: {item.get('reason', 'reason unavailable')}")
+    else:
+        lines.append("- None recorded by the runner; reviewer interpretation is still required.")
+    lines.append("")
+    return "\\n".join(lines)
 
 
 def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
@@ -402,6 +543,11 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     manifest: dict[str, Any] = {
         "assessment_type": "geographic_generalisation_holdout", "run_status": "initialized",
         "profile": profile_name, "profile_is_decision_grade": sampling.decision_grade,
+        "source_revision": os.environ.get("MMM_SOURCE_REVISION") or os.environ.get("GITHUB_SHA"),
+        "source_ref": os.environ.get("GITHUB_REF"),
+        "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
+        "workflow_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "python_version": platform.python_version(),
         "dataset_source": dataset_source,
         "sampling": {"chains": sampling.chains, "adapt_draws_per_chain": sampling.adapt,
                      "burnin_draws_per_chain": sampling.burnin, "kept_draws_per_chain": sampling.draws,
@@ -431,8 +577,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         },
         "outputs": {},
     }
-    manifest_path = output / "run_manifest.json"
-    _write_json(manifest_path, manifest)
+    _write_manifest(output, manifest)
     (analyzer, _optimizer, _summarizer, visualizer, reviewer, builder, model_module, spec, _serde) = _meridian_imports()
     holdout = build_geo_holdout_spec(spec, heldout, start, end)
     model_spec = spec.ModelSpec(holdout=holdout, max_lag=DEFAULT_MAX_LAG_WEEKS,
@@ -441,7 +586,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     model_input = build_meridian_input(data, builder)
     mmm = model_module.Meridian(input_data=model_input, model_spec=model_spec)
     manifest["run_status"] = "sampling"
-    _write_json(manifest_path, manifest)
+    _write_manifest(output, manifest)
     try:
         mmm.sample_prior(sampling.prior_draws, seed=int(seed))
         mmm.sample_posterior(n_chains=sampling.chains, n_adapt=sampling.adapt,
@@ -449,15 +594,47 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     except Exception as exc:
         manifest["run_status"] = "sampling_failed"
         manifest["sampling_error"] = {"exception_type": type(exc).__name__, "message": str(exc)}
-        _write_json(manifest_path, manifest)
+        _write_manifest(output, manifest)
         raise RuntimeError("Geographic-holdout MCMC sampling failed; see run_manifest.json.") from exc
+
+    inference_data = getattr(mmm, "inference_data", None)
+    sampler_evidence: dict[str, Any] = {
+        "status": "unavailable",
+        "reason": "Meridian model did not expose inference_data.",
+        "sampling_profile": profile_name,
+        "seed": int(seed),
+        "chains": sampling.chains,
+        "adapt_draws_per_chain": sampling.adapt,
+        "burnin_draws_per_chain": sampling.burnin,
+        "kept_draws_per_chain": sampling.draws,
+        "prior_draws": sampling.prior_draws,
+    }
+    if inference_data is not None:
+        try:
+            inference_data.to_netcdf(output / "geo_inference_data.nc")
+            sampler_evidence.update(
+                status="available",
+                inference_data_artifact="geo_inference_data.nc",
+                inference_data_groups=list(inference_data.groups()),
+            )
+        except Exception as exc:
+            sampler_evidence.update(
+                status="unavailable",
+                reason=f"InferenceData export failed: {type(exc).__name__}: {exc}",
+            )
+    _write_json(output / "geo_sampler_evidence.json", sampler_evidence)
+    manifest["sampler_evidence"] = sampler_evidence
+    _write_manifest(output, manifest)
 
     health = _health(reviewer, mmm, output)
     _write_json(output / "model_health.json", health)
-    convergence, convergence_rows = _convergence(getattr(mmm, "inference_data", None))
+    _write_json(output / "geo_model_health.json", health)
+    convergence, convergence_rows = _convergence(inference_data)
     _write_json(output / "convergence_diagnostics.json", convergence)
+    _write_json(output / "geo_convergence_diagnostics.json", convergence)
     if not convergence_rows.empty:
         convergence_rows.to_csv(output / "convergence_parameter_diagnostics.csv", index=False)
+        convergence_rows.to_csv(output / "geo_convergence_parameter_diagnostics.csv", index=False)
     try:
         plotter = visualizer.ModelDiagnostics(mmm)
         chart = plotter.plot_rhat_boxplot()
@@ -471,6 +648,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     try:
         accuracy_frame = _to_frame(model_analyzer.predictive_accuracy(use_kpi=True))
         accuracy_frame.to_csv(output / "predictive_accuracy.csv", index=False)
+        accuracy_frame.to_csv(output / "geo_predictive_accuracy.csv", index=False)
         accuracy = _predictive_summary(accuracy_frame)
     except Exception as exc:
         accuracy = {"status": "unavailable",
@@ -480,9 +658,12 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             aggregate_geos=False, aggregate_times=False, use_kpi=True,
             split_by_holdout_id=True, confidence_level=.90,
         )
-        per_geo, per_geo_summary = _per_geo_metrics(expected_actual, training, heldout)
+        expected_actual_frame = _to_frame(expected_actual)
+        expected_actual_frame.to_csv(output / "geo_expected_vs_actual.csv", index=False)
+        per_geo, per_geo_summary = _per_geo_metrics(expected_actual_frame, training, heldout)
         if not per_geo.empty:
             per_geo.to_csv(output / "per_geo_metrics.csv", index=False)
+            per_geo.to_csv(output / "geo_level_metrics.csv", index=False)
     except Exception as exc:
         per_geo_summary = {"status": "unavailable",
                            "reason": f"expected_vs_actual_data failed: {type(exc).__name__}: {exc}"}
@@ -513,12 +694,20 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             report["unavailable_evidence"].append({"item": name, "reason": evidence.get("reason")})
     report_path = output / "geographic_validation_report.json"
     _write_json(report_path, report)
+    if not per_geo.empty:
+        per_geo.to_csv(output / "geo_level_metrics.csv", index=False)
+    (output / "geo_validation_report.md").write_text(
+        _render_markdown_report(report, per_geo), encoding="utf-8"
+    )
     manifest["run_status"] = "completed"
     manifest["profile_is_decision_grade"] = bool(sampling.decision_grade)
     manifest["report_path"] = str(report_path)
-    manifest["outputs"] = {p.name: str(p) for p in sorted(output.iterdir())
-                           if p.is_file() and p.name != "run_manifest.json"}
-    _write_json(manifest_path, manifest)
+    manifest["markdown_report_path"] = "geo_validation_report.md"
+    manifest["outputs"] = {
+        p.name: str(p) for p in sorted(output.iterdir())
+        if p.is_file() and p.name not in {"run_manifest.json", "geo_validation_manifest.json"}
+    }
+    _write_manifest(output, manifest)
     return report
 
 

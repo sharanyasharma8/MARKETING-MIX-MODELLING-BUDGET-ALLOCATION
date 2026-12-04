@@ -248,3 +248,60 @@ The seed-2026 split for this pinned panel selects the following eight geographie
 The primary standard model run `47153434057` is a separate global chronological validation: KPI training ends on `2023-10-16`, and the temporal test covers `2023-10-23`–`2024-01-15`. The geographic design masks the eight selected geographies across the complete `2021-01-25`–`2024-01-15` period. It is not an additional global temporal holdout and should not be conflated with in-sample fit.
 
 **Execution limitation:** no standard geographic MCMC fit was produced during this review. The available local interpreter was Python 3.13.5 (outside the project's Python 3.11/3.12 support range) and did not have Meridian installed. Existing CI mocks the Meridian API for tests and is not a fit. Geographic predictive metrics and geo-fit convergence diagnostics are therefore unavailable until the standard profile is run in a supported Meridian runtime. No geographic performance result is inferred from the primary temporal holdout.
+
+
+## Dedicated standard geographic MCMC workflow
+
+The repository includes a separate **manually triggered** GitHub Actions workflow:
+`.github/workflows/geo-validation.yml`. It is deliberately not part of normal
+pull-request CI, which uses mocked Meridian objects and must not spend compute
+or imply that a posterior fit has taken place.
+
+To run the one predeclared standard experiment:
+
+1. Open **Actions → Geographic holdout — standard MCMC**.
+2. Select **Run workflow** and choose branch `account-4/geo-generalization`
+   (or the exact reviewed PR head).
+3. Start the workflow once. It fixes Python 3.11, installs the pinned
+   `google-meridian[schema]==2.2.2` extra, downloads the pinned upstream CSV,
+   verifies its Git blob SHA-1, and runs `--profile standard --seed 2026`.
+4. Inspect the workflow result and download its `geo-validation-standard-<sha>`
+   artifact. A failed sampling run is uploaded with its failure manifest when
+   available; it is not converted into a successful validation.
+
+The manifest records the source revision from `github.sha`, workflow run ID,
+Python version, pinned input source, raw dataset Git blob verification, exact
+normalized panel SHA-256, panel dimensions, geography IDs, holdout dates and
+the standard sampler settings. It refuses to overwrite an existing run folder.
+
+The standard artifact includes these requested reviewer-facing names (legacy
+filenames are also retained where the original tests and reports depend on
+them):
+
+- `geo_validation_manifest.json` — exact source revision, split, panel and run status.
+- `geo_predictive_accuracy.csv` — native Meridian predictive-accuracy table.
+- `geo_level_metrics.csv` — held-out and training geography metrics, when the
+  actual API exposes the necessary geography/time output.
+- `geo_model_health.json` — native Meridian ModelReviewer result.
+- `geo_convergence_diagnostics.json` and
+  `geo_convergence_parameter_diagnostics.csv` — rank R-hat, bulk ESS, MCSE,
+  and divergence counts when available.
+- `geo_sampler_evidence.json` and `geo_inference_data.nc` — sampler settings
+  and the native posterior inference data when serializable.
+- `geo_expected_vs_actual.csv` — native expected-versus-actual posterior
+  output for error inspection, when available.
+- `geo_validation_report.md` — readable summary with held-out per-geo error
+  metrics and explicit unavailable markers.
+
+ArviZ diagnostics are extracted from the fitted posterior. Unsupported
+diagnostics or Meridian output fields remain unavailable; they are never
+imputed from mocked tests or borrowed from the primary temporal holdout. If
+NetCDF serialization is unavailable, the manifest records the reason and
+keeps other diagnostic evidence.
+
+A successful Actions job means that the fit and artifact-producing code ran;
+it does not by itself mean that the sampler converged or that geographic
+generalisation is acceptable. The numeric diagnostics, native model-health
+status, prediction errors and geography-to-geography variation require
+independent interpretation. This is one holdout on simulated geographies,
+not proof of transportability to new real markets.

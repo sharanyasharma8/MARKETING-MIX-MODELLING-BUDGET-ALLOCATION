@@ -296,8 +296,15 @@ def test_exact_geo_holdout_full_period_settings_manifest_and_output(panel, tmp_p
     assert manifest["meridian"]["non_media_treatments"] == list(NON_MEDIA_TREATMENTS)
     assert report["heldout_geographies"]["count"] == 8
     assert report["training_geographies"]["count"] == 32
-    for name in ("per_geo_metrics.csv", "predictive_accuracy.csv", "model_health.json",
-                 "geographic_validation_report.json"):
+    for name in (
+        "run_manifest.json", "geo_validation_manifest.json",
+        "per_geo_metrics.csv", "geo_level_metrics.csv",
+        "predictive_accuracy.csv", "geo_predictive_accuracy.csv",
+        "model_health.json", "geo_model_health.json",
+        "convergence_diagnostics.json", "geo_convergence_diagnostics.json",
+        "geo_sampler_evidence.json", "geo_validation_report.md",
+        "geographic_validation_report.json",
+    ):
         assert (output / name).is_file()
     per_geo = pd.read_csv(output / "per_geo_metrics.csv")
     assert len(per_geo) == 40
@@ -332,6 +339,42 @@ def test_nonempty_output_directory_is_not_overwritten(panel, tmp_path, monkeypat
     (output / "preserve.txt").write_text("do not overwrite")
     with pytest.raises(FileExistsError, match="Refusing to overwrite"):
         geo_validation.run_geo_validation(panel, output, profile_name="smoke")
+
+
+def test_numeric_convergence_includes_mcse_ess_rhat_and_divergences(monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    class FakeDiagnostic:
+        def __init__(self, values):
+            self.values = values
+
+        def to_dataframe(self, name=None):
+            return pd.DataFrame(
+                {name: self.values},
+                index=pd.Index(["alpha", "beta"], name="parameter"),
+            )
+
+    class FakeInference:
+        sample_stats = {"diverging": [[False, True], [False, False]]}
+
+        def groups(self):
+            return ["posterior", "sample_stats"]
+
+    fake_arviz = SimpleNamespace(
+        rhat=lambda *_args, **_kwargs: FakeDiagnostic([1.0, 1.02]),
+        ess=lambda *_args, **_kwargs: FakeDiagnostic([800.0, 240.0]),
+        mcse=lambda *_args, **_kwargs: FakeDiagnostic([0.01, 0.04]),
+    )
+    monkeypatch.setitem(sys.modules, "arviz", fake_arviz)
+
+    summary, table = geo_validation._convergence(FakeInference())
+    assert summary["status"] == "available"
+    assert summary["r_hat"]["maximum"] == pytest.approx(1.02)
+    assert summary["bulk_ess"]["minimum"] == pytest.approx(240.0)
+    assert summary["mcse_mean"]["maximum"] == pytest.approx(0.04)
+    assert summary["divergences"]["count"] == 1
+    assert set(table.columns) == {"parameter", "r_hat", "ess_bulk", "mcse_mean"}
 
 
 def test_missing_predictive_and_per_geo_schemas_are_unavailable() -> None:
