@@ -654,7 +654,7 @@ def assess_run(
                 if isinstance(cross_lineage, dict)
                 else "not_available"
             )
-            if lineage_status in {"blocked_mismatch", "blocked_lineage_mismatch", "blocked_incomplete"}:
+            if lineage_status in {"blocked_mismatch", "blocked_lineage_mismatch"}:
                 sensitivity_status = "FAIL"
                 sensitivity_summary = (
                     "Sensitivity evidence is blocked by a provenance or cross-workstream lineage issue."

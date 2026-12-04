@@ -119,7 +119,7 @@ def _write_complete_optional_evidence(root: Path) -> dict[str, Path]:
     )
     _write_json(
         dirs["geo"] / "geographic_validation_report.json",
-        {**_provenance(), "predictive_accuracy": {"status": "available", "metrics": {"national_test": {"r_squared": -2.6}}}},
+        {**_provenance(), "predictive_accuracy": {"status": "available", "metrics": {"R_Squared": {"by_geo_granularity": {"geo": {"heldout": 0.55}, "national": {"heldout": -2.6}}}}}},
     )
     _write_json(dirs["ident"] / "identifiability_assessment.json", {**_provenance(), "status": "review_required", "errors": [], "warnings": ["sparse channel"]})
     _write_json(
@@ -150,6 +150,8 @@ def test_full_pipeline_consumes_saved_evidence_without_running_models(tmp_path: 
     assert statuses["sensitivity"] == "PASS"
     assert statuses["falsification"] == "WARNING"
     assert statuses["geo_validation"] == "WARNING"
+    geo_stage = next(item for item in result["stages"] if item["name"] == "geo_validation")
+    assert "national held-out R-squared=-2.6" in geo_stage["summary"]
     assert statuses["diagnostics"] == "WARNING"
     assert statuses["identifiability"] == "WARNING"
     assert statuses["calibration"] == "NOT_ASSESSED"

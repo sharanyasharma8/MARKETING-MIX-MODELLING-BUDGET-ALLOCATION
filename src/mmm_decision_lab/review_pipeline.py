@@ -640,6 +640,7 @@ def _sensitivity_stage(directory: Path | None, manifest: dict[str, Any], profile
         and all(value == "COMPLETE" for value in statuses)
         and eligible == 7
         and lineage_status == "matched"
+        and base["status"] == "PASS"
     ):
         status = "PASS"
     else:
@@ -731,8 +732,15 @@ def _geo_stage(directory: Path | None, manifest: dict[str, Any], profile: dict[s
         return stage, payload
     accuracy = payload.get("predictive_accuracy", {})
     summary_data = accuracy.get("metrics", {}) if isinstance(accuracy, dict) else {}
-    national = summary_data.get("national_test", {}) if isinstance(summary_data, dict) else {}
-    national_r2 = national.get("r_squared") if isinstance(national, dict) else None
+    r_squared = next(
+        (value for key, value in summary_data.items() if str(key).casefold() == "r_squared"),
+        {},
+    )
+    by_granularity = r_squared.get("by_geo_granularity", {}) if isinstance(r_squared, dict) else {}
+    national = by_granularity.get("national", {}) if isinstance(by_granularity, dict) else {}
+    geographic = by_granularity.get("geo", {}) if isinstance(by_granularity, dict) else {}
+    national_r2 = national.get("heldout") if isinstance(national, dict) else None
+    geographic_r2 = geographic.get("heldout") if isinstance(geographic, dict) else None
     if stage["status"] == "BLOCKED":
         status = "BLOCKED"
     elif accuracy.get("status") != "available":
@@ -743,7 +751,7 @@ def _geo_stage(directory: Path | None, manifest: dict[str, Any], profile: dict[s
         status = "WARNING" if stage["status"] == "WARNING" else "PASS"
     summary = (
         f"Geographic holdout evidence consumed; predictive status={accuracy.get('status')}; "
-        f"national holdout R-squared={national_r2}. "
+        f"geo held-out R-squared={geographic_r2}; national held-out R-squared={national_r2}. "
         "A warning is retained where held-out predictive performance is weak."
     )
     return (
