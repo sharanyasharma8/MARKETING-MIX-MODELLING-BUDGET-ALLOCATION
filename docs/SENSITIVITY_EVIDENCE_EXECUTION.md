@@ -99,11 +99,13 @@ malformed and partial manifests as data states rather than exceptions.
 Each matrix leg remains an isolated one-scenario job, serialized with
 `max-parallel: 1`. The requested four chains, 1,000 adaptation, 500 burn-in,
 1,000 retained draws per chain, 500 prior draws and seed 2026 are unchanged.
-CPU thread pools are bounded to reduce oversubscription. Prior and reconstruction
-batches are smaller and sampler `parallel_iterations=1`; a lightweight monitor logs
-cgroup memory and top-process RSS every 30 seconds during each fit. These controls do
-not lower the sampling profile or change the R-hat/divergence thresholds. Each leg
-has a 360-minute job timeout.
+CPU thread pools are bounded to reduce oversubscription. The current main
+workflow records prior sampling batch size 10, posterior reconstruction batch size 5
+and sampler `parallel_iterations=1`; posterior chains are processed sequentially in
+batches `[1,1,1,1]`. The monitor writes cgroup v1/v2 usage and limits when available,
+host memory and swap, and fit-process `VmRSS`, `VmHWM`, `VmSize` and `VmData`
+every 30 seconds. These controls do not lower the requested sampling profile or
+change the R-hat/divergence thresholds. Each scenario leg has a 360-minute job timeout.
 
 Before MCMC, the scenario runner writes a started record containing scenario ID,
 workflow run ID and attempt, commit, profile, seed, holdout and canonical panel
