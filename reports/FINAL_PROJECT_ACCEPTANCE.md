@@ -39,7 +39,7 @@ The standard CI job intentionally installs the core development extra, not the o
 - PR #49 corrected governance handling of undefined R-hat values for zero-variance parameters.
 - PR #50 fixed scalar ArviZ R-hat serialization and launched the corrected sensitivity replacement run.
 
-The primary model-fit and sensitivity workflows share `account3-standard-evidence-refs/heads/main-v3`. The primary workflow uses `cancel-in-progress: false`; the sensitivity workflow has a narrow one-time recovery condition for a main push carrying `[reclaim-obsolete-rhat-run]`. Ordinary pushes and manual dispatches remain serialized without cancelling an active run. PR #51, which proposes lower prior/reconstruction processing batch sizes, remains open and is not part of the audited main commit or current replacement run.
+The primary model-fit and sensitivity workflows share `account3-standard-evidence-refs/heads/main-v3`. The primary workflow uses `cancel-in-progress: false`; the sensitivity workflow has a narrow one-time recovery condition for a main push carrying `[reclaim-obsolete-rhat-run]`. Ordinary pushes and manual dispatches remain serialized without cancelling an active run. PR #51 proposed lower prior/reconstruction processing batch sizes but was closed as superseded while the corrected matrix was active. No batch-size change was merged; the current replacement run uses prior batch size 10 and posterior reconstruction batch size 5, with per-process VmRSS/VmHWM telemetry to guide any later tuning decision.
 
 ## 3. Dataset, provenance and evaluation design
 
@@ -110,7 +110,7 @@ At the latest inspection:
 
 Therefore the corrected run's terminal scenario counts, posterior diagnostics, health results, eligibility and ranking stability remain **NOT_ASSESSED** at this audit. Do not reuse the pre-fix matrix's missing R-hat values or health states as if they described the corrected run. Refresh this section from the terminal run manifests and exact run artifact when the matrix completes.
 
-The current main execution settings remain posterior chain batches `[1,1,1,1]`, prior sampling batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`, with four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. PR #51 proposes separate batch-size changes but is still open and unmerged; it must not be represented as current main behavior.
+The current main execution settings remain posterior chain batches `[1,1,1,1]`, prior sampling batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`, with four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The separate proposal to reduce prior/reconstruction batch sizes was closed as superseded; those reduced values are not current main behavior. Inspect the replacement run's per-process VmRSS/VmHWM trace before deciding whether further memory tuning is warranted.
 
 ## 7. Falsification and lineage
 
