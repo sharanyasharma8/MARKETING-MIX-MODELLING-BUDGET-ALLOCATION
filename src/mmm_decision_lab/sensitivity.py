@@ -37,6 +37,19 @@ R_HAT_THRESHOLD = 1.01
 ALLOCATION_SHARE_TOLERANCE = 0.05
 ROI_RANK_TOLERANCE = 1
 
+# Meridian's supported sequential-chain mode reduces peak sampler memory while
+# preserving the total number of chains and draws in the standard profile.
+POSTERIOR_CHAIN_BATCH_SIZE = 1
+PRIOR_SAMPLE_BATCH_SIZE = 50
+POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 25
+
+
+def posterior_chain_batches(total_chains: int) -> list[int]:
+    """Split a requested chain count into one-chain Meridian sampler batches."""
+    if isinstance(total_chains, bool) or total_chains < 1:
+        raise ValueError("total_chains must be a positive integer")
+    return [POSTERIOR_CHAIN_BATCH_SIZE] * total_chains
+
 
 @dataclass(frozen=True)
 class PriorAssumption:
@@ -448,13 +461,18 @@ def _run_scenario(
 
     data = build_meridian_input(frame, components.data_frame_input_data_builder)
     meridian_model = components.model.Meridian(input_data=data, model_spec=model_spec)
-    meridian_model.sample_prior(sampling.prior_draws, seed=seed)
+    meridian_model.sample_prior(
+        sampling.prior_draws,
+        seed=seed,
+        batch_size=PRIOR_SAMPLE_BATCH_SIZE,
+    )
     meridian_model.sample_posterior(
-        n_chains=sampling.chains,
+        n_chains=posterior_chain_batches(sampling.chains),
         n_adapt=sampling.adapt,
         n_burnin=sampling.burnin,
         n_keep=sampling.draws,
         seed=seed,
+        reconstruction_batch_size=POSTERIOR_RECONSTRUCTION_BATCH_SIZE,
     )
 
     errors: list[str] = []

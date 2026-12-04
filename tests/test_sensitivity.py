@@ -139,8 +139,8 @@ class FakeModel:
         self.posterior_call = None
         self.__class__.instances.append(self)
 
-    def sample_prior(self, n_draws, seed):
-        self.prior_call = (n_draws, seed)
+    def sample_prior(self, n_draws, seed, batch_size=100):
+        self.prior_call = (n_draws, seed, batch_size)
 
     def sample_posterior(self, **kwargs):
         self.posterior_call = kwargs
@@ -273,8 +273,13 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         not item["manifest"]["decision_evidence_eligible"]
         for item in result["scenario_results"]
     )
-    assert all(model.prior_call == (200, 41) for model in FakeModel.instances)
+    assert all(model.prior_call == (200, 41, 50) for model in FakeModel.instances)
     assert all(model.posterior_call["seed"] == 41 for model in FakeModel.instances)
+    assert all(model.posterior_call["n_chains"] == [1, 1] for model in FakeModel.instances)
+    assert all(
+        model.posterior_call["reconstruction_batch_size"] == 25
+        for model in FakeModel.instances
+    )
     assert all(
         model.kwargs["model_spec"]["holdout"]["spec"][0]["start_date"] == "2023-07-10"
         for model in FakeModel.instances
