@@ -9,6 +9,14 @@ on:
       - "src/mmm_decision_lab/data.py"
       - "pyproject.toml"
       - ".github/workflows/meridian-smoke.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/mmm_decision_lab/meridian_model.py"
+      - "src/mmm_decision_lab/config.py"
+      - "src/mmm_decision_lab/data.py"
+      - "pyproject.toml"
+      - ".github/workflows/meridian-smoke.yml"
   workflow_dispatch:
     inputs:
       profile:
@@ -29,26 +37,80 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect model-code changes in this event
+        id: model_changes
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run_model=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ "$PR_ACTION" = "opened" ] || [ "$PR_ACTION" = "reopened" ]; then
+              CHANGED_FILES="$(git diff --name-only "$PR_BASE_SHA" HEAD)"
+            else
+              PREVIOUS_COMMIT="$(git rev-parse HEAD^)"
+              CHANGED_FILES="$(git diff --name-only "$PREVIOUS_COMMIT" HEAD)"
+            fi
+          else
+            if [ -n "$PUSH_BEFORE_SHA" ] && git cat-file -e "$PUSH_BEFORE_SHA^{commit}" 2>/dev/null; then
+              CHANGED_FILES="$(git diff --name-only "$PUSH_BEFORE_SHA" HEAD)"
+            else
+              CHANGED_FILES="$(git show --pretty= --name-only HEAD)"
+            fi
+          fi
+
+          echo "Files changed in this event:"
+          printf '%s\n' "$CHANGED_FILES"
+          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml)$'; then
+            echo "run_model=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_model=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip fit when model code is unchanged
+        if: steps.model_changes.outputs.run_model != 'true'
+        run: echo "No Meridian model-code change in this event; skipping the expensive fit."
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
+
       - name: Install the full Meridian extra
+        if: steps.model_changes.outputs.run_model == 'true'
         run: python -m pip install -e ".[mmm,dev]"
+
       - name: Verify framework version
+        if: steps.model_changes.outputs.run_model == 'true'
         run: python -c "import meridian; print('Google Meridian', meridian.__version__)"
+
       - name: Run Bayesian MMM
+        if: steps.model_changes.outputs.run_model == 'true'
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             PROFILE="${{ inputs.profile }}"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            PROFILE="standard"
           else
             PROFILE="smoke"
           fi
           echo "Sampling profile: $PROFILE"
           mmm-lab run --profile "$PROFILE" --output "artifacts/meridian-$PROFILE"
+
       - name: Upload model, diagnostics and allocation artifacts
-        if: always()
+        if: always() && steps.model_changes.outputs.run_model == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: meridian-model-${{ github.run_id }}
