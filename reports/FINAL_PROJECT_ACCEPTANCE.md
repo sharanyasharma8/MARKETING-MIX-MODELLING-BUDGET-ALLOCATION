@@ -96,19 +96,18 @@ The Actions jobs exited with code 1, but the scenario evidence correctly retaine
 
 ## 6. Scalar-safe diagnostic correction and current replacement run
 
-PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `aabb1cf28c234d85c8a2b8386630eaa894f43822`. The implementation now reads each ArviZ diagnostic variable's array values and dimension coordinates directly, rather than using DataFrame conversion for scalar-only xarray datasets. Undefined R-hat values remain explicitly null/unassessed; assessed and unassessed parameter counts are recorded; sampler-native divergence totals are exported. Eligibility still requires complete R-hat assessment, max R-hat ≤ 1.01, zero values above threshold, and zero divergences. No threshold was relaxed.
+PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged in main at commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation now reads each ArviZ diagnostic variable's array values and dimension coordinates directly, rather than using DataFrame conversion for scalar-only xarray datasets. Undefined R-hat values remain explicitly null/unassessed; assessed and unassessed parameter counts are recorded; sampler-native divergence totals are exported. Eligibility still requires complete R-hat assessment, max R-hat ≤ 1.01, zero values above threshold, and zero divergences. No threshold was relaxed.
 
 The corrected replacement matrix is [workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621), launched from audited main.
 
 At the latest inspection:
 - Authoritative-main guard: PASS.
 - Pinned-panel falsification job: completed successfully.
-- Reference geometric / lag-8 / Hill / default-prior scenario: MCMC step IN_PROGRESS.
-- Other six standard scenarios: QUEUED.
-- Final scenario manifests: not yet available.
-- Final consolidated sensitivity report and ranking-stability evidence: not yet available.
+- Reference geometric / lag-8 / Hill / default-prior scenario: COMPLETE as an execution record, but not decision-evidence eligible.
+- Binomial lag-8 scenario: in progress; the other five standard scenarios are queued.
+- Final seven-scenario aggregate and ranking-stability output: not yet available.
 
-Therefore the corrected run's terminal scenario counts, posterior diagnostics, health results, eligibility and ranking stability remain **NOT_ASSESSED** at this audit. Do not reuse the pre-fix matrix's missing R-hat values or health states as if they described the corrected run. Refresh this section from the terminal run manifests and exact run artifact when the matrix completes.
+The first corrected scenario's diagnostics are available and fail the specified model gates; see the first-scenario evidence below. The other six scenario diagnostics and matrix-wide eligibility remain IN_PROGRESS / NOT_ASSESSED. Do not reuse the pre-fix matrix's missing R-hat values or health states as if they described the corrected run. Refresh this section from the terminal run manifests and exact run artifact when the matrix completes.
 
 ### First corrected scenario diagnostics and memory evidence
 
