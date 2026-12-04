@@ -1,0 +1,818 @@
+{
+  "channel_review": {
+    "all_paid_contribution_common_intersection_pct": [
+      2.11990316729195,
+      2.4802365269618423
+    ],
+    "all_paid_contribution_intervals_share_common_overlap": true,
+    "all_paid_mroi_common_intersection": [
+      0.299415463506608,
+      0.8551946899217219
+    ],
+    "all_paid_mroi_intervals_share_common_overlap": true,
+    "all_paid_roi_common_intersection": [
+      0.585191090767794,
+      1.695296862934255
+    ],
+    "all_paid_roi_intervals_share_common_overlap": true,
+    "channels": [
+      {
+        "channel": "Channel0",
+        "incremental_outcome": {
+          "ci_width_to_abs_mean": 1.8190094569640152,
+          "posterior_ci90_high": 109067026.1899459,
+          "posterior_ci90_low": 14114964.744369138,
+          "posterior_ci90_width": 94952061.44557677,
+          "posterior_mean": 52199872.34373965,
+          "prior_ci90_high": 194896508.588964,
+          "prior_ci90_low": 11053085.170959976,
+          "prior_mean": 72212249.14978768,
+          "prior_to_posterior_mean_change_pct": -27.713271697903995
+        },
+        "mroi": {
+          "ci_width_to_abs_mean": 1.97518991783242,
+          "posterior_ci90_high": 1.3662609418179932,
+          "posterior_ci90_low": 0.1391712152608469,
+          "posterior_ci90_width": 1.2270897265571463,
+          "posterior_mean": 0.6212515138310136,
+          "prior_ci90_high": 2.335204428876228,
+          "prior_ci90_low": 0.1096982988791151,
+          "prior_mean": 0.8600523583368394,
+          "prior_to_posterior_mean_change_pct": -27.76584962427362
+        },
+        "pct_of_contribution": {
+          "ci_width_to_abs_mean": 1.8190094569640152,
+          "posterior_ci90_high": 8.19424709813452,
+          "posterior_ci90_low": 1.0604626616974713,
+          "posterior_ci90_width": 7.133784436437049,
+          "posterior_mean": 3.921796233178228,
+          "prior_ci90_high": 11.552321394175976,
+          "prior_ci90_low": 0.6551620304364988,
+          "prior_mean": 4.28031839469235,
+          "prior_to_posterior_mean_change_pct": -8.376062910616522
+        },
+        "roi": {
+          "ci_width_to_abs_mean": 1.8190094569640147,
+          "posterior_ci90_high": 2.6928990873687906,
+          "posterior_ci90_low": 0.3485029069386893,
+          "posterior_ci90_width": 2.3443961804301012,
+          "posterior_mean": 1.2888312215500923,
+          "prior_ci90_high": 4.812055929686342,
+          "prior_ci90_low": 0.2729041398602966,
+          "prior_mean": 1.782943082115838,
+          "prior_to_posterior_mean_change_pct": -27.713271697903995
+        }
+      },
+      {
+        "channel": "Channel1",
+        "incremental_outcome": {
+          "ci_width_to_abs_mean": 1.9240420308126545,
+          "posterior_ci90_high": 67394146.61996438,
+          "posterior_ci90_low": 8254705.56088058,
+          "posterior_ci90_width": 59139441.0590838,
+          "posterior_mean": 30737083.760122,
+          "prior_ci90_high": 147728074.88044563,
+          "prior_ci90_low": 8081266.411991764,
+          "prior_mean": 54013521.71710475,
+          "prior_to_posterior_mean_change_pct": -43.09372397321701
+        },
+        "mroi": {
+          "ci_width_to_abs_mean": 2.019032408410183,
+          "posterior_ci90_high": 1.0905414221556933,
+          "posterior_ci90_low": 0.1121764241210619,
+          "posterior_ci90_width": 0.9783649980346314,
+          "posterior_mean": 0.4845712203327191,
+          "prior_ci90_high": 2.4429806960821026,
+          "prior_ci90_low": 0.1134014853522399,
+          "prior_mean": 0.8963643965430114,
+          "prior_to_posterior_mean_change_pct": -45.940376235205896
+        },
+        "pct_of_contribution": {
+          "ci_width_to_abs_mean": 1.9240420308126545,
+          "posterior_ci90_high": 5.063347829894374,
+          "posterior_ci90_low": 0.6201791636860079,
+          "posterior_ci90_width": 4.443168666208366,
+          "posterior_mean": 2.3092887759482634,
+          "prior_ci90_high": 8.756453424011923,
+          "prior_ci90_low": 0.4790100527669204,
+          "prior_mean": 3.2016046209594897,
+          "prior_to_posterior_mean_change_pct": -27.870894462408913
+        },
+        "roi": {
+          "ci_width_to_abs_mean": 1.9240420308126545,
+          "posterior_ci90_high": 2.1517721889019654,
+          "posterior_ci90_low": 0.2635576937213634,
+          "posterior_ci90_width": 1.888214495180602,
+          "posterior_mean": 0.9813790265190204,
+          "prior_ci90_high": 4.716688006159933,
+          "prior_ci90_low": 0.2580200980136788,
+          "prior_mean": 1.7245532391842575,
+          "prior_to_posterior_mean_change_pct": -43.093723973217024
+        }
+      },
+      {
+        "channel": "Channel2",
+        "incremental_outcome": {
+          "ci_width_to_abs_mean": 1.4202839552413853,
+          "posterior_ci90_high": 33012431.64914953,
+          "posterior_ci90_low": 7068727.616940442,
+          "posterior_ci90_width": 25943704.032209087,
+          "posterior_mean": 18266561.37068014,
+          "prior_ci90_high": 69819736.05610318,
+          "prior_ci90_low": 3512550.636881997,
+          "prior_mean": 23391807.58966804,
+          "prior_to_posterior_mean_change_pct": -21.91043252788929
+        },
+        "mroi": {
+          "ci_width_to_abs_mean": 1.512565207491531,
+          "posterior_ci90_high": 1.5813004320538142,
+          "posterior_ci90_low": 0.299415463506608,
+          "posterior_ci90_width": 1.2818849685472062,
+          "posterior_mean": 0.8474907145809009,
+          "prior_ci90_high": 3.417258520372636,
+          "prior_ci90_low": 0.1451886187546413,
+          "prior_mean": 1.0980737979946351,
+          "prior_to_posterior_mean_change_pct": -22.820240667918977
+        },
+        "pct_of_contribution": {
+          "ci_width_to_abs_mean": 1.4202839552413855,
+          "posterior_ci90_high": 2.4802365269618423,
+          "posterior_ci90_low": 0.5310761903578612,
+          "posterior_ci90_width": 1.9491603366039811,
+          "posterior_mean": 1.3723736928878494,
+          "prior_ci90_high": 4.1385042575478606,
+          "prior_ci90_low": 0.2082033904268518,
+          "prior_mean": 1.3865290929171206,
+          "prior_to_posterior_mean_change_pct": -1.020923405183627
+        },
+        "roi": {
+          "ci_width_to_abs_mean": 1.4202839552413857,
+          "posterior_ci90_high": 2.732964393671845,
+          "posterior_ci90_low": 0.585191090767794,
+          "posterior_ci90_width": 2.147773302904051,
+          "posterior_mean": 1.512214015357953,
+          "prior_ci90_high": 5.780090804726045,
+          "prior_ci90_low": 0.2907897219929622,
+          "prior_mean": 1.936512218354945,
+          "prior_to_posterior_mean_change_pct": -21.910432527889267
+        }
+      },
+      {
+        "channel": "Channel3",
+        "incremental_outcome": {
+          "ci_width_to_abs_mean": 1.5185583245757397,
+          "posterior_ci90_high": 148949389.71561623,
+          "posterior_ci90_low": 28216324.39175741,
+          "posterior_ci90_width": 120733065.32385881,
+          "posterior_mean": 79505056.4538505,
+          "prior_ci90_high": 506088646.6031535,
+          "prior_ci90_low": 24225023.28982054,
+          "prior_mean": 166599763.65988132,
+          "prior_to_posterior_mean_change_pct": -52.27780957951262
+        },
+        "mroi": {
+          "ci_width_to_abs_mean": 1.599883642519991,
+          "posterior_ci90_high": 0.8551946899217219,
+          "posterior_ci90_low": 0.1386520700343865,
+          "posterior_ci90_width": 0.7165426198873354,
+          "posterior_mean": 0.4478717081941676,
+          "prior_ci90_high": 3.046572649562407,
+          "prior_ci90_low": 0.1150488185998167,
+          "prior_mean": 0.896784369242094,
+          "prior_to_posterior_mean_change_pct": -50.058038079691244
+        },
+        "pct_of_contribution": {
+          "ci_width_to_abs_mean": 1.5185583245757401,
+          "posterior_ci90_high": 11.190624215979655,
+          "posterior_ci90_low": 2.11990316729195,
+          "posterior_ci90_width": 9.070721048687705,
+          "posterior_mean": 5.973245085085496,
+          "prior_ci90_high": 29.99796528850817,
+          "prior_ci90_low": 1.435917230388251,
+          "prior_mean": 9.87505639750434,
+          "prior_to_posterior_mean_change_pct": -39.51178763297922
+        },
+        "roi": {
+          "ci_width_to_abs_mean": 1.5185583245757401,
+          "posterior_ci90_high": 1.695296862934255,
+          "posterior_ci90_low": 0.3211496624203119,
+          "posterior_ci90_width": 1.3741472005139432,
+          "posterior_mean": 0.9049024843335254,
+          "prior_ci90_high": 5.760147769595172,
+          "prior_ci90_low": 0.2757218815475032,
+          "prior_mean": 1.896188075945998,
+          "prior_to_posterior_mean_change_pct": -52.2778095795126
+        }
+      },
+      {
+        "channel": "Channel4",
+        "incremental_outcome": {
+          "ci_width_to_abs_mean": 1.6355331328903477,
+          "posterior_ci90_high": 166230127.532987,
+          "posterior_ci90_low": 24746920.08476206,
+          "posterior_ci90_width": 141483207.44822493,
+          "posterior_mean": 86505864.41999674,
+          "prior_ci90_high": 281930714.26070106,
+          "prior_ci90_low": 14020886.433086175,
+          "prior_mean": 88834030.76415847,
+          "prior_to_posterior_mean_change_pct": -2.6208045769561927
+        },
+        "mroi": {
+          "ci_width_to_abs_mean": 1.635809488637564,
+          "posterior_ci90_high": 1.6542667292910156,
+          "posterior_ci90_low": 0.2203610681340021,
+          "posterior_ci90_width": 1.4339056611570136,
+          "posterior_mean": 0.8765725294522454,
+          "prior_ci90_high": 2.7952835704462338,
+          "prior_ci90_low": 0.1139243449302263,
+          "prior_mean": 0.896477089878223,
+          "prior_to_posterior_mean_change_pct": -2.2203088791350467
+        },
+        "pct_of_contribution": {
+          "ci_width_to_abs_mean": 1.635533132890348,
+          "posterior_ci90_high": 12.488932610920262,
+          "posterior_ci90_low": 1.859245504128556,
+          "posterior_ci90_width": 10.629687106791707,
+          "posterior_mean": 6.499218446285282,
+          "prior_ci90_high": 16.71119839759734,
+          "prior_ci90_low": 0.8310758744675883,
+          "prior_mean": 5.265560073690235,
+          "prior_to_posterior_mean_change_pct": 23.428815839726404
+        },
+        "roi": {
+          "ci_width_to_abs_mean": 1.6355331328903477,
+          "posterior_ci90_high": 3.4826680747319947,
+          "posterior_ci90_low": 0.5184698454258363,
+          "posterior_ci90_width": 2.9641982293061586,
+          "posterior_mean": 1.8123743076166037,
+          "prior_ci90_high": 5.906697615011381,
+          "prior_ci90_low": 0.2937499614819356,
+          "prior_mean": 1.861151450002352,
+          "prior_to_posterior_mean_change_pct": -2.620804576956204
+        }
+      }
+    ],
+    "interpretation": "All five paid-channel posterior 90% intervals overlap for ROI, mROI and contribution share. Interval widths are large relative to posterior means; posterior point-estimate rankings are not meaningfully distinguishable. Prior/posterior movement is visible for several channels, but the overlap does not establish prior independence or channel identifiability. Baseline posterior intervals are not optimized-allocation uncertainty intervals.",
+    "paid_channel_count": 5,
+    "rankings_meaningfully_distinguishable": false,
+    "status": "WARNING"
+  },
+  "disposition": "BLOCKED_FOR_CAMPAIGN_USE",
+  "dispositions": {
+    "artifact_run_association": "WARNING",
+    "campaign_use_approval": "BLOCKED",
+    "channel_uncertainty": "WARNING",
+    "geographic_metric_reconciliation": "NOT_ASSESSED",
+    "geographic_predictive_adequacy": "WARNING",
+    "metric_reconciliation": "PASS",
+    "national_predictive_adequacy": "FAILED",
+    "ols_comparison": "PASS",
+    "optimized_allocation_uncertainty": "NOT_ASSESSED",
+    "posterior_diagnostics": "WARNING",
+    "provenance": "WARNING"
+  },
+  "limitations": [
+    "Simulated observational data do not establish causal media effects.",
+    "The native geographic scores are available, but Meridian per-geo prediction series are not exported, so error attribution by geography is not assessed.",
+    "The OLS revenue comparison uses observed revenue_per_conversion as an ex-post scale conversion; it is not a separately trained revenue forecast.",
+    "Only 13 weekly holdout observations are available for national scoring; this period is too short to establish stable long-horizon forecast performance.",
+    "Optimized-allocation uncertainty and experimental calibration were not assessed by this review."
+  ],
+  "metric_reconciliation": {
+    "national_test": {
+      "bias": 942010.8473011657,
+      "bias_pct_of_actual_mean": 10.666418278792555,
+      "mae": 963100.8876888815,
+      "mape_pct": 11.108591246840346,
+      "r_squared": -4.875208158436182,
+      "rmse": 1045028.9456683584,
+      "wmape_pct": 10.905221465546186
+    },
+    "national_train": {
+      "bias": 516.8836507200608,
+      "bias_pct_of_actual_mean": 0.0061396316647258035,
+      "mae": 120474.4828844376,
+      "mape_pct": 1.4430683523480279,
+      "r_squared": 0.9309735750621995,
+      "rmse": 152864.3540238544,
+      "wmape_pct": 1.4310163397088322
+    },
+    "native_metric_reconciliation": {
+      "All Data": {
+        "mape_percentage_point_diff": 8.881784197001252e-16,
+        "r_squared_abs_diff": 0.0,
+        "wmape_percentage_point_diff": 3.552713678800501e-15
+      },
+      "Test": {
+        "mape_percentage_point_diff": 7.105427357601002e-15,
+        "r_squared_abs_diff": 1.687538997430238e-14,
+        "wmape_percentage_point_diff": 5.329070518200751e-15
+      },
+      "Train": {
+        "mape_percentage_point_diff": 7.993605777301127e-15,
+        "r_squared_abs_diff": 1.1102230246251565e-16,
+        "wmape_percentage_point_diff": 2.220446049250313e-15
+      }
+    }
+  },
+  "native_health": {
+    "channel_calibration_status": {
+      "Channel0": false,
+      "Channel1": false,
+      "Channel2": false,
+      "Channel3": false,
+      "Channel4": false
+    },
+    "checks_status": {
+      "BaselineCheckResult": "PASS",
+      "BayesianPPPCheckResult": "PASS",
+      "ConvergenceCheckResult": "PASS",
+      "GoodnessOfFitCheckResult": "REVIEW",
+      "HighVarianceCheckResult": "PASS",
+      "ImplausibleROICheckResult": "PASS",
+      "PotentialBiasCheckResult": "PASS",
+      "PriorPosteriorShiftCheckResult": "PASS"
+    },
+    "experimental_calibration_claimed": false,
+    "health_score": 99.12612629541411,
+    "interpretation": "Meridian health checks are diagnostic evidence, not a model approval decision.",
+    "overall_status": "Status.PASS",
+    "summary_message": "Passed with reviews: Review is needed."
+  },
+  "posterior_review": {
+    "defined_r_hat_count": 749,
+    "divergence_count": 62,
+    "divergence_rate": 0.0155,
+    "divergence_severity": "WARNING",
+    "ess_bulk_lt_100_count": 284,
+    "ess_bulk_lt_400_count": 312,
+    "ess_tail_lt_400_count": 281,
+    "max_defined_r_hat": 1.05,
+    "max_mcse_mean": 0.083,
+    "max_mcse_mean_to_posterior_sd": 0.125,
+    "median_defined_r_hat": 1.0,
+    "median_ess_bulk": 1231.5,
+    "min_ess_bulk": 66.0,
+    "min_ess_tail": 201.0,
+    "native_convergence_explanation": "The model has likely converged, as all parameters have R-hat values < 1.2.",
+    "native_health_status": "Status.PASS",
+    "parameter_count": 756,
+    "parameter_family_summary": [
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 1620.0,
+        "ess_bulk_min": 1184.0,
+        "ess_tail_min": 1492.0,
+        "family": "alpha_m",
+        "parameter_count": 5,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.01
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2969.0,
+        "ess_bulk_min": 2969.0,
+        "ess_tail_min": 2602.0,
+        "family": "alpha_om",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 1705.0,
+        "ess_bulk_min": 448.0,
+        "ess_tail_min": 950.0,
+        "family": "beta_gm",
+        "parameter_count": 200,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.01
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2652.5,
+        "ess_bulk_min": 1772.0,
+        "ess_tail_min": 1560.0,
+        "family": "beta_gom",
+        "parameter_count": 40,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 1271.0,
+        "ess_bulk_min": 855.0,
+        "ess_tail_min": 1681.0,
+        "family": "beta_m",
+        "parameter_count": 5,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.01
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2600.0,
+        "ess_bulk_min": 2600.0,
+        "ess_tail_min": 1957.0,
+        "family": "beta_om",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2987.0,
+        "ess_bulk_min": 2987.0,
+        "ess_tail_min": 2736.0,
+        "family": "contribution_n",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2025.0,
+        "ess_bulk_min": 2025.0,
+        "ess_tail_min": 1724.0,
+        "family": "contribution_om",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 1793.0,
+        "ess_bulk_min": 1108.0,
+        "ess_tail_min": 480.0,
+        "family": "ec_m",
+        "parameter_count": 5,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2683.0,
+        "ess_bulk_min": 2683.0,
+        "ess_tail_min": 1098.0,
+        "family": "ec_om",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 768.0,
+        "ess_bulk_min": 556.0,
+        "ess_tail_min": 1289.0,
+        "family": "eta_m",
+        "parameter_count": 5,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.01
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 2795.0,
+        "ess_bulk_min": 2795.0,
+        "ess_tail_min": 1939.0,
+        "family": "eta_om",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 2,
+        "ess_bulk_median": 341.5,
+        "ess_bulk_min": 295.0,
+        "ess_tail_min": 585.0,
+        "family": "gamma_c",
+        "parameter_count": 2,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.01
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 5633.5,
+        "ess_bulk_min": 3202.0,
+        "ess_tail_min": 2329.0,
+        "family": "gamma_gc",
+        "parameter_count": 80,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 3617.5,
+        "ess_bulk_min": 1393.0,
+        "ess_tail_min": 2151.0,
+        "family": "gamma_gn",
+        "parameter_count": 40,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 3153.0,
+        "ess_bulk_min": 3153.0,
+        "ess_tail_min": 2356.0,
+        "family": "gamma_n",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 142,
+        "ess_bulk_lt_400_count": 143,
+        "ess_bulk_median": 74.0,
+        "ess_bulk_min": 66.0,
+        "ess_tail_min": 201.0,
+        "family": "knot_values",
+        "parameter_count": 156,
+        "r_hat_ge_1_05_count": 1,
+        "r_hat_gt_1_01_count": 143,
+        "r_hat_max": 1.05
+      },
+      {
+        "ess_bulk_lt_100_count": 142,
+        "ess_bulk_lt_400_count": 143,
+        "ess_bulk_median": 74.0,
+        "ess_bulk_min": 66.0,
+        "ess_tail_min": 201.0,
+        "family": "mu_t",
+        "parameter_count": 156,
+        "r_hat_ge_1_05_count": 1,
+        "r_hat_gt_1_01_count": 143,
+        "r_hat_max": 1.05
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 739.0,
+        "ess_bulk_min": 601.0,
+        "ess_tail_min": 791.0,
+        "family": "roi_m",
+        "parameter_count": 5,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 1,
+        "r_hat_max": 1.02
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 3221.0,
+        "ess_bulk_min": 3221.0,
+        "ess_tail_min": 2104.0,
+        "family": "sigma",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 4000.0,
+        "ess_bulk_min": 4000.0,
+        "ess_tail_min": 4000.0,
+        "family": "slope_m",
+        "parameter_count": 5,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": null
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 4000.0,
+        "ess_bulk_min": 4000.0,
+        "ess_tail_min": 4000.0,
+        "family": "slope_om",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": null
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 24,
+        "ess_bulk_median": 360.5,
+        "ess_bulk_min": 234.0,
+        "ess_tail_min": 399.0,
+        "family": "tau_g",
+        "parameter_count": 40,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 1,
+        "r_hat_max": 1.02
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 522.5,
+        "ess_bulk_min": 412.0,
+        "ess_tail_min": 823.0,
+        "family": "xi_c",
+        "parameter_count": 2,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.01
+      },
+      {
+        "ess_bulk_lt_100_count": 0,
+        "ess_bulk_lt_400_count": 0,
+        "ess_bulk_median": 841.0,
+        "ess_bulk_min": 841.0,
+        "ess_tail_min": 1003.0,
+        "family": "xi_n",
+        "parameter_count": 1,
+        "r_hat_ge_1_05_count": 0,
+        "r_hat_gt_1_01_count": 0,
+        "r_hat_max": 1.0
+      }
+    ],
+    "r_hat_ge_1_05_count": 2,
+    "r_hat_gt_1_01_count": 288,
+    "thresholds": {
+      "divergence_blocked": ">= 5%",
+      "divergence_warning": "> 1%",
+      "ess_blocked": "bulk or tail ESS < 50",
+      "ess_warning": "bulk or tail ESS < 400",
+      "mcse_relative_warning": "MCSE(mean) / posterior SD > 0.05",
+      "r_hat_blocked": ">= 1.05",
+      "r_hat_warning": "> 1.01"
+    },
+    "total_retained_draws": 4000,
+    "undefined_r_hat_count": 7
+  },
+  "predictive_review": {
+    "actuals_inside_meridian_90pct_interval": 13,
+    "bias_component_share_of_sse_pct": 81.25594915777071,
+    "error_scale": "Meridian revenue scale (KPI \u00d7 revenue_per_kpi)",
+    "geo_error_attribution": {
+      "reason": "The exported ModelFit series is already aggregated nationally; no geo-by-week Meridian posterior-mean predictions are exported in this run artifact.",
+      "status": "NOT_ASSESSED"
+    },
+    "holdout_end": "2024-01-15",
+    "holdout_start": "2023-10-23",
+    "holdout_weeks": 13,
+    "largest_error_week": "2023-12-04",
+    "largest_week_sse_share_pct": 14.48918196144184,
+    "mean_bias": 942010.8473011657,
+    "mean_bias_pct_of_actual_mean": 10.666418278792555,
+    "mean_meridian_90pct_interval_width": 45490363.73779381,
+    "mean_meridian_90pct_interval_width_to_actual_mean": 5.150888109960361,
+    "meridian_geo_test": {
+      "mape_pct": 33.37106514999727,
+      "r_squared": 0.6907814757858557,
+      "wmape_pct": 22.88113559492804
+    },
+    "meridian_national_test": {
+      "bias": 942010.8473011657,
+      "bias_pct_of_actual_mean": 10.666418278792555,
+      "mae": 963100.8876888815,
+      "mape_pct": 11.108591246840346,
+      "r_squared": -4.875208158436182,
+      "rmse": 1045028.9456683584,
+      "wmape_pct": 10.905221465546186
+    },
+    "meridian_national_train": {
+      "bias": 516.8836507200608,
+      "bias_pct_of_actual_mean": 0.0061396316647258035,
+      "mae": 120474.4828844376,
+      "mape_pct": 1.4430683523480279,
+      "r_squared": 0.9309735750621995,
+      "rmse": 152864.3540238544,
+      "wmape_pct": 1.4310163397088322
+    },
+    "metric_definition": "R2 = 1 - mean((predicted - actual)^2) / population_variance(actual); MAPE = mean(abs(error/actual)); wMAPE = sum(abs(error))/sum(actual).",
+    "national_actual_cv_pct": 4.881793416396229,
+    "national_actual_mean": 8831557.348300444,
+    "national_actual_sd_population": 431138.38519458845,
+    "ols_comparison": {
+      "actual_revenue_max_abs_reconciliation_error": 0.0,
+      "caveat": "OLS predictions were fitted on conversions, then multiplied by observed holdout revenue_per_conversion solely to compare outcome-scale metrics. This is an ex-post unit conversion, not evidence of an independently trained revenue forecaster.",
+      "holdout_geo_week_rows": 520,
+      "revenue_scale": "conversion KPI multiplied by source revenue_per_conversion",
+      "source_dataset_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+      "source_dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+      "status": "PASS"
+    },
+    "ols_geo_test": {
+      "bias": -3688.5972886282298,
+      "bias_pct_of_actual_mean": -1.670644097368883,
+      "mae": 50530.714103418184,
+      "mape_pct": 31.108622566184845,
+      "r_squared": 0.6828903918619513,
+      "rmse": 70407.96894367917,
+      "wmape_pct": 22.886434231508392
+    },
+    "ols_national_test": {
+      "bias": -147543.8915451292,
+      "bias_pct_of_actual_mean": -1.670644097368883,
+      "mae": 362301.9726073203,
+      "mape_pct": 3.977817390842623,
+      "r_squared": -0.2842531149041212,
+      "rmse": 488587.1094347223,
+      "wmape_pct": 4.102356564293184
+    },
+    "top_two_week_sse_share_pct": 28.80006713412343,
+    "weeks_overpredicted": 12
+  },
+  "provenance": {
+    "artifact_files_reviewed": [
+      "adstock_decay.csv",
+      "adstock_decay.html",
+      "analyzer_predictive_accuracy.csv",
+      "analyzer_summary_metrics.csv",
+      "baseline_coefficients.csv",
+      "baseline_metrics.json",
+      "baseline_predictions.csv",
+      "budget_nonoptimized.csv",
+      "budget_optimization.html",
+      "budget_optimized.csv",
+      "channel_data_profile.csv",
+      "channel_summary.csv",
+      "contribution_waterfall.html",
+      "data_profile.json",
+      "data_quality.json",
+      "geo_profile.csv",
+      "hill_curves.csv",
+      "hill_saturation_media.html",
+      "hill_saturation_organic_media.html",
+      "impressions_kpi_correlation_matrix.csv",
+      "meridian_model.binpb",
+      "model_fit.html",
+      "model_health.html",
+      "model_health.json",
+      "model_results.html",
+      "posterior_diagnostics.json",
+      "posterior_summary.csv",
+      "predictive_accuracy.csv",
+      "prior_posterior_roi.html",
+      "response_curves.csv",
+      "response_curves.html",
+      "rhat_by_parameter.csv",
+      "rhat_diagnostics.html",
+      "roi_by_channel.html",
+      "roi_vs_mroi.html",
+      "run_manifest.json",
+      "spend_correlation_matrix.csv"
+    ],
+    "artifact_id": 15753848694,
+    "artifact_name": "meridian-model-47153400053",
+    "artifact_run_association_note": "The exact requested archive ID was downloaded and inspected, but the workflow-run artifact listing returned a different artifact ID with the same display name. The exact-ID-to-run association could not be independently verified from the available listing response.",
+    "artifact_run_association_status": "WARNING",
+    "chains": 4,
+    "dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+    "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+    "dataset_url": "https://raw.githubusercontent.com/google/meridian/4229a279581b11ee09ad6f616324f90778480a25/meridian/data/simulated_data/csv/geo_all_channels.csv",
+    "downloaded_archive_sha256": "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf",
+    "holdout_end": "2024-01-15",
+    "holdout_kpi_excluded_from_likelihood": true,
+    "holdout_start": "2023-10-23",
+    "kept_draws_per_chain": 1000,
+    "manifest_created_at_utc": "2026-12-03T17:21:33.793820+00:00",
+    "meridian_version": "2.2.2",
+    "original_model_commit": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
+    "package_version": "1.0.0",
+    "profile": "standard",
+    "run_artifact_listing_id": 15751398903,
+    "run_artifact_listing_sha256": "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08",
+    "seed": 2026,
+    "training_end": "2023-10-16",
+    "training_start": "2021-01-25",
+    "workflow_head_sha": "c945e995c26a7973024a04e30bca00f6d5e2fe2b",
+    "workflow_run_id": 47153400053
+  },
+  "review_title": "Independent Bayesian model and predictive adequacy review",
+  "review_version": "1.0.0"
+}
