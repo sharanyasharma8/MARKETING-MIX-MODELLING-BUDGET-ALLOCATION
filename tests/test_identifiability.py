@@ -108,7 +108,7 @@ def test_constant_channel_is_limited_and_design_is_rank_deficient(tmp_path):
     channels = pd.read_csv(tmp_path / "channel_identifiability.csv").set_index("channel")
     assert channels.loc["Channel4", "impressions_distinct_values"] == 1
     assert channels.loc["Channel4", "support_classification"] == "limited_independent_support"
-    assert channels.loc["Channel4", "within_geo_variance_share"] >= 0
+    assert pd.isna(channels.loc["Channel4", "within_geo_variance_share"])
 
 
 def test_high_zero_exposure_is_flagged(tmp_path):
