@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - account-3/falsification-checks
+      - account-3/standard-evidence-retry
     paths:
       - ".github/workflows/account3-evidence.yml"
       - "src/mmm_decision_lab/sensitivity.py"
@@ -13,8 +14,8 @@ on:
       - "scripts/run_one_sensitivity_scenario.py"
   workflow_dispatch:
 
-# Keep one full seven-scenario MCMC matrix active for this branch. New pushes
-# wait as the single pending run rather than launching a second competing matrix.
+# Keep one full seven-scenario MCMC matrix active per ref. New pushes wait as the
+# single pending run rather than launching a second competing matrix.
 concurrency:
   group: account3-standard-evidence-${{ github.ref }}
   cancel-in-progress: false
@@ -26,7 +27,7 @@ jobs:
   sensitivity:
     name: Standard sensitivity — ${{ matrix.scenario }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 360
     continue-on-error: true
     strategy:
       fail-fast: false
