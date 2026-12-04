@@ -69,6 +69,16 @@ directory is marked `NOT_ASSESSED`; a supplied path that does not exist is `BLOC
 No missing experiment data are synthesized. The experiment stage preserves
 `NO_EXPERIMENTS_AVAILABLE`.
 
+## Assemble the current saved-artifact review in GitHub Actions
+
+For the repository's current evidence snapshot, use **Actions → Reproducible MMM post-fit decision review → Run workflow**. The workflow downloads the standard primary model, the pinned historical panel, the independent geo predictive/health/diagnostic artifacts, identifiability evidence, and Account 3's saved scenario-start and falsification artifacts. It runs the null-safe Account 3 aggregator, creates the independent model-diagnostic review from the saved Meridian exports, and invokes `mmm-review`.
+
+The default run IDs in the workflow refer to the evidence snapshot current at the time this workflow was added. When replacing an artifact, pass the new workflow run ID in the corresponding manual-dispatch input. All artifact download steps use the repository's Actions read permission; no personal access token is required.
+
+The workflow validates the downloaded panel's raw Git blob SHA-1 against the pinned Google Meridian source before calling the review pipeline. The review command itself remains a saved-artifact consumer and does not download data or run MCMC. It uploads an artifact named `mmm-final-review-<run-id>` containing `review_pipeline.json`, the stakeholder HTML report, allocation assessment and staged evidence.
+
+The current Account 3 snapshot contains seven standard-sampling scenario-start records but no validated final scenario manifests. The workflow must therefore report sensitivity as incomplete; it does not infer completion from a started record or from a successful aggregation/test job. Re-run the seven-scenario standard matrix separately and provide its new run ID when completed.
+
 ## Review bundle
 
 The command creates deterministic paths beneath `artifacts/final_review`:
