@@ -86,8 +86,8 @@
       "sampler_artifact_id": 15831890320,
       "sampler_artifact_sha256": "37bf22bba9bf888e8bb52b1fbcf2dbb8a1b14a2fd76ec0b79eff78d5891b8deb",
       "posterior_sha256": "6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04",
-      "predictive_workflow_run_id": 47320148643,
-      "predictive_artifact_id": 15832449970,
+      "predictive_workflow_run_id": 47321619817,
+      "predictive_artifact_id": 15834061297,
       "predictive_accuracy": {
         "metric_scale": "KPI",
         "geo_granularity": {
@@ -177,7 +177,9 @@
         "interpretation": "Numerics are available for 749/756 scalar parameters. R-hat exceeds 1.01 for 323/749 defined parameters, bulk ESS is below 400 for 338/756 parameters, and 30/4,000 draws diverged. These results warrant convergence caution despite the separate native ModelReviewer ConvergenceCheckResult PASS.",
         "sampler_source_revision": "971beb1a925efcafde54375e9577ce25c1e988f7",
         "sampler_panel_sha256": "3c89719240dfac038d58664285ffd68affbcaadef07f9d4c02c8dc485b007709"
-      }
+      },
+      "predictive_artifact_name": "geo-validation-predictive-e4087739b91f564f820a869d274f6c4f8f5625c0",
+      "predictive_manifest_sampler_evidence_reason": null
     },
     "optimizer": {
       "window": [
