@@ -140,22 +140,48 @@ def _scenario_artifact(
                 failure = payload
                 break
 
+        step_outcome = str(execution.get("step_outcome") or "").casefold()
+        exit_code = execution.get("exit_code")
+        interruption_note = execution.get("interruption_note")
         details = {
             "execution": execution,
             "artifact_root": artifact_root,
             "execution_path": execution_path,
             "failure": failure,
+            "interruption": {
+                "step_outcome": execution.get("step_outcome"),
+                "exit_code": exit_code,
+                "note": interruption_note,
+                "recorded_status": execution.get("status"),
+            },
         }
         if manifest is not None:
             return manifest, manifest_path.parent, details
         if failure is not None or str(execution.get("status", "")).upper() == "FAILED":
             reason = (failure or execution).get("error") or "Scenario process recorded a failure."
             return _fallback_manifest(scenario_id, "failed", str(reason)), None, details
-        reason = (
-            "A scenario manifest was present but malformed."
-            if malformed_manifest
-            else "Scenario started, but no final scenario manifest was uploaded."
-        )
+        if malformed_manifest:
+            reason = "A scenario manifest was present but malformed."
+        elif step_outcome == "cancelled":
+            reason = (
+                "Scenario job was cancelled before a final scenario manifest was written. "
+                f"{interruption_note or 'The recorded job outcome is cancelled.'}"
+            )
+        elif step_outcome == "failure" and exit_code is not None:
+            reason = (
+                f"Scenario process failed with exit code {exit_code} before a final scenario "
+                f"manifest was written. {interruption_note or ''}"
+            ).strip()
+        elif step_outcome:
+            reason = (
+                f"Scenario ended with step outcome {step_outcome!r} before a final scenario "
+                f"manifest was written. {interruption_note or ''}"
+            ).strip()
+        else:
+            reason = (
+                "The scenario has only a started record. The runner did not upload a final "
+                "execution record, so the terminal cause is unavailable."
+            )
         return _fallback_manifest(scenario_id, "partial", reason), None, details
 
     # Older artifacts may not contain scenario_execution.json; keep them visible,
@@ -602,6 +628,9 @@ def main() -> int:
             "decision_evidence_eligible": bool(source_manifest.get("decision_evidence_eligible", False)),
             "started_at": (execution or {}).get("started_at"),
             "updated_at": (execution or {}).get("updated_at"),
+            "step_outcome": (execution or {}).get("step_outcome"),
+            "exit_code": (execution or {}).get("exit_code"),
+            "interruption_note": (execution or {}).get("interruption_note"),
             "sampling_settings": (execution or {}).get("sampling_profile", source_manifest.get("sampling_settings")),
             "sampling_execution": (execution or {}).get("sampling_execution", source_manifest.get("sampling_execution")),
             "spend_constraint_relative": (
