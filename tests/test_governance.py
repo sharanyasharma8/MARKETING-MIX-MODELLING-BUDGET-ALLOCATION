@@ -76,6 +76,25 @@ def _complete_artifact_set(root) -> None:
     ):
         (root / filename).write_text("evidence\n", encoding="utf-8")
 
+    # A governance PASS requires the real seven-scenario run contract, not just
+    # the presence of a legacy summary/report file.
+    _write_json(
+        root / "sensitivity_run_manifest.json",
+        {
+            "scenario_count": 7,
+            "scenario_statuses": [
+                {
+                    "scenario_id": f"scenario-{index}",
+                    "status": "COMPLETE",
+                    "decision_evidence_eligible": True,
+                }
+                for index in range(7)
+            ],
+            "decision_evidence_eligible_scenarios": 7,
+            "cross_workstream_lineage": {"status": "matched"},
+        },
+    )
+
 
 def test_absent_artifacts_are_not_treated_as_passes(tmp_path) -> None:
     result = assess_run(tmp_path, write_outputs=False)
@@ -96,6 +115,29 @@ def test_complete_evidence_only_reaches_independent_review(tmp_path) -> None:
     assert result["decision_use_status"] == "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS"
     assert any(item["id"] == "SCOPE-001" for item in result["findings"])
     assert any(item["id"] == "SCOPE-002" for item in result["findings"])
+
+
+def test_legacy_sensitivity_summary_alone_is_not_a_pass(tmp_path) -> None:
+    _complete_artifact_set(tmp_path)
+    (tmp_path / "sensitivity_run_manifest.json").unlink()
+
+    result = assess_run(tmp_path, write_outputs=False)
+
+    gate = next(item for item in result["gates"] if item["name"] == "sensitivity_evidence")
+    assert gate["status"] == "WARNING"
+
+
+def test_incomplete_standard_sensitivity_manifest_is_not_a_pass(tmp_path) -> None:
+    _complete_artifact_set(tmp_path)
+    manifest = json.loads((tmp_path / "sensitivity_run_manifest.json").read_text(encoding="utf-8"))
+    manifest["scenario_statuses"][-1]["status"] = "NOT_RUN"
+    manifest["decision_evidence_eligible_scenarios"] = 6
+    _write_json(tmp_path / "sensitivity_run_manifest.json", manifest)
+
+    result = assess_run(tmp_path, write_outputs=False)
+
+    gate = next(item for item in result["gates"] if item["name"] == "sensitivity_evidence")
+    assert gate["status"] == "WARNING"
 
 
 def test_failed_data_gate_and_optimizer_holdout_overlap_block_review(tmp_path) -> None:
