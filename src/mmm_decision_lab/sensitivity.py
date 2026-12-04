@@ -357,8 +357,28 @@ def _allocation_summary(value: Any, scenario_id: str) -> pd.DataFrame:
     return output
 
 
+def _posterior_diagnostic_targets(inference_data: Any):
+    """Yield one posterior variable at a time to bound ArviZ's temporary memory."""
+    posterior = getattr(inference_data, "posterior", None)
+    variable_names = tuple(getattr(posterior, "data_vars", {}))
+    if not variable_names:
+        # Keep support for lightweight test doubles and older inference-data wrappers.
+        yield None, inference_data
+        return
+    for variable_name in variable_names:
+        # xarray Dataset selection is lazy and retains the original chain/draw axes.
+        yield variable_name, posterior[[variable_name]]
+
+
 def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
-    """Summarize R-hat, bulk ESS and NUTS divergences without hiding failures."""
+    """Summarize R-hat, bulk ESS and NUTS divergences without hiding failures.
+
+    ArviZ can materialize rank-normalized temporary arrays for every posterior
+    variable in one call. On this geo panel that creates an avoidable memory peak
+    after sampling. Evaluate each variable separately; the statistic and all
+    posterior draws remain unchanged, while only one variable's temporary arrays
+    need to be resident at a time.
+    """
     result: dict[str, Any] = {
         "method": "ArviZ rank-normalized R-hat",
         "rhat_threshold": R_HAT_THRESHOLD,
@@ -380,10 +400,30 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
         return result
 
     try:
-        rhat_dataset = arviz.rhat(inference_data, method="rank")
         values: list[float] = []
-        for name in getattr(rhat_dataset, "data_vars", {}):
-            values.extend(np.asarray(rhat_dataset[name]).astype(float).ravel().tolist())
+        rhat_records: list[dict[str, Any]] = []
+        for variable_name, target in _posterior_diagnostic_targets(inference_data):
+            rhat_dataset = arviz.rhat(target, method="rank")
+            for name in getattr(rhat_dataset, "data_vars", {}):
+                variable_values = np.asarray(rhat_dataset[name], dtype=float).ravel()
+                values.extend(variable_values.tolist())
+                frame = _frame_from_result(rhat_dataset)
+                if not frame.empty and name in frame.columns:
+                    coordinate_columns = [column for column in frame.columns if column != name]
+                    for record, value in zip(
+                        frame[coordinate_columns].to_dict(orient="records"),
+                        frame[name].to_numpy(dtype=float).tolist(),
+                    ):
+                        rhat_records.append(
+                            {
+                                "variable": variable_name or name,
+                                **record,
+                                "r_hat": value,
+                            }
+                        )
+            # Release the variable-specific diagnostic arrays before moving on.
+            del rhat_dataset, target
+
         finite = np.asarray([value for value in values if np.isfinite(value)], dtype=float)
         if finite.size:
             result["max_rhat"] = float(finite.max())
@@ -399,16 +439,21 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
                 result["status"] = "rhat_within_threshold"
             else:
                 result["status"] = "review_required"
-        result["rhat_table"] = _frame_from_result(rhat_dataset).to_dict(orient="records")
+        result["rhat_table"] = rhat_records
     except Exception as exc:  # diagnostics must be visible, not silently treated as pass
         result["status"] = "error"
         result["reason"] = f"{type(exc).__name__}: {exc}"
 
     try:
-        ess_dataset = arviz.ess(inference_data, method="bulk")
         ess_values: list[float] = []
-        for name in getattr(ess_dataset, "data_vars", {}):
-            ess_values.extend(np.asarray(ess_dataset[name], dtype=float).ravel().tolist())
+        for _, target in _posterior_diagnostic_targets(inference_data):
+            ess_dataset = arviz.ess(target, method="bulk")
+            for name in getattr(ess_dataset, "data_vars", {}):
+                ess_values.extend(
+                    np.asarray(ess_dataset[name], dtype=float).ravel().tolist()
+                )
+            del ess_dataset, target
+
         finite_ess = np.asarray(
             [value for value in ess_values if np.isfinite(value)], dtype=float
         )
