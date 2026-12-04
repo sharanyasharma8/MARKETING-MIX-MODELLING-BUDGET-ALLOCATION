@@ -13,11 +13,12 @@ import os
 from pathlib import Path
 from typing import Any
 
-# ArviZ 0.19 expects this Matplotlib submodule to be registered on style.
-importlib.import_module("matplotlib.style.core")
-import arviz as az
 import numpy as np
 import pandas as pd
+
+# ArviZ 0.19 expects this Matplotlib submodule to be registered on style.
+importlib.import_module("matplotlib.style.core")
+az = importlib.import_module("arviz")
 
 
 def _json_safe(value: Any) -> Any:
