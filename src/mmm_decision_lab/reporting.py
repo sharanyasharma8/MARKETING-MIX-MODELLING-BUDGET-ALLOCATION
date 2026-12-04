@@ -625,17 +625,44 @@ def generate_stakeholder_report(
         ],
         empty="No per-scenario run lineage or execution settings are available.",
     )
+
+    scenario_matrix_complete = len(scenario_rows) == 7 and all(
+        str(row.get("status", "NOT_RUN")).upper() == "COMPLETE" for row in scenario_rows
+    )
+    scenario_matrix_eligible = scenario_matrix_complete and all(
+        row.get("decision_evidence_eligible") is True for row in scenario_rows
+    )
+    lineage_status = str(sensitivity_lineage.get("status", "")).strip().lower()
+    scenario_lineage_matched = lineage_status in {"matched", "pass", "complete", "verified"}
+    ranking_path = _find_artifact(root, "sensitivity_ranking_stability.csv")
+    ranking_headers, ranking_rows, _ = _read_csv(ranking_path)
+    ranking_export_available = bool(ranking_headers and ranking_rows)
+    ranking_stability_ready = (
+        scenario_matrix_complete
+        and scenario_matrix_eligible
+        and scenario_lineage_matched
+        and ranking_export_available
+    )
+
     for filename, title in (
         ("sensitivity_roi_mroi.csv", "Scenario ROI and mROI"),
         ("sensitivity_allocations.csv", "Scenario allocations"),
         ("sensitivity_predictive_accuracy.csv", "Scenario predictive accuracy"),
-        ("sensitivity_ranking_stability.csv", "Channel ranking stability"),
     ):
         sensitivity_html += _load_table(root, filename, title)
-    if len(scenario_rows) != 7 or any(str(row.get("status", "NOT_RUN")).upper() != "COMPLETE" for row in scenario_rows):
+    if ranking_stability_ready:
+        sensitivity_html += _load_table(
+            root, "sensitivity_ranking_stability.csv", "Channel ranking stability"
+        )
+    else:
+        sensitivity_html += "<h3>Channel ranking stability</h3>" + _notice(
+            "Channel ranking stability is withheld. It requires seven COMPLETE and evidence-eligible "
+            "scenarios, matched cross-run lineage and a non-empty ranking-stability export.",
+            "warning",
+        )
         sensitivity_html += _notice(
-            "The standard seven-scenario matrix is incomplete or includes non-complete scenarios. "
-            "Do not interpret missing scenario results as zero effects, and do not claim ranking stability.",
+            "The standard seven-scenario matrix is incomplete, ineligible, provenance-unmatched or "
+            "missing its stability export. Do not interpret missing scenario results as zero effects.",
             "warning",
         )
 
