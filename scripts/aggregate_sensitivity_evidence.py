@@ -1,4 +1,4 @@
-"""Validate, classify and aggregate Account 3 standard sensitivity evidence."""
+"""Validate, classify and aggregate sensitivity workstream standard sensitivity evidence."""
 
 from __future__ import annotations
 
@@ -792,8 +792,17 @@ def main() -> int:
     falsification_output = output / "falsification"
     if args.falsification_input.exists():
         shutil.copytree(args.falsification_input, falsification_output, dirs_exist_ok=True)
-    falsification_path = falsification_output / "falsification_results.json"
-    falsification = _read_json(falsification_path) if falsification_path.exists() else None
+    falsification_paths = sorted(
+        path
+        for path in falsification_output.rglob("falsification_results.json")
+        if path.is_file()
+    )
+    if len(falsification_paths) > 1:
+        raise ValueError(
+            "Expected at most one falsification_results.json in the supplied evidence tree; "
+            f"found {len(falsification_paths)}."
+        )
+    falsification = _read_json(falsification_paths[0]) if falsification_paths else None
     if falsification is None:
         cross_lineage = {
             "status": "not_available",
@@ -884,7 +893,7 @@ def main() -> int:
     _write_json(output / "scenario_execution_log.json", status_records)
 
     report_lines = [
-        "# Account 3 robustness, sensitivity and falsification evidence",
+        "# sensitivity workstream robustness, sensitivity and falsification evidence",
         "",
         f"- Analysis code commit: {args.analysis_code_commit}",
         f"- Workflow run ID: {os.environ.get('GITHUB_RUN_ID', 'local / unavailable')}",
@@ -928,7 +937,7 @@ def main() -> int:
             "",
         ]
     )
-    (output / "account3_evidence_report.md").write_text("\n".join(report_lines), encoding="utf-8")
+    (output / "sensitivity_evidence_report.md").write_text("\n".join(report_lines), encoding="utf-8")
 
     return 0 if counts["COMPLETE"] == len(scenario_ids) and cross_sensitivity_status == "matched" else 1
 

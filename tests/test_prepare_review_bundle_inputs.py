@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.prepare_review_bundle_inputs import prepare_review_inputs
 
@@ -171,10 +174,11 @@ def test_prepare_review_inputs_rejects_diagnostics_posterior_mismatch(tmp_path: 
             output_root=tmp_path / "prepared",
         )
 
+
 def test_prepare_review_inputs_preserves_missing_falsification_as_unavailable(tmp_path: Path) -> None:
     model = tmp_path / "model-source" / "meridian-standard"
     _write_json(model / "run_manifest.json", {"meridian": {"profile": "standard"}})
-    (model / "model_health.json").write_text("{}")
+    (model / "model_health.json").write_text("{}", encoding="utf-8")
 
     predictive = tmp_path / "geo-predictive"
     health = tmp_path / "geo-health"
@@ -188,7 +192,7 @@ def test_prepare_review_inputs_preserves_missing_falsification_as_unavailable(tm
         identifiability / "identifiability_assessment.json",
         {"status": "review_required"},
     )
-    # Simulate actions/download-artifact failing before it creates the path.
+    # Simulate artifact download failing before it creates the source directory.
     falsification = tmp_path / "falsification-not-downloaded"
 
     result = prepare_review_inputs(
@@ -207,4 +211,4 @@ def test_prepare_review_inputs_preserves_missing_falsification_as_unavailable(tm
         (prepared_falsification / "falsification_evidence_availability.json").read_text()
     )
     assert availability["status"] == "unavailable"
-    assert "did not upload falsification_results.json" in availability["reason"]
+    assert "did not provide falsification_results.json" in availability["reason"]

@@ -4,7 +4,7 @@
 
 A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** project built around Google's open-source **Meridian** framework. It demonstrates the workflow from data acquisition and quality checks to exploratory analysis, a transparent regression benchmark, Bayesian MMM diagnostics, channel contribution and ROI analysis, response curves and constrained budget allocation.
 
-> **Educational portfolio project.** This repository is independent of American Express. It uses Google's simulated data, not AmEx data, marketing spend, customers, experiments or internal systems. Results are methodological demonstrations, not findings about AmEx or any real advertiser.
+> **Educational portfolio project.** This is an independent implementation using Google's public simulated data. It does not use real advertiser data or claim real-world campaign results.
 
 ## Skills demonstrated
 
@@ -121,7 +121,7 @@ The committed run manifest and response-curve spend-axis projection are linked t
 
 ## Independent review of the primary standard fit
 
-The retained primary fit is [Meridian workflow run 47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057), branch `account-2/meridian-runtime`, model/workflow commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its artifact is `meridian-model-47153434057`, ID `15753848694`, SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`. The run-scoped GitHub artifact listing confirms this exact ID and checksum.
+The retained primary fit is [Meridian workflow run 47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057), model/workflow commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its artifact is `meridian-model-47153434057`, ID `15753848694`, SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`. The run-scoped GitHub artifact listing confirms this exact ID and checksum.
 
 The independent predictive and posterior review is documented in [docs/MODEL_DIAGNOSTIC_REVIEW.md](docs/MODEL_DIAGNOSTIC_REVIEW.md), with machine-readable and tabular evidence under [reports/](reports/).
 
@@ -136,8 +136,6 @@ The model overpredicts 12 of 13 national holdout weeks, with mean bias of **+10.
 Sampler diagnostics also require caution: 288 of 749 defined scalar R-hat values exceed 1.01, two are at or above 1.05, and 62 of 4,000 retained draws are divergent (1.55%). Seven undefined R-hat values correspond to zero-variance parameters and are not treated as convergence passes. Meridian's native health card reports `PASS`, but goodness-of-fit is `REVIEW`; the native PASS is not proof of excellent convergence or model approval.
 
 All five paid-channel posterior 90% intervals overlap for ROI, mROI and contribution share. Their point-estimate rankings are not meaningfully distinguishable. Baseline posterior intervals do not quantify optimized-allocation uncertainty. The independent review therefore remains **BLOCKED for campaign use**; no allocation recommendation or campaign approval is granted.
-
-**Run-reference correction:** artifact `15753848694` belongs to workflow run `47153434057`. The task brief also named run `47153400053`, which lists a different artifact ID (`15751398903`) with a different checksum. The independent review records this as a task-reference discrepancy and uses the verified artifact-to-run association.
 
 ## Separate geographic generalisation and allocation review
 
@@ -155,7 +153,7 @@ These results demonstrate that successful execution and a native health PASS do 
 
 These are distinct diagnostics with different scopes; the presence of a module or report does not itself mean the evidence passed:
 
-The seven-scenario standard-profile Meridian sensitivity matrix is still an execution dependency. Do not report channel-rank stability or sensitivity approval until all seven scenario manifests are `COMPLETE`, lineage-compatible and decision-evidence eligible. Started-only, interrupted, partial or failed attempts are not sensitivity results. See [docs/ACCOUNT3_EVIDENCE_EXECUTION.md](docs/ACCOUNT3_EVIDENCE_EXECUTION.md) for the execution and recovery contract.
+The seven-scenario standard-profile Meridian sensitivity matrix is still an execution dependency. Do not report channel-rank stability or sensitivity approval until all seven scenario manifests are `COMPLETE`, lineage-compatible and decision-evidence eligible. Started-only, interrupted, partial or failed attempts are not sensitivity results. See [docs/SENSITIVITY_EVIDENCE_EXECUTION.md](docs/SENSITIVITY_EVIDENCE_EXECUTION.md) for the execution and recovery contract.
 
 - **Channel design / identifiability:** [methodology](docs/IDENTIFIABILITY_REVIEW.md) and committed training-period inputs under `reports/identifiability/input/`.
 - **Geographic generalisation:** [geographic holdout methodology](docs/GEO_VALIDATION.md), a separate 32/8 geography split that does not replace the primary chronological holdout.
@@ -179,7 +177,7 @@ Predictive accuracy, association, model-estimated incremental contribution and c
 
 Observational MMM relies on assumptions about conditional exchangeability, unmeasured confounding, media allocation endogeneity, timing, mediators, geographic interference, functional form and sufficient independent media variation. These assumptions cannot be proved from this simulated dataset. No randomized lift-test evidence is supplied, so experimental calibration is not claimed. Collinear or low-spend channels may be weakly identified; posterior intervals, prior/posterior movement and sensitivity must be reviewed before interpreting ROI or budget allocation.
 
-This is an educational implementation, not a production decision system, formal model-validation opinion or an AmEx model. See [causal assumptions](docs/CAUSAL_ASSUMPTIONS.md).
+This is an educational implementation, not a production decision system or formal model-validation opinion. See [causal assumptions](docs/CAUSAL_ASSUMPTIONS.md).
 
 ## Tests and CI
 
@@ -214,7 +212,7 @@ GitHub Actions runs Ruff and the full core pytest suite on Python 3.11 and 3.12,
 - [Standard-run allocation evidence](docs/ALLOCATION_EVIDENCE_REVIEW.md)
 - [Stakeholder reporting](docs/STAKEHOLDER_REPORT.md)
 - [Reproducible post-fit review runbook](docs/REPRODUCIBLE_RUNBOOK.md)
-- [Account 3 evidence execution notes](docs/ACCOUNT3_EVIDENCE_EXECUTION.md)
+- [Sensitivity evidence execution notes](docs/SENSITIVITY_EVIDENCE_EXECUTION.md)
 
 ## Portfolio positioning
 

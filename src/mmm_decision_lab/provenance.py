@@ -31,7 +31,6 @@ PRIMARY_MODEL_REFERENCE: dict[str, Any] = {
         "https://github.com/sharanyasharma8/"
         "MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057"
     ),
-    "branch": "account-2/meridian-runtime",
     "commit": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
     "profile": "standard",
     "seed": 2026,

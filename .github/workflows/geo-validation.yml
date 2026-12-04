@@ -2,10 +2,6 @@ name: Geographic holdout — standard MCMC
 
 on:
   workflow_dispatch:
-  push:
-    branches: [account-4/geo-generalization]
-    paths:
-      - ".github/workflows/geo-validation.yml"
 
 permissions:
   contents: read

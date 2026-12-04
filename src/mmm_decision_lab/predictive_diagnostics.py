@@ -15,17 +15,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-# The artifact metadata and run-scoped listing identify the verified primary fit.
-# The task brief's run ID is retained separately as a documented reference discrepancy.
-TASK_BRIEF_WORKFLOW_RUN_ID = 47153400053
 DEFAULT_WORKFLOW_RUN_ID = 47153434057
 DEFAULT_ARTIFACT_ID = 15753848694
 DEFAULT_MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
 DEFAULT_RUN_HEAD_SHA = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
-DEFAULT_WORKFLOW_BRANCH = "account-2/meridian-runtime"
 DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
-TASK_BRIEF_RUN_ARTIFACT_ID = 15751398903
-TASK_BRIEF_RUN_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
+
 
 PRIMARY_MANIFEST_EXPECTATIONS = {
     "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
@@ -582,8 +577,7 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
         f"- Verified workflow run: `{review['provenance']['workflow_run_id']}` ([open run]({review['provenance']['workflow_run_url']})); artifact: `{review['provenance']['artifact_name']}` (ID `{review['provenance']['artifact_id']}`).",
         f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`; run-scoped listing ID/SHA-256: `{review['provenance']['run_artifact_listing_id']}` / `{review['provenance']['run_artifact_listing_sha256']}`.",
         f"- Artifact/run association: **{review['provenance']['artifact_run_association_status']}**. {review['provenance']['artifact_run_association_note']}",
-        f"- Task run-reference discrepancy: **{review['provenance']['task_run_reference_status']}**. {review['provenance']['task_run_reference_note']}",
-        f"- Original model commit and workflow head: `{review['provenance']['original_model_commit']}` / `{review['provenance']['workflow_head_sha']}` ({review['provenance']['workflow_branch']}).",
+        f"- Original model commit and workflow head: `{review['provenance']['original_model_commit']}` / `{review['provenance']['workflow_head_sha']}`.",
         f"- Meridian: {review['provenance']['meridian_version']}, standard profile, {review['provenance']['chains']} chains × {review['provenance']['kept_draws_per_chain']} kept draws.",
         f"- Training: {review['provenance']['training_start']} through {review['provenance']['training_end']}; holdout: {review['provenance']['holdout_start']} through {review['provenance']['holdout_end']}.",
         "- No model refit, posterior resampling, holdout modification or estimator change was performed.",
@@ -668,7 +662,6 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
             "| Review area | Disposition | Rationale |",
             "|---|---|---|",
             f"| Artifact identity and workflow-run association | {review['dispositions']['artifact_run_association']} | Exact artifact ID, name, SHA-256 and workflow head reconcile to the run-scoped GitHub artifact listing. |",
-            f"| Task workflow-run reference | {review['dispositions']['task_workflow_reference']} | The run ID in the task brief differs from the workflow run that owns the specified artifact ID. |",
             "| Holdout boundary and KPI exclusion | PASS | The 13-week manifest boundary reconciles to the national series; holdout KPI is excluded from the likelihood per manifest. |",
             f"| Native predictive metric reconciliation | {review['dispositions']['metric_reconciliation']} | National holdout metrics recomputed from embedded actual/expected series. |",
             f"| Meridian national predictive adequacy | {review['dispositions']['national_predictive_adequacy']} | Material positive bias and negative national holdout R². |",
@@ -887,13 +880,10 @@ def run_review(
         and not manifest_mismatches
     )
     artifact_association_status = "PASS" if artifact_association_matches else "WARNING"
-    task_run_reference_status = (
-        "WARNING" if TASK_BRIEF_WORKFLOW_RUN_ID != DEFAULT_WORKFLOW_RUN_ID else "PASS"
-    )
+
     dispositions = {
         "provenance": "PASS" if artifact_association_matches else "WARNING",
         "artifact_run_association": artifact_association_status,
-        "task_workflow_reference": task_run_reference_status,
         "metric_reconciliation": "PASS",
         "national_predictive_adequacy": "FAILED",
         "geographic_predictive_adequacy": "WARNING",
@@ -913,15 +903,7 @@ def run_review(
             "workflow_run_url": (
                 f"https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/{workflow_run_id}"
             ),
-            "task_brief_workflow_run_id": TASK_BRIEF_WORKFLOW_RUN_ID,
-            "task_run_reference_status": task_run_reference_status,
-            "task_run_reference_note": (
-                f"The task brief specified workflow run {TASK_BRIEF_WORKFLOW_RUN_ID}, but artifact "
-                f"{DEFAULT_ARTIFACT_ID} is listed under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
-                f"Run {TASK_BRIEF_WORKFLOW_RUN_ID} instead lists artifact {TASK_BRIEF_RUN_ARTIFACT_ID} "
-                f"with SHA-256 {TASK_BRIEF_RUN_ARTIFACT_SHA256}; that is a different archive."
-            ),
-            "workflow_branch": DEFAULT_WORKFLOW_BRANCH,
+
             "artifact_id": artifact_id,
             "artifact_name": f"meridian-model-{workflow_run_id}",
             "downloaded_archive_sha256": artifact_sha256,

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "review": "Account 4 — final allocation validation",
+  "review": "Independent final allocation validation",
   "assessment_status": "review_required",
   "not_an_approval": true,
   "lineage": {
@@ -195,12 +195,11 @@
       "upper_fraction": 0.3,
       "gtol": 0.0001,
       "rounding_unit": 100000,
-      "gtol_source": "Explicit audit_allocation() argument; this matches the existing PR #3 module default and is not separately recorded in the Account 2 run_manifest.json.",
+      "gtol_source": "Explicit audit_allocation() argument; this matches the audit module default and is not separately recorded in the primary model run manifest.",
       "gtol_is_manifest_field": false
     },
     "audit_code": {
       "pr": 3,
-      "branch": "account-4/budget-allocation-review",
       "commit": "ab12da7f69926f90c832e01c8ddf5b6d5055d982",
       "file_blob": "69d3fc6cb5fb198b20515dcc63f3d02a3d991356"
     }

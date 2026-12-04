@@ -1,6 +1,6 @@
-# Account 3 evidence execution workflow
+# sensitivity workstream evidence execution workflow
 
-The workflow `.github/workflows/account3-evidence.yml` executes the sensitivity
+The workflow `.github/workflows/sensitivity-evidence.yml` executes the sensitivity
 and falsification APIs on the pinned Google Meridian panel. Automatic pushes are
 restricted to `main` and to changes in the sensitivity/falsification implementation
 or scenario runner. Workflow-file-only edits do not launch another expensive matrix.
@@ -34,9 +34,9 @@ Manual dispatch is permitted only from `main`; a validation job rejects other re
   combines the sensitivity outputs and compares the canonical fingerprint, source
   identity, dates, holdout and seed across workstreams.
 - The final workflow artifact is named
-  `account3-robustness-falsification-evidence`. It contains the combined sensitivity
+  `sensitivity-falsification-evidence-attempt-<attempt>`. It contains the combined sensitivity
   report and manifest, per-scenario results, all falsification JSON/CSV/report files,
-  and `account3_evidence_report.md`.
+  and `sensitivity_evidence_report.md`.
 
 The seven MCMC jobs are independently scheduled, so one failed model does not erase
 the other scenario outputs. An absent artifact or failed scenario is explicitly
@@ -143,20 +143,19 @@ prove or disprove causal validity.
 
 ## Workflow-level concurrency
 
-The evidence workflow uses the single repository-wide concurrency group
-`account3-standard-evidence-refs/heads/main` with
-`cancel-in-progress: false`. All future push-triggered and manually dispatched
-matrices share this group, regardless of ref. Automatic push triggers are limited
-to `main`; the workflow validates that manual dispatch also targets `main`.
-This prevents separate feature branches from starting competing seven-fit matrices.
-A newer run may occupy GitHub's single pending slot, so check the Actions queue before
-dispatching again. Never use a second dispatch as a retry while a matrix is active.
+The renamed evidence workflow deliberately retains the pre-existing shared
+concurrency key `account3-standard-evidence-refs/heads/main` with
+`cancel-in-progress: false`. This is a temporary compatibility lock, not a project
+contributor or ownership label. The older standard matrix that was queued/in progress
+during this migration uses the same key; changing it during the rename would allow
+a second seven-scenario matrix to overlap. All runs launched by the renamed workflow
+therefore share that same lock. Automatic push triggers are limited to `main`, and
+the workflow validates that manual dispatch also targets `main`.
 
-Runs that were already queued or in progress under the former branch-specific
-groups retain those original concurrency groups. The new setting cannot retroactively
-serialize or cancel them. Allow existing fits to reach terminal states, preserve their
-artifacts, and avoid launching additional feature-branch runs. Once those legacy runs
-finish, use only the authoritative `main` workflow for further standard evidence.
+Do not dispatch another matrix while a run holds this key. GitHub retains only one
+pending run per concurrency group, so inspect the Actions queue before retrying.
+Once all legacy runs using this shared key have reached terminal states, the lock
+can be renamed in a separate workflow-only change that does not trigger a new fit.
 
 
 ## Memory profile update

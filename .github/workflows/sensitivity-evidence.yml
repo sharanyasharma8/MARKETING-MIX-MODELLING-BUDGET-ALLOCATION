@@ -1,4 +1,4 @@
-name: Account 3 robustness, sensitivity and falsification evidence
+name: MMM sensitivity and falsification evidence
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
       - name: Reject non-main manual dispatches
         run: |
           if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
-            echo "::error::Account 3 standard evidence must run from main. Do not dispatch a seven-scenario matrix from a feature branch."
+            echo "::error::Standard sensitivity evidence must run from main. Do not dispatch a seven-scenario matrix from a feature branch."
             exit 1
           fi
 
@@ -82,7 +82,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: account3-sensitivity-started-${{ matrix.scenario }}-attempt-${{ github.run_attempt }}
+          name: sensitivity-started-${{ matrix.scenario }}-attempt-${{ github.run_attempt }}
           path: artifacts/sensitivity-one/${{ matrix.scenario }}/scenario_execution.json
           if-no-files-found: warn
           retention-days: 30
@@ -156,7 +156,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: account3-sensitivity-result-${{ matrix.scenario }}-attempt-${{ github.run_attempt }}
+          name: sensitivity-result-${{ matrix.scenario }}-attempt-${{ github.run_attempt }}
           path: artifacts/sensitivity-one/${{ matrix.scenario }}/
           if-no-files-found: warn
           retention-days: 30
@@ -187,13 +187,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: account3-falsification
+          name: falsification-evidence
           path: artifacts/falsification/
           if-no-files-found: warn
           retention-days: 30
 
   aggregate:
-    name: Aggregate and compare Account 3 evidence
+    name: Aggregate and compare sensitivity evidence
     runs-on: ubuntu-latest
     timeout-minutes: 20
     if: always() && needs.validate_ref.result == 'success'
@@ -212,28 +212,28 @@ jobs:
       - name: Download every scenario attempt and result artifact
         uses: actions/download-artifact@v4
         with:
-          pattern: account3-sensitivity-*
+          pattern: sensitivity-*
           path: artifacts/sensitivity-input
           merge-multiple: false
       - name: Download falsification artifact
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: account3-falsification
+          name: falsification-evidence
           path: artifacts/falsification-input
       - name: Aggregate scenarios and enforce lineage
         run: |
-          python scripts/aggregate_account3_evidence.py \
+          python scripts/aggregate_sensitivity_evidence.py \
             --sensitivity-input artifacts/sensitivity-input \
             --falsification-input artifacts/falsification-input \
-            --output artifacts/account3-evidence \
+            --output artifacts/sensitivity-evidence \
             --holdout-weeks 13 \
             --seed 2026
       - name: Upload consolidated analytical evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: account3-robustness-falsification-evidence-attempt-${{ github.run_attempt }}
-          path: artifacts/account3-evidence/
+          name: sensitivity-falsification-evidence-attempt-${{ github.run_attempt }}
+          path: artifacts/sensitivity-evidence/
           if-no-files-found: warn
           retention-days: 30

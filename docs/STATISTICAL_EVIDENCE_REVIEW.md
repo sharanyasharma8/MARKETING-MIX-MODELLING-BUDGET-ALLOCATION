@@ -2,7 +2,6 @@
 
 **Review date:** 3 December 2026  
 **Repository:** sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION  
-**Branch:** account-2/meridian-runtime  
 **Standard workflow:** [Run #47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)  
 **Artifact:** [meridian-model-47153434057, artifact ID 15753848694](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
 

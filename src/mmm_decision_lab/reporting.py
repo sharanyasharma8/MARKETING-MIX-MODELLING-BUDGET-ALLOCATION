@@ -296,7 +296,7 @@ def generate_stakeholder_report(
             status_html,
             '<div class="warning"><strong>Dataset and use limitation.</strong> '
             "This portfolio uses Google's simulated geo-level marketing dataset. "
-            "It is not American Express data, a real advertiser dataset or evidence of "
+            "It is not a real advertiser dataset or evidence of "
             "real campaign performance. Do not use these outputs to set a real budget "
             "or claim causal ROI.</div>",
             _section("Executive overview", (

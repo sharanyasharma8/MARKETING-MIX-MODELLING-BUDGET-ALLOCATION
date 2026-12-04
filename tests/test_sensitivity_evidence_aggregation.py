@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from mmm_decision_lab.sensitivity import build_sensitivity_matrix
-from scripts.aggregate_account3_evidence import _scenario_artifact, main
+from scripts.aggregate_sensitivity_evidence import _scenario_artifact, main
 
 
 def test_missing_scenario_is_not_run(tmp_path) -> None:
@@ -111,7 +111,7 @@ def test_empty_evidence_produces_explicit_not_run_statuses_and_report(
         sys,
         "argv",
         [
-            "aggregate_account3_evidence.py",
+            "aggregate_sensitivity_evidence.py",
             "--sensitivity-input", str(sensitivity_input),
             "--falsification-input", str(falsification_input),
             "--output", str(output),
@@ -162,7 +162,9 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
         "panel_start": "2021-01-25",
         "panel_end": "2024-01-15",
     }
-    (falsification_input / "falsification_results.json").write_text(
+    nested_falsification = falsification_input / "falsification-evidence"
+    nested_falsification.mkdir()
+    (nested_falsification / "falsification_results.json").write_text(
         json.dumps(
             {
                 "overall_status": "warning",
@@ -214,7 +216,7 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
         sys,
         "argv",
         [
-            "aggregate_account3_evidence.py",
+            "aggregate_sensitivity_evidence.py",
             "--sensitivity-input", str(sensitivity_input),
             "--falsification-input", str(falsification_input),
             "--output", str(output),

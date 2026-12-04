@@ -7,8 +7,7 @@ sensitivity, falsification, geographic, predictive, identifiability and experime
 assessments. It is a post-fit evidence consumer. It never downloads data, fits Meridian,
 runs MCMC, re-optimizes the budget or changes the saved model artifacts.
 
-This repository uses Google's simulated geo-level marketing panel. It is not American
-Express data or a real advertiser dataset. An automated report is not causal proof,
+This repository uses Google's simulated geo-level marketing panel. It is not a real advertiser dataset. An automated report is not causal proof,
 investment advice, model approval or permission to use the allocation in a real campaign.
 
 ## Environment
@@ -71,13 +70,13 @@ No missing experiment data are synthesized. The experiment stage preserves
 
 ## Assemble the current saved-artifact review in GitHub Actions
 
-For the repository's current evidence snapshot, use **Actions → Reproducible MMM post-fit decision review → Run workflow**. The workflow downloads the standard primary model, the pinned historical panel, the independent geo predictive/health/diagnostic artifacts, identifiability evidence, and Account 3's saved scenario-start and falsification artifacts. It runs the null-safe Account 3 aggregator, creates the independent model-diagnostic review from the saved Meridian exports, and invokes `mmm-review`.
+For a new sensitivity run, use **Actions → MMM sensitivity and falsification evidence → Run workflow** only when a deliberate new standard matrix is required. On pushes to `main`, the same workflow also starts when the sensitivity implementation, falsification implementation or scenario runner changes. When that run completes, **Reproducible MMM post-fit decision review** starts automatically for the exact completed run; it downloads the consolidated sensitivity/falsification bundle, the pinned historical panel, the independent geographic predictive/health/convergence artifacts and identifiability evidence. It then runs the null-safe sensitivity aggregator, creates the independent model-diagnostic review from the saved Meridian exports, and invokes `mmm-review`.
 
-The default run IDs in the workflow refer to the evidence snapshot current at the time this workflow was added. When replacing an artifact, pass the new workflow run ID in the corresponding manual-dispatch input. All artifact download steps use the repository's Actions read permission; no personal access token is required.
+For manual post-fit review dispatch, supply the same completed sensitivity evidence workflow run ID in both the sensitivity and falsification inputs. The primary model and geographic/identifiability run IDs default to their retained evidence runs; update them only when those evidence artifacts are intentionally replaced. All artifact download steps use the repository's Actions read permission; no personal access token is required.
 
 The workflow validates the downloaded panel's raw Git blob SHA-1 against the pinned Google Meridian source before calling the review pipeline. The review command itself remains a saved-artifact consumer and does not download data or run MCMC. It uploads an artifact named `mmm-final-review-<run-id>` containing `review_pipeline.json`, the stakeholder HTML report, allocation assessment and staged evidence.
 
-The current Account 3 snapshot contains seven standard-sampling scenario-start records but no validated final scenario manifests. The workflow must therefore report sensitivity as incomplete; it does not infer completion from a started record or from a successful aggregation/test job. Re-run the seven-scenario standard matrix separately and provide its new run ID when completed.
+The integrated review reads the per-scenario evidence in the consolidated workflow artifact. A scenario is decision-evidence eligible only when its final manifest, run manifest, execution identity, health and convergence evidence, predictive output and allocation output all validate. Started-only, interrupted, partial or failed scenarios remain explicitly classified and do not contribute to ranking stability. A successful MCMC workflow or evidence-assembly job is not itself a sensitivity pass.
 
 ## Review bundle
 

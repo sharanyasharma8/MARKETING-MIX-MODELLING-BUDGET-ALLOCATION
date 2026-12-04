@@ -227,7 +227,7 @@ or seed mismatch is `blocked_mismatch`; it is not ignored. Sensitivity and
 falsification must additionally have identical canonical panel hashes to pass the
 cross-workstream comparison.
 
-The final Account 3 workflow runs the seven sensitivity scenarios at the standard
+The standard sensitivity workflow runs the seven scenarios at the standard
 four-chain profile (1,000 adaptation, 500 burn-in, 1,000 retained draws per chain,
 500 prior draws; seed 2026), plus this falsification suite with leads 1/4/8 weeks,
 500 circular-shift replications and an eight-week carryover horizon. Each scenario
@@ -254,12 +254,11 @@ The primary artifact reported Meridian `Status.PASS` with a goodness-of-fit REVI
 max R-hat 1.05 (288/749 defined parameters above 1.01), and 62 divergences (1.55%).
 Geo holdout R-squared was 0.690781, while national holdout R-squared was -4.875208.
 Those diagnostics and predictive metrics are context, not model approval or causal
-evidence. No separate Account 1 post-fit review-runner branch was present in the
-repository's existing PR record; this comparison therefore uses the archived primary
-standard model fit, and does not claim to execute a distinct Account 1 review runner.
+evidence. No separate post-fit review-runner branch is used by the
+integrated review; this comparison uses the archived primary standard model fit.
 
 
-## Observed Account 3 falsification run
+## Observed falsification run
 
 Pinned-panel workflow run #47166989024 completed the existing lead and circular-shift
 diagnostics. The observed combined diagnostic status was

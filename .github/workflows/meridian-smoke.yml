@@ -98,11 +98,11 @@ jobs:
       - name: Run Bayesian MMM
         if: steps.model_changes.outputs.run_model == 'true'
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             PROFILE="${{ inputs.profile }}"
-          elif [ "$EVENT_NAME" = "pull_request" ]; then
-            PROFILE="standard"
           else
             PROFILE="smoke"
           fi

@@ -13,7 +13,6 @@ from mmm_decision_lab.predictive_diagnostics import (
     DEFAULT_RUN_HEAD_SHA,
     DEFAULT_WORKFLOW_RUN_ID,
     PRIMARY_MANIFEST_EXPECTATIONS,
-    TASK_BRIEF_WORKFLOW_RUN_ID,
     _load_accuracy_exports,
     _load_model_fit_series,
     _posterior_risk_register,
@@ -331,7 +330,6 @@ def test_review_outputs_are_idempotent_and_include_ols_comparison(tmp_path):
     assert second["dispositions"]["provenance"] == "WARNING"
     assert second["provenance"]["artifact_run_association_status"] == "WARNING"
     assert second["dispositions"]["artifact_run_association"] == "WARNING"
-    assert second["dispositions"]["task_workflow_reference"] == "WARNING"
     assert first["provenance"]["row_count"] == 312
     assert first["provenance"]["geography_count"] == 2
     assert first["provenance"]["week_count"] is None
@@ -348,17 +346,15 @@ def test_default_run_identity_does_not_pass_for_synthetic_manifest(tmp_path):
     assert DEFAULT_MODEL_COMMIT == "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
     assert DEFAULT_RUN_HEAD_SHA == DEFAULT_MODEL_COMMIT
     assert DEFAULT_ARTIFACT_SHA256 == "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
-    assert TASK_BRIEF_WORKFLOW_RUN_ID == 47153400053
     assert review["provenance"]["workflow_run_id"] == DEFAULT_WORKFLOW_RUN_ID
     assert review["provenance"]["artifact_id"] == DEFAULT_ARTIFACT_ID
     assert review["provenance"]["artifact_run_association_status"] == "WARNING"
     assert review["dispositions"]["provenance"] == "WARNING"
     assert review["dispositions"]["artifact_run_association"] == "WARNING"
     assert "dataset_source_commit" in review["provenance"]["manifest_identity_mismatches"]
-    assert review["dispositions"]["task_workflow_reference"] == "WARNING"
     report_text = (output / "model_diagnostics_review.md").read_text()
-    assert str(TASK_BRIEF_WORKFLOW_RUN_ID) in report_text
     assert str(DEFAULT_WORKFLOW_RUN_ID) in report_text
+    assert "task run-reference" not in report_text.lower()
 
 
 def test_canonical_primary_manifest_matches_all_reference_fields():
