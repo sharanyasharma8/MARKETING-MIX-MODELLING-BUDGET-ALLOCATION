@@ -24,6 +24,16 @@ Use Python 3.11 or 3.12. From a fresh clone:
 The core review pipeline uses the dependencies already declared by the project. It does
 not require credentials, a hosted service or a database.
 
+## Optional primary-model time-effect remediation experiment
+
+The archived primary fit showed weak mixing concentrated in Meridian's time-effect knot parameters. The original default estimator remains the reference. A separately versioned, opt-in candidate selects time-effect knots from training KPI only:
+
+    mmm-lab run --profile standard --holdout-weeks 13 --seed 2026 --train-only-aks --output artifacts/meridian-standard-train-only-aks
+
+This option builds the AKS input from dates through the original `training_end` only; it does not expose final-holdout KPI to knot selection. The full fit retains the original panel and final 13-week holdout. Sampling counts, seed, spend bound and governance thresholds are unchanged. Keep candidate artifacts separate from the archived default fit and compare both runs side by side.
+
+The implementation and interpretation boundary are described in [TIME_EFFECTS_REMEDIATION.md](TIME_EFFECTS_REMEDIATION.md). A smoke fit only tests the code path; the candidate is not accepted unless a full standard fit completes and its R-hat, ESS, divergences, model health and predictive diagnostics are independently reviewed. The original negative national holdout result, weak geographic generalization and no-experiment status must remain visible.
+
 ## Obtain the saved evidence
 
 The original model run and independent analyses are retained as GitHub Actions artifacts.

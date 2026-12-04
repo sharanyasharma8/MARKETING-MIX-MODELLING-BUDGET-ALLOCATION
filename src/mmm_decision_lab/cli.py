@@ -58,6 +58,14 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--holdout-weeks", type=int, default=13)
     run.add_argument("--seed", type=int, default=2026)
     run.add_argument("--spend-constraint", type=float, default=0.30)
+    run.add_argument(
+        "--train-only-aks",
+        action="store_true",
+        help=(
+            "Select Meridian time-effect knots using only pre-holdout training KPI data; "
+            "the default model specification remains unchanged when omitted."
+        ),
+    )
     return parser
 
 
@@ -98,6 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             holdout_weeks=args.holdout_weeks,
             seed=args.seed,
             spend_constraint=args.spend_constraint,
+            train_only_aks=args.train_only_aks,
         )
 
     manifest = {
