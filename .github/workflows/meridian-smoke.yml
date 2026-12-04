@@ -39,6 +39,12 @@ on:
 permissions:
   contents: read
 
+# Serialize primary-model fits with the seven-scenario sensitivity workflow.
+# Both workflows share this repository-wide concurrency key.
+concurrency:
+  group: account3-standard-evidence-refs/heads/main
+  cancel-in-progress: false
+
 jobs:
   fit:
     runs-on: ubuntu-latest
