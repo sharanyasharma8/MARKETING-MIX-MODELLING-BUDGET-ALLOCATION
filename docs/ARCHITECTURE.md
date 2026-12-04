@@ -17,6 +17,7 @@
 6. The OLS benchmark fits a per-capita fixed-effects regression with a chronological holdout.
 7. Meridian builds the geo-level Bayesian model with the shared media, controls, population and promotion fields. Meridian performs adstock, saturation, posterior sampling, diagnostics, response analysis and optimization.
 8. HTML, CSV, JSON and serialized-model artifacts are written under artifacts/.
+9. The independent identifiability module consumes the validated panel and a pinned model-run manifest, restricts calculations to training weeks, and emits channel variation, co-movement and design-matrix diagnostics without refitting Meridian.
 
 ## Shared data contract
 
