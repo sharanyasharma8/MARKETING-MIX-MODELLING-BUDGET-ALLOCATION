@@ -15,11 +15,13 @@ Manual dispatch is permitted only from `main`; a validation job rejects other re
   prior draws. Every scenario uses seed 2026 and the final 13-week holdout.
 - Meridian's documented sequential-chain mode runs those four chains as
   `n_chains=[1, 1, 1, 1]`. Its RNG handler advances between batches, so each chain
-  uses a distinct sampler seed. Prior draws are processed in batches of 50, and
-  posterior deterministic reconstruction in batches of 25. These batching controls
-  lower peak working memory; they do not lower the number of chains or prior,
-  adaptation, burn-in or retained posterior draws. The original diagnostics and
-  eligibility thresholds remain unchanged. The smaller per-batch chain groups can
+  uses a distinct sampler seed. Prior transformations are processed in batches
+  of 10, posterior deterministic reconstruction in batches of 5, with sampler
+  `parallel_iterations=1`. These execution controls lower peak working memory; they
+  do not lower the number of chains or prior, adaptation, burn-in or retained draws.
+  The R-hat threshold (1.01) and zero-divergence requirement remain unchanged. A
+  scenario also needs an assessed finite positive bulk ESS to be decision-evidence
+  eligible; no numerical ESS cutoff is invented. The smaller per-batch chain groups can
   require more adaptation for convergence, so every scenario must still pass the
   same recorded R-hat, divergence, bulk-ESS and health gates. See the
   [Meridian 2.2.2 sampler API](https://github.com/google/meridian/blob/v2.2.2/meridian/model/model.py)
@@ -97,9 +99,11 @@ malformed and partial manifests as data states rather than exceptions.
 Each matrix leg remains an isolated one-scenario job, serialized with
 `max-parallel: 1`. The requested four chains, 1,000 adaptation, 500 burn-in,
 1,000 retained draws per chain, 500 prior draws and seed 2026 are unchanged.
-CPU thread pools are bounded to reduce oversubscription; this does not lower the
-sampling profile or alter model acceptance thresholds. Each leg has a 240-minute
-job timeout.
+CPU thread pools are bounded to reduce oversubscription. Prior and reconstruction
+batches are smaller and sampler `parallel_iterations=1`; a lightweight monitor logs
+cgroup memory and top-process RSS every 30 seconds during each fit. These controls do
+not lower the sampling profile or change the R-hat/divergence thresholds. Each leg
+has a 360-minute job timeout.
 
 Before MCMC, the scenario runner writes a started record containing scenario ID,
 workflow run ID and attempt, commit, profile, seed, holdout and canonical panel
@@ -158,12 +162,11 @@ finish, use only the authoritative `main` workflow for further standard evidence
 ## Memory profile update
 
 The run manifest records a separate `sampling_execution` object. The aggregator
-checks it against the exact expected batch layout (`[1, 1, 1, 1]`), prior batch
-size (50) and posterior reconstruction batch size (25). The standard profile
-(`chains=4`, `adapt=1000`, `burnin=500`, `draws=1000`, `prior_draws=500`)
-remains independent of these execution controls. The verified execution profile is
+checks it against the exact expected execution profile:
 `posterior_chain_batches=[1,1,1,1]`, `prior_sampling_batch_size=10`,
 `posterior_reconstruction_batch_size=5`, and
-`posterior_parallel_iterations=1`. The workflow records cgroup memory and process
-RSS during sampling to help distinguish memory exhaustion from an external runner
-shutdown.
+`posterior_parallel_iterations=1`. The standard profile
+(`chains=4`, `adapt=1000`, `burnin=500`, `draws=1000`,
+`prior_draws=500`) remains unchanged and is checked separately. The workflow logs
+cgroup memory and top-process RSS during sampling to help diagnose memory pressure
+versus external runner shutdown.
