@@ -371,7 +371,8 @@ def test_all_passing_stages_are_not_overridden_by_preliminary_warning_placeholde
     content = generate_stakeholder_report(tmp_path).read_text()
 
     assert "PASS" in content
-    assert "BLOCKED" not in content
+    assert "Disposition derived from stage statuses" in content
+    assert "<td>Blocking/failed stages</td><td>[]</td>" in content
 
 
 def test_failed_model_health_is_shown_as_failed_not_passed(tmp_path) -> None:
