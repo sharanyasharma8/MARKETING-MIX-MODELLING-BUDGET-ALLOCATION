@@ -1,0 +1,92 @@
+name: Geographic predictive analysis — resume saved posterior
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [account-4/geo-generalization]
+    paths:
+      - ".github/workflows/geo-predictive-resume.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: geo-predictive-resume-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  predictive-analysis:
+    name: Native geo holdout predictive metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MMM_SOURCE_REVISION: 971beb1a925efcafde54375e9577ce25c1e988f7
+      MMM_ANALYSIS_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out the analysis implementation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install pinned Meridian and project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[mmm,dev]"
+
+      - name: Download the previously completed standard posterior
+        uses: actions/download-artifact@v4
+        with:
+          name: geo-validation-sampler-971beb1a925efcafde54375e9577ce25c1e988f7
+          path: artifacts/geo_validation/
+          run-id: 47314525104
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify the exact saved sampler checkpoint
+        run: |
+          test "$(cat artifacts/geo_validation/source-revision.txt)" = "$MMM_SOURCE_REVISION"
+          test -s artifacts/geo_validation/geo-holdout-standard-seed-2026/geo_inference_data.nc
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          root = Path("artifacts/geo_validation/geo-holdout-standard-seed-2026")
+          manifest = json.loads((root / "run_manifest.json").read_text())
+          evidence = json.loads((root / "geo_sampler_evidence.json").read_text())
+          posterior = root / "geo_inference_data.nc"
+          assert manifest["run_status"] == "sampling_complete"
+          assert manifest["profile"] == "standard"
+          assert manifest["sampling"]["sampling_seed"] == 2026
+          assert manifest["geographic_split"]["training_count"] == 32
+          assert manifest["geographic_split"]["heldout_count"] == 8
+          assert evidence["status"] == "available"
+          assert evidence["inference_data_sha256"] == hashlib.sha256(posterior.read_bytes()).hexdigest()
+          print("Verified native posterior checkpoint and provenance.")
+          PY
+
+      - name: Compute Meridian predictive accuracy and per-geo errors
+        run: |
+          python -m mmm_decision_lab.geo_validation \
+            --data data/raw/geo_all_channels.csv \
+            --parquet-cache data/processed/meridian_panel.parquet \
+            --output-root artifacts/geo_validation \
+            --profile standard \
+            --seed 2026 \
+            --stage predictive
+
+      - name: Upload predictive analysis and checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geo-validation-predictive-${{ github.sha }}
+          path: artifacts/geo_validation/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0
