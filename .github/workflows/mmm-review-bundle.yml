@@ -118,7 +118,7 @@ jobs:
               raise SystemExit("Account 3 workflow run has no valid head commit SHA.")
 
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"ACCOUNT3_ANALYSIS_CODE_COMMIT={head_sha}\\n")
+              env_file.write(f"ACCOUNT3_ANALYSIS_CODE_COMMIT={head_sha}\n")
           print(json.dumps({
               "run_id": sensitivity_id,
               "branch": run.get("head_branch"),
