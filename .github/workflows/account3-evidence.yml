@@ -10,7 +10,6 @@ on:
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
       - "scripts/aggregate_account3_evidence.py"
-      - "docs/ACCOUNT3_EVIDENCE_EXECUTION.md"
       - "tests/test_account3_aggregation.py"
   workflow_dispatch:
 
