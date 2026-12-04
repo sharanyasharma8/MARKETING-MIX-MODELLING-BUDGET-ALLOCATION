@@ -40,8 +40,9 @@ ROI_RANK_TOLERANCE = 1
 # Meridian's supported sequential-chain mode reduces peak sampler memory while
 # preserving the total number of chains and draws in the standard profile.
 POSTERIOR_CHAIN_BATCH_SIZE = 1
-PRIOR_SAMPLE_BATCH_SIZE = 50
-POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 25
+PRIOR_SAMPLE_BATCH_SIZE = 10
+POSTERIOR_RECONSTRUCTION_BATCH_SIZE = 5
+POSTERIOR_PARALLEL_ITERATIONS = 1
 
 
 def posterior_chain_batches(total_chains: int) -> list[int]:
@@ -357,7 +358,7 @@ def _allocation_summary(value: Any, scenario_id: str) -> pd.DataFrame:
 
 
 def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
-    """Summarize rank-normalized R-hat and NUTS divergences without hiding failures."""
+    """Summarize R-hat, bulk ESS and NUTS divergences without hiding failures."""
     result: dict[str, Any] = {
         "method": "ArviZ rank-normalized R-hat",
         "rhat_threshold": R_HAT_THRESHOLD,
@@ -366,10 +367,18 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
         "parameters_over_threshold": None,
         "divergences": None,
         "status": "not_assessed",
+        "bulk_ess_method": "ArviZ bulk effective sample size",
+        "bulk_ess_status": "not_assessed",
+        "bulk_ess_min": None,
+        "bulk_ess_median": None,
+        "bulk_ess_parameters_assessed": 0,
     }
     if inference_data is None or arviz is None:
-        result["reason"] = "Inference data or ArviZ was unavailable."
+        reason = "Inference data or ArviZ was unavailable."
+        result["reason"] = reason
+        result["bulk_ess_reason"] = reason
         return result
+
     try:
         rhat_dataset = arviz.rhat(inference_data, method="rank")
         values: list[float] = []
@@ -394,6 +403,26 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
     except Exception as exc:  # diagnostics must be visible, not silently treated as pass
         result["status"] = "error"
         result["reason"] = f"{type(exc).__name__}: {exc}"
+
+    try:
+        ess_dataset = arviz.ess(inference_data, method="bulk")
+        ess_values: list[float] = []
+        for name in getattr(ess_dataset, "data_vars", {}):
+            ess_values.extend(np.asarray(ess_dataset[name], dtype=float).ravel().tolist())
+        finite_ess = np.asarray(
+            [value for value in ess_values if np.isfinite(value)], dtype=float
+        )
+        if finite_ess.size:
+            result["bulk_ess_status"] = "assessed"
+            result["bulk_ess_min"] = float(finite_ess.min())
+            result["bulk_ess_median"] = float(np.median(finite_ess))
+            result["bulk_ess_parameters_assessed"] = int(finite_ess.size)
+        else:
+            result["bulk_ess_reason"] = "ArviZ returned no finite bulk-ESS values."
+    except Exception as exc:  # keep ESS failures visible; do not relabel R-hat or health
+        result["bulk_ess_status"] = "error"
+        result["bulk_ess_reason"] = f"{type(exc).__name__}: {exc}"
+
     return result
 
 
@@ -473,6 +502,7 @@ def _run_scenario(
         n_keep=sampling.draws,
         seed=seed,
         reconstruction_batch_size=POSTERIOR_RECONSTRUCTION_BATCH_SIZE,
+        parallel_iterations=POSTERIOR_PARALLEL_ITERATIONS,
     )
 
     errors: list[str] = []
@@ -544,7 +574,12 @@ def _run_scenario(
         getattr(components, "arviz", None),
     )
     if rhat_summary["status"] in {"error", "not_assessed"}:
-        errors.append(f"Convergence diagnostics: {rhat_summary.get('reason', 'not assessed')}")
+        errors.append(f"R-hat diagnostics: {rhat_summary.get('reason', 'not assessed')}")
+    if rhat_summary["bulk_ess_status"] != "assessed":
+        errors.append(
+            "Bulk ESS diagnostics: "
+            f"{rhat_summary.get('bulk_ess_reason', 'not assessed')}"
+        )
 
     try:
         optimized = components.optimizer.BudgetOptimizer(meridian_model).optimize(
@@ -574,10 +609,17 @@ def _run_scenario(
         .casefold()
     )
     health_passed = health_label in {"pass", "passed", "healthy", "good"}
+    bulk_ess_min = _json_number(rhat_summary.get("bulk_ess_min"))
+    bulk_ess_passed = (
+        rhat_summary["bulk_ess_status"] == "assessed"
+        and bulk_ess_min is not None
+        and bulk_ess_min > 0
+    )
     convergence_passed = (
         rhat_summary["status"] == "rhat_within_threshold"
         and rhat_summary["parameters_over_threshold"] == 0
         and rhat_summary["divergences"] == 0
+        and bulk_ess_passed
     )
     decision_evidence_eligible = bool(
         sampling.decision_grade and health_passed and convergence_passed and not errors
@@ -590,6 +632,7 @@ def _run_scenario(
         "status": status,
         "health_passed": health_passed,
         "convergence_passed": convergence_passed,
+        "bulk_ess_passed": bulk_ess_passed,
         "decision_evidence_eligible": decision_evidence_eligible,
         "errors": errors,
         "sampling_profile": profile_name,

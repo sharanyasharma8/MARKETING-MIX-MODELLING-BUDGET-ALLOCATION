@@ -86,7 +86,7 @@ jobs:
           path: artifacts/sensitivity-one/${{ matrix.scenario }}/scenario_execution.json
           if-no-files-found: warn
           retention-days: 30
-      - name: Run one standard-profile scenario
+      - name: Run one standard-profile scenario with memory telemetry
         id: run_standard_scenario
         env:
           XLA_PYTHON_CLIENT_PREALLOCATE: "false"
@@ -99,11 +99,30 @@ jobs:
           TF_NUM_INTRAOP_THREADS: "1"
           TF_NUM_INTEROP_THREADS: "1"
         run: |
+          # Keep a lightweight cgroup/RSS trace in the job log. This distinguishes
+          # a memory ceiling from an external runner shutdown without changing MCMC.
+          set +e
           python scripts/run_one_sensitivity_scenario.py \
             --scenario-id "${{ matrix.scenario }}" \
             --output "artifacts/sensitivity-one/${{ matrix.scenario }}" \
             --holdout-weeks 13 \
-            --seed 2026
+            --seed 2026 &
+          fit_pid=$!
+          (
+            while kill -0 "$fit_pid" 2>/dev/null; do
+              current_bytes="$(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo unavailable)"
+              limit_bytes="$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unavailable)"
+              echo "::notice::MMM runner memory telemetry: cgroup_current_bytes=$current_bytes cgroup_limit_bytes=$limit_bytes"
+              ps -eo pid,ppid,rss,comm --sort=-rss | head -n 8 || true
+              sleep 30
+            done
+          ) &
+          monitor_pid=$!
+          wait "$fit_pid"
+          fit_status=$?
+          kill "$monitor_pid" 2>/dev/null || true
+          wait "$monitor_pid" 2>/dev/null || true
+          exit "$fit_status"
       - name: Preserve a process termination without final scenario output
         if: always()
         env:

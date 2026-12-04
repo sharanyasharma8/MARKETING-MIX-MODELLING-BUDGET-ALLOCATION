@@ -184,8 +184,9 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
     }
     sampling_execution = {
         "posterior_chain_batches": [1, 1, 1, 1],
-        "prior_sampling_batch_size": 50,
-        "posterior_reconstruction_batch_size": 25,
+        "prior_sampling_batch_size": 10,
+        "posterior_reconstruction_batch_size": 5,
+        "posterior_parallel_iterations": 1,
     }
     for index, scenario in enumerate(build_sensitivity_matrix()):
         attempt = sensitivity_input / f"attempt-{index}"

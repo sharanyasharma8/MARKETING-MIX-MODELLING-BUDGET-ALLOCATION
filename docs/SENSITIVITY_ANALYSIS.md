@@ -67,7 +67,8 @@ credible interval bounds. It also reports:
 - Posterior ROI and mROI ranks.
 - Meridian ModelReviewer overall status, health score and individual check statuses.
 - Rank-normalized R-hat summaries, parameters above the 1.01 screening threshold,
-  and NUTS divergences when exposed by ArviZ inference data.
+  bulk effective sample size (ESS) summaries, and NUTS divergences when exposed by
+  ArviZ inference data.
 - Meridian predictive-accuracy metrics.
 - Training-window optimized channel spend, allocation share and allocation ranks.
 
@@ -79,7 +80,11 @@ checks. Those outcomes must be shown, not interpreted away.
 The combined channel stability file reports ranges in posterior ROI rank, mROI rank,
 and optimized allocation share only across scenarios that used standard sampling,
 passed Meridian ModelReviewer health, had rank-normalized R-hat at or below 1.01
-with zero divergences, and generated every requested artifact. Smoke runs and
+with zero divergences, had an assessed finite positive bulk ESS, and generated every
+requested artifact. Bulk ESS is required to be measured and recorded; this repository
+does not invent a universal minimum ESS cutoff. Review the actual ESS values and
+Meridian health checks rather than interpreting a positive value by itself as proof
+of adequate mixing. Smoke runs and
 health/convergence-failing scenarios remain visible in the metric outputs but are
 excluded from stability classification. If no scenario clears this evidence gate, the
 stability CSV is empty rather than implying robustness. Its descriptive screening flag
@@ -96,6 +101,17 @@ These thresholds are transparent screening conventions, not universal statistica
 standards. Review underlying means, intervals, prior/posterior movement, health
 checks and predictive results before drawing a channel conclusion. Channel ordering
 by posterior ROI is not proof of causal effectiveness.
+
+## Standard-run memory controls
+
+The standard run keeps the same four chains, 1,000 adaptation steps, 500 burn-in
+draws, 1,000 retained draws per chain and 500 prior draws. To reduce peak working
+memory without changing those requested sample counts, execution is batched as
+four sequential one-chain calls, prior transformations use batches of 10,
+posterior deterministic reconstruction uses batches of 5, and sampler
+`parallel_iterations` is 1. The Account 3 workflow logs cgroup memory and top
+process RSS during each fit. These are execution controls, not changes to the model
+specification or convergence thresholds.
 
 ## Smoke results versus standard posterior evidence
 

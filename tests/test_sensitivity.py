@@ -71,6 +71,19 @@ def _summary_fixture() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def test_rhat_diagnostics_requires_and_reports_bulk_ess() -> None:
+    result = sensitivity._rhat_diagnostics(
+        SimpleNamespace(sample_stats={"diverging": np.asarray([[False, False]])}),
+        FakeArviz,
+    )
+
+    assert result["status"] == "review_required"
+    assert result["max_rhat"] == pytest.approx(1.02)
+    assert result["bulk_ess_status"] == "assessed"
+    assert result["bulk_ess_min"] == pytest.approx(180.0)
+    assert result["bulk_ess_parameters_assessed"] == 2
+
+
 def test_channel_metrics_include_interval_movement_and_ranks() -> None:
     scenario = sensitivity.build_sensitivity_matrix()[0]
     result = sensitivity._channel_metrics(_summary_fixture(), scenario)
@@ -120,11 +133,26 @@ class FakeRhatDataset:
         return pd.DataFrame({"beta_m": [1.00, 1.02]})
 
 
+class FakeESSDataset:
+    data_vars = {"beta_m": np.asarray([250.0, 180.0])}
+
+    def __getitem__(self, key):
+        return self.data_vars[key]
+
+    def to_dataframe(self):
+        return pd.DataFrame({"beta_m": [250.0, 180.0]})
+
+
 class FakeArviz:
     @staticmethod
     def rhat(inference_data, method):
         assert method == "rank"
         return FakeRhatDataset()
+
+    @staticmethod
+    def ess(inference_data, method):
+        assert method == "bulk"
+        return FakeESSDataset()
 
 
 class FakeModel:
@@ -273,12 +301,20 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         not item["manifest"]["decision_evidence_eligible"]
         for item in result["scenario_results"]
     )
-    assert all(model.prior_call == (200, 41, 50) for model in FakeModel.instances)
+    assert all(model.prior_call == (200, 41, 10) for model in FakeModel.instances)
     assert all(model.posterior_call["seed"] == 41 for model in FakeModel.instances)
     assert all(model.posterior_call["n_chains"] == [1, 1] for model in FakeModel.instances)
     assert all(
-        model.posterior_call["reconstruction_batch_size"] == 25
+        model.posterior_call["reconstruction_batch_size"] == 5
         for model in FakeModel.instances
+    )
+    assert all(
+        model.posterior_call["parallel_iterations"] == 1
+        for model in FakeModel.instances
+    )
+    assert all(
+        item["manifest"]["bulk_ess_passed"]
+        for item in result["scenario_results"]
     )
     assert all(
         model.kwargs["model_spec"]["holdout"]["spec"][0]["start_date"] == "2023-07-10"
@@ -299,6 +335,34 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
     for scenario_id in selected:
         assert (tmp_path / "scenarios" / scenario_id / "scenario_manifest.json").exists()
         assert (tmp_path / "scenarios" / scenario_id / "channel_roi_mroi.csv").exists()
+
+
+def test_missing_bulk_ess_prevents_complete_eligible_scenario(panel, tmp_path, monkeypatch) -> None:
+    FakeModel.instances.clear()
+    components = _fake_components()
+    components.arviz = SimpleNamespace(rhat=FakeArviz.rhat)
+    monkeypatch.setattr(sensitivity, "_load_meridian_components", lambda: components)
+    monkeypatch.setattr(
+        sensitivity,
+        "build_meridian_input",
+        lambda frame, builder: {"rows": len(frame)},
+    )
+
+    scenario_id = sensitivity.build_sensitivity_matrix()[0].scenario_id
+    result = sensitivity.run_sensitivity_analysis(
+        panel,
+        tmp_path,
+        profile_name="standard",
+        holdout_weeks=5,
+        seed=41,
+        scenario_ids=[scenario_id],
+    )
+
+    manifest = result["scenario_results"][0]["manifest"]
+    assert manifest["status"] == "partial"
+    assert manifest["bulk_ess_passed"] is False
+    assert manifest["decision_evidence_eligible"] is False
+    assert any("Bulk ESS diagnostics" in error for error in manifest["errors"])
 
 
 def test_unknown_scenario_id_is_rejected(panel, tmp_path) -> None:
