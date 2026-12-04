@@ -529,8 +529,8 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     """
     if profile_name not in PROFILES:
         raise ValueError(f"Unknown sampling profile: {profile_name}")
-    if stage not in {"all", "fit", "analyze", "predictive"}:
-        raise ValueError("stage must be one of: all, fit, analyze, predictive")
+    if stage not in {"all", "fit", "analyze", "predictive", "diagnostics", "health"}:
+        raise ValueError("stage must be one of: all, fit, analyze, predictive, diagnostics, health")
     data = validate_geographic_panel(frame)
     dataset_source = _dataset_provenance(dataset_path)
     panel_fingerprint = _panel_fingerprint(data)
@@ -540,7 +540,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         raise RuntimeError("Expected a disjoint 32/8 geographic split.")
     output = Path(output_dir)
     checkpoint_manifest_path = output / "run_manifest.json"
-    if stage in {"analyze", "predictive"}:
+    if stage in {"analyze", "predictive", "diagnostics", "health"}:
         if not output.is_dir() or not checkpoint_manifest_path.is_file():
             raise FileNotFoundError("Cannot analyze: sampler checkpoint manifest is missing.")
     else:
@@ -595,7 +595,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         },
         "outputs": {},
     }
-    if stage in {"analyze", "predictive"}:
+    if stage in {"analyze", "predictive", "diagnostics", "health"}:
         previous_manifest = json.loads(checkpoint_manifest_path.read_text(encoding="utf-8"))
         if previous_manifest.get("run_status") != "sampling_complete":
             raise RuntimeError(
@@ -633,7 +633,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
                                 media_prior_type="roi")
     model_input = build_meridian_input(data, builder)
 
-    if stage in {"analyze", "predictive"}:
+    if stage in {"analyze", "predictive", "diagnostics", "health"}:
         mmm = model_module.Meridian(
             input_data=model_input, model_spec=model_spec, inference_data=inference_data
         )
@@ -707,6 +707,34 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
     if stage == "predictive":
         health = {"status": "unavailable", "reason": "Native ModelReviewer is isolated from predictive analysis."}
         convergence = {"status": "unavailable", "reason": "Numeric sampler diagnostics are isolated from predictive analysis."}
+    elif stage == "diagnostics":
+        health = {"status": "unavailable", "reason": "Native ModelReviewer is isolated from numeric sampler diagnostics."}
+        convergence, convergence_rows = _convergence(inference_data)
+        _write_json(output / "convergence_diagnostics.json", convergence)
+        _write_json(output / "geo_convergence_diagnostics.json", convergence)
+        if not convergence_rows.empty:
+            convergence_rows.to_csv(output / "convergence_parameter_diagnostics.csv", index=False)
+            convergence_rows.to_csv(output / "geo_convergence_parameter_diagnostics.csv", index=False)
+        manifest["run_status"] = "numeric_diagnostics_completed"
+        manifest["numeric_convergence"] = convergence
+        manifest["outputs"] = {
+            p.name: str(p) for p in sorted(output.iterdir())
+            if p.is_file() and p.name not in {"run_manifest.json", "geo_validation_manifest.json"}
+        }
+        _write_manifest(output, manifest)
+        return {"run_status": "numeric_diagnostics_completed", "numeric_convergence": convergence}
+    elif stage == "health":
+        health = _health(reviewer, mmm, output)
+        _write_json(output / "model_health.json", health)
+        _write_json(output / "geo_model_health.json", health)
+        manifest["run_status"] = "native_health_completed"
+        manifest["model_health"] = health
+        manifest["outputs"] = {
+            p.name: str(p) for p in sorted(output.iterdir())
+            if p.is_file() and p.name not in {"run_manifest.json", "geo_validation_manifest.json"}
+        }
+        _write_manifest(output, manifest)
+        return {"run_status": "native_health_completed", "model_health": health}
     else:
         health = _health(reviewer, mmm, output)
         _write_json(output / "model_health.json", health)
@@ -801,8 +829,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-root", type=Path, default=Path("artifacts/geo_validation"))
     parser.add_argument("--profile", choices=sorted(PROFILES), default="standard")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    parser.add_argument("--stage", choices=("all", "fit", "analyze", "predictive"), default="all",
-                        help="fit exports a reusable posterior checkpoint; analyze reloads it; predictive skips reviewer diagnostics.")
+    parser.add_argument("--stage", choices=("all", "fit", "analyze", "predictive", "diagnostics", "health"), default="all",
+                        help="fit exports a posterior; analyze runs all checks; other stages resume selected checks.")
     parser.add_argument("--force-data", action="store_true")
     return parser
 
