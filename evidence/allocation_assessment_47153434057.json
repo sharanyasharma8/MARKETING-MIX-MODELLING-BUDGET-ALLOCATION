@@ -121,8 +121,8 @@
         "per_geo_metrics": "Included in geo-validation-predictive artifact; 8/8 heldout geographies have negative R-squared and heldout wMAPE range 0.240605-0.416194."
       },
       "native_health": {
-        "workflow_run_id": 47317948464,
-        "artifact_id": 15832427049,
+        "workflow_run_id": 47319953520,
+        "artifact_id": 15833415826,
         "overall_status": "Status.PASS",
         "health_score": 98.74792115220905,
         "checks_status": {
@@ -136,12 +136,47 @@
           "PotentialBiasCheckResult": "PASS"
         },
         "calibration_claimed": false,
-        "note": "Native reviewer output was produced and uploaded; the CLI process subsequently exited non-zero while printing a stage summary. This does not invalidate the uploaded health artifact."
+        "note": "Native reviewer report and health card generated from the saved standard posterior; PASS does not override the independent geographic predictive or numeric convergence findings."
       },
       "numeric_convergence": {
-        "status": "pending_independent_arviz_artifact",
-        "workflow_run_id": 47318903479,
-        "note": "A standalone ArviZ 0.19.0 script reads the saved posterior without Meridian/TensorFlow. Do not infer diagnostics from the mocked CI."
+        "status": "partially_available",
+        "workflow_run_id": 47319953520,
+        "artifact_id": 15831494621,
+        "artifact_name": "geo-validation-diagnostics-d45b80651fa2c68b8b2dcef4c7887ccad89a3542",
+        "arviz_version": "0.19.0",
+        "method": "rank-normalized R-hat, bulk ESS and mean MCSE computed per scalar posterior parameter",
+        "posterior_variable_count": 25,
+        "scalar_parameter_count": 756,
+        "rhat_defined_count": 749,
+        "rhat_undefined_count": 7,
+        "rhat_median": 1.0052154270620273,
+        "rhat_p95": 1.029943434633761,
+        "rhat_max": 1.035376456225257,
+        "rhat_gt_1_01_count": 323,
+        "rhat_gt_1_05_count": 0,
+        "bulk_ess_min": 66.37393078891755,
+        "bulk_ess_median": 861.0417281442242,
+        "bulk_ess_lt_100_count": 308,
+        "bulk_ess_lt_200_count": 312,
+        "bulk_ess_lt_400_count": 338,
+        "mcse_mean_median": 0.012003785421410073,
+        "mcse_mean_p95": 0.02422572765008615,
+        "mcse_mean_max": 0.08287263244698773,
+        "divergence_count": 30,
+        "divergence_draws": 4000,
+        "divergence_fraction": 0.0075,
+        "rhat_undefined_parameters": [
+          "slope_m[Channel0]",
+          "slope_m[Channel1]",
+          "slope_m[Channel2]",
+          "slope_m[Channel3]",
+          "slope_m[Channel4]",
+          "slope_om[Organic_channel0]",
+          "tau_g[Geo10]"
+        ],
+        "interpretation": "Numerics are available for 749/756 scalar parameters. R-hat exceeds 1.01 for 323/749 defined parameters, bulk ESS is below 400 for 338/756 parameters, and 30/4,000 draws diverged. These results warrant convergence caution despite the separate native ModelReviewer ConvergenceCheckResult PASS.",
+        "sampler_source_revision": "971beb1a925efcafde54375e9577ce25c1e988f7",
+        "sampler_panel_sha256": "3c89719240dfac038d58664285ffd68affbcaadef07f9d4c02c8dc485b007709"
       }
     },
     "optimizer": {
@@ -464,5 +499,11 @@
     "Spend support is an aggregate weekly historical screen and does not prove counterfactual causal identification.",
     "Scenarios are feasibility checks only and contain no predicted returns.",
     "A lack of automated warnings is not model validation, business approval or a recommendation to invest."
-  ]
+  ],
+  "geographic_generalization_conclusion": {
+    "status": "material_geographic_generalization_gap",
+    "evidence": "The eight held-out geographies all have negative geo-level R-squared, with national held-out R-squared -2.661479 and national held-out wMAPE 20.46%.",
+    "interpretation": "Do not treat the current allocation as robust to geographic holdout. This is one deterministic holdout on simulated geographies, not a real-market transportability or causal-validity demonstration.",
+    "approval_effect": "Allocation assessment remains review_required; no approval is claimed."
+  }
 }
