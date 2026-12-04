@@ -133,7 +133,7 @@ def _sha256(path: Path) -> str:
 def _git_blob_sha1(path: Path) -> str:
     """Return Git's blob SHA-1 for the exact raw file bytes."""
     content = path.read_bytes()
-    header = f"blob {len(content)}\\0".encode("ascii")
+    header = f"blob {len(content)}\0".encode("ascii")
     return hashlib.sha1(header + content).hexdigest()
 
 
