@@ -537,7 +537,7 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
         f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`; run-scoped listing ID/SHA-256: `{review['provenance']['run_artifact_listing_id']}` / `{review['provenance']['run_artifact_listing_sha256']}`.",
         f"- Artifact/run association: **{review['provenance']['artifact_run_association_status']}**. {review['provenance']['artifact_run_association_note']}",
         f"- Task run-reference discrepancy: **{review['provenance']['task_run_reference_status']}**. {review['provenance']['task_run_reference_note']}",
-        f"- Original model commit and workflow head: `{review['provenance']['original_model_commit']}` / `{review['provenance']['workflow_head_sha']}` ({review['provenance']['workflow_branch']}).,
+        f"- Original model commit and workflow head: `{review['provenance']['original_model_commit']}` / `{review['provenance']['workflow_head_sha']}` ({review['provenance']['workflow_branch']}).",
         f"- Meridian: {review['provenance']['meridian_version']}, standard profile, {review['provenance']['chains']} chains × {review['provenance']['kept_draws_per_chain']} kept draws.",
         f"- Training: {review['provenance']['training_start']} through {review['provenance']['training_end']}; holdout: {review['provenance']['holdout_start']} through {review['provenance']['holdout_end']}.",
         "- No model refit, posterior resampling, holdout modification or estimator change was performed.",
