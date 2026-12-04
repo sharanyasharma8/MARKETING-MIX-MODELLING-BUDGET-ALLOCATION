@@ -137,7 +137,10 @@ def test_strongly_correlated_but_nonidentical_channels_are_reviewed(tmp_path):
         & (matrices.channel == "Channel0")
     ]
     correlation = float(pair.Channel1.iloc[0])
-    assert 0.80 <= correlation < 1.0
+    assert correlation > 0.90
+    channels = pd.read_csv(tmp_path / "channel_identifiability.csv").set_index("channel")
+    assert channels.loc["Channel0", "impressions_two_way_fe_vif"] > 5.0
+    assert "near_collinear_with_another_channel" in channels.loc["Channel0", "support_flags"]
 
 def test_high_zero_exposure_is_flagged(tmp_path):
     panel = make_panel(sparse=2)
@@ -197,7 +200,14 @@ def test_missing_geography_or_time_is_rejected(tmp_path):
     panel = make_panel()
     manifest = make_manifest(panel)
     panel.loc[0, "geo"] = None
-    result = run_identifiability_assessment(panel, manifest, tmp_path)
+    result = run_identifiability_assessment(panel, manifest, tmp_path / "geo")
+    assert result["status"] == "blocked_invalid_panel"
+
+    missing_time = make_panel()
+    missing_time.loc[0, TIME_COLUMN] = pd.NaT
+    result = run_identifiability_assessment(
+        missing_time, make_manifest(missing_time), tmp_path / "time"
+    )
     assert result["status"] == "blocked_invalid_panel"
 
 
