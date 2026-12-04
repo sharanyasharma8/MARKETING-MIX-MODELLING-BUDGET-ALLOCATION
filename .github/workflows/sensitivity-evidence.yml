@@ -17,7 +17,8 @@ on:
 # Version 3 is the recovered shared lane after the stale Run #21 group and
 # the duplicate workflow-only primary smoke trigger were retired.
 # The primary Meridian workflow uses this exact same key. One explicitly marked
-# main push can replace the obsolete pre-scalar-fix matrix; all ordinary pushes
+# main push can replace the obsolete pre-scalar-fix matrix or recover an Actions
+# fit job that remained active beyond its six-hour job timeout; all ordinary pushes
 # and manual dispatches retain non-cancelling serialization.
 concurrency:
   group: account3-standard-evidence-refs/heads/main-v3
