@@ -4,18 +4,28 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from mmm_decision_lab.config import (
-    CHANNELS, GEO_COLUMN, MEDIA_COLUMNS, REQUIRED_COLUMNS, SOURCE_COMMIT,
-    SOURCE_GIT_BLOB_SHA1, SPEND_COLUMNS, TIME_COLUMN,
+    CHANNELS,
+    GEO_COLUMN,
+    MEDIA_COLUMNS,
+    REQUIRED_COLUMNS,
+    SOURCE_COMMIT,
+    SOURCE_GIT_BLOB_SHA1,
+    SPEND_COLUMNS,
+    TIME_COLUMN,
 )
-from mmm_decision_lab.provenance import PRIMARY_MODEL_REFERENCE, canonical_panel_provenance
+from mmm_decision_lab.provenance import (
+    PRIMARY_MODEL_REFERENCE,
+    canonical_panel_provenance,
+)
 
 SCHEMA_VERSION = "mmm-channel-identifiability.v1"
 
