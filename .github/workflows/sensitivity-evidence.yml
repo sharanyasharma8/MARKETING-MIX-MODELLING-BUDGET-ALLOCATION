@@ -14,13 +14,12 @@ on:
       - ".github/workflows/sensitivity-evidence.yml"
   workflow_dispatch:
 
-# Keep the primary model fit and sensitivity matrix on one shared execution lane.
-# A single, explicitly marked recovery push may reclaim a stale lock after the
-# current matrix's fit steps are terminal-cancelled. Ordinary pushes and manual
-# dispatches never cancel an active standard MCMC run.
+# Version 2 retires the stale concurrency group held by the terminal-cancelled
+# Run #21 wrapper. The primary Meridian workflow uses this exact same new key.
+# Normal runs remain serialized and are never auto-cancelled.
 concurrency:
-  group: account3-standard-evidence-refs/heads/main
-  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[reclaim-stale-lock]') }}
+  group: account3-standard-evidence-refs/heads/main-v2
+  cancel-in-progress: false
 
 permissions:
   contents: read
