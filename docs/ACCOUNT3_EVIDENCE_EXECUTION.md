@@ -1,9 +1,10 @@
 # Account 3 evidence execution workflow
 
 The workflow `.github/workflows/account3-evidence.yml` executes the sensitivity
-and falsification APIs on the pinned Google Meridian panel. It starts on pushes to
-`account-3/falsification-checks` when Account 3 implementation, runner, documentation
-or workflow files change.
+and falsification APIs on the pinned Google Meridian panel. Automatic pushes are
+restricted to `main` and to changes in the sensitivity/falsification implementation
+or scenario runner. Workflow-file-only edits do not launch another expensive matrix.
+Manual dispatch is permitted only from `main`; a validation job rejects other refs.
 
 ## Runs
 
@@ -138,13 +139,20 @@ prove or disprove causal validity.
 
 ## Workflow-level concurrency
 
-The evidence workflow uses the branch-specific concurrency group
-`account3-standard-evidence-${github.ref}` with
-`cancel-in-progress: false`. This permits one active seven-scenario matrix and
-one newest pending run; a branch update does not kill a standard MCMC fit already
-in progress. Changes to the workflow definition itself should be validated through
-`workflow_dispatch` after merge, rather than automatically launching an additional
-seven-fit matrix on the same commit.
+The evidence workflow uses the single repository-wide concurrency group
+`account3-standard-evidence-refs/heads/main` with
+`cancel-in-progress: false`. All future push-triggered and manually dispatched
+matrices share this group, regardless of ref. Automatic push triggers are limited
+to `main`; the workflow validates that manual dispatch also targets `main`.
+This prevents separate feature branches from starting competing seven-fit matrices.
+A newer run may occupy GitHub's single pending slot, so check the Actions queue before
+dispatching again. Never use a second dispatch as a retry while a matrix is active.
+
+Runs that were already queued or in progress under the former branch-specific
+groups retain those original concurrency groups. The new setting cannot retroactively
+serialize or cancel them. Allow existing fits to reach terminal states, preserve their
+artifacts, and avoid launching additional feature-branch runs. Once those legacy runs
+finish, use only the authoritative `main` workflow for further standard evidence.
 
 
 ## Memory profile update
