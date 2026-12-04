@@ -43,7 +43,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mmm-post-fit-review-\${{ github.ref }}
+  group: mmm-post-fit-review-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -52,13 +52,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      MODEL_RUN_ID: \${{ inputs.model_run_id || '47153434057' }}
-      ACCOUNT3_SENSITIVITY_RUN_ID: \${{ inputs.account3_sensitivity_run_id || '47311345580' }}
-      ACCOUNT3_FALSIFICATION_RUN_ID: \${{ inputs.account3_falsification_run_id || '47335448000' }}
-      GEO_PREDICTIVE_RUN_ID: \${{ inputs.geo_predictive_run_id || '47321619817' }}
-      GEO_HEALTH_RUN_ID: \${{ inputs.geo_health_run_id || '47320126129' }}
-      GEO_DIAGNOSTICS_RUN_ID: \${{ inputs.geo_diagnostics_run_id || '47320126129' }}
-      IDENTIFIABILITY_RUN_ID: \${{ inputs.identifiability_run_id || '47328402592' }}
+      MODEL_RUN_ID: ${{ inputs.model_run_id || '47153434057' }}
+      ACCOUNT3_SENSITIVITY_RUN_ID: ${{ inputs.account3_sensitivity_run_id || '47311345580' }}
+      ACCOUNT3_FALSIFICATION_RUN_ID: ${{ inputs.account3_falsification_run_id || '47335448000' }}
+      GEO_PREDICTIVE_RUN_ID: ${{ inputs.geo_predictive_run_id || '47321619817' }}
+      GEO_HEALTH_RUN_ID: ${{ inputs.geo_health_run_id || '47320126129' }}
+      GEO_DIAGNOSTICS_RUN_ID: ${{ inputs.geo_diagnostics_run_id || '47320126129' }}
+      IDENTIFIABILITY_RUN_ID: ${{ inputs.identifiability_run_id || '47328402592' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -75,10 +75,10 @@ jobs:
       - name: Download standard primary Meridian artifact
         uses: actions/download-artifact@v4
         with:
-          name: meridian-model-\${{ env.MODEL_RUN_ID }}
-          repository: \${{ github.repository }}
-          run-id: \${{ env.MODEL_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          name: meridian-model-${{ env.MODEL_RUN_ID }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.MODEL_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/model
 
       - name: Download all saved Account 3 scenario-start records
@@ -86,54 +86,54 @@ jobs:
         with:
           pattern: account3-sensitivity-started-*
           merge-multiple: false
-          repository: \${{ github.repository }}
-          run-id: \${{ env.ACCOUNT3_SENSITIVITY_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.ACCOUNT3_SENSITIVITY_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/sensitivity
 
       - name: Download Account 3 falsification result
         uses: actions/download-artifact@v4
         with:
           name: account3-falsification
-          repository: \${{ github.repository }}
-          run-id: \${{ env.ACCOUNT3_FALSIFICATION_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.ACCOUNT3_FALSIFICATION_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/falsification
 
       - name: Download geographic predictive assessment
         uses: actions/download-artifact@v4
         with:
           name: geo-validation-predictive-e4087739b91f564f820a869d274f6c4f8f5625c0
-          repository: \${{ github.repository }}
-          run-id: \${{ env.GEO_PREDICTIVE_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.GEO_PREDICTIVE_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/geo-predictive
 
       - name: Download geographic native-health evidence
         uses: actions/download-artifact@v4
         with:
           name: geo-validation-health-7fa2b1e68a878eae8fc335b75c1d259334a8cf01
-          repository: \${{ github.repository }}
-          run-id: \${{ env.GEO_HEALTH_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.GEO_HEALTH_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/geo-health
 
       - name: Download geographic convergence evidence
         uses: actions/download-artifact@v4
         with:
           name: geo-validation-diagnostics-7fa2b1e68a878eae8fc335b75c1d259334a8cf01
-          repository: \${{ github.repository }}
-          run-id: \${{ env.GEO_DIAGNOSTICS_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.GEO_DIAGNOSTICS_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/geo-diagnostics
 
       - name: Download identifiability assessment
         uses: actions/download-artifact@v4
         with:
           name: mmm-decision-lab-evidence-py3.12
-          repository: \${{ github.repository }}
-          run-id: \${{ env.IDENTIFIABILITY_RUN_ID }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ env.IDENTIFIABILITY_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/identifiability
 
       - name: Download and verify the pinned historical panel
@@ -241,7 +241,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mmm-final-review-\${{ github.run_id }}
+          name: mmm-final-review-${{ github.run_id }}
           path: |
             artifacts/final_review/
             artifacts/prepared/
