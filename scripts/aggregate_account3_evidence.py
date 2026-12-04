@@ -32,6 +32,8 @@ from mmm_decision_lab.sensitivity import (
 )
 
 PUBLIC_STATUSES = ("COMPLETE", "PARTIAL", "FAILED", "NOT_RUN")
+EXPECTED_SPEND_CONSTRAINT_RELATIVE = 0.30
+EXPECTED_GEO_IDS = sorted(f"Geo{index}" for index in range(EXPECTED_GEOS))
 EXPECTED_SAMPLING = {
     "chains": 4,
     "adapt": 1000,
@@ -252,6 +254,14 @@ def _validate_complete_scenario(
         or scenario_manifest.get("holdout_weeks") != holdout_weeks
     ):
         errors.append("Scenario holdout length does not match the requested holdout.")
+    try:
+        budget_constraint = float(run_manifest.get("spend_constraint_relative"))
+    except (TypeError, ValueError):
+        budget_constraint = float("nan")
+    if not np.isclose(
+        budget_constraint, EXPECTED_SPEND_CONSTRAINT_RELATIVE, rtol=0.0, atol=1e-12
+    ):
+        errors.append("Scenario run does not use the common 30% spend constraint.")
     if run_manifest.get("selected_scenarios") != [scenario_id]:
         errors.append("The run manifest does not identify exactly this one-factor scenario.")
 
@@ -284,6 +294,16 @@ def _validate_complete_scenario(
         errors.append("Run manifest analysis-code commit does not match the execution record.")
     if scenario_manifest.get("analysis_code_commit") != commit:
         errors.append("Scenario manifest analysis-code commit does not match the execution record.")
+    if str(scenario_manifest.get("workflow_run_id")) != str(run_id):
+        errors.append("Scenario manifest and execution record have different workflow run IDs.")
+    if scenario_manifest.get("run_id") != run_id or scenario_manifest.get("commit") != commit:
+        errors.append("Scenario manifest run identity does not match the execution record.")
+
+    primary_comparison = run_manifest.get("primary_model_comparison")
+    if not isinstance(primary_comparison, dict) or primary_comparison.get("status") not in {
+        "matched", "warning_primary_hash_unavailable"
+    }:
+        errors.append("Primary standard-run lineage comparison is missing or blocked.")
 
     provenance = run_manifest.get("panel_provenance")
     execution_provenance = execution.get("panel_provenance")
@@ -294,9 +314,15 @@ def _validate_complete_scenario(
     panel_hash = provenance.get("canonical_panel_sha256")
     if not isinstance(panel_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", panel_hash):
         errors.append("Canonical panel SHA-256 is missing or malformed.")
+    provenance_fields = (
+        "canonical_panel_sha256", "source_commit", "source_git_blob_sha1", "row_count",
+        "geography_count", "geography_ids", "week_count", "panel_start", "panel_end",
+    )
     for other in (execution_provenance, scenario_provenance):
-        if not isinstance(other, dict) or other.get("canonical_panel_sha256") != panel_hash:
-            errors.append("Scenario, execution and run manifests do not share one panel fingerprint.")
+        if not isinstance(other, dict) or any(
+            other.get(field) != provenance.get(field) for field in provenance_fields
+        ):
+            errors.append("Scenario, execution and run manifests do not share identical panel provenance.")
             break
     if execution.get("panel_sha256") != panel_hash or run_manifest.get("panel_sha256") != panel_hash:
         errors.append("Top-level panel hash does not match canonical panel provenance.")
@@ -310,8 +336,8 @@ def _validate_complete_scenario(
         errors.append("Panel geography count does not match the pinned 40-geography panel.")
     if provenance.get("week_count") != EXPECTED_WEEKS:
         errors.append("Panel week count does not match the pinned 156-week panel.")
-    if len(provenance.get("geography_ids") or []) != EXPECTED_GEOS:
-        errors.append("Panel geography IDs are missing or incomplete.")
+    if provenance.get("geography_ids") != EXPECTED_GEO_IDS:
+        errors.append("Panel geography IDs do not match the pinned 40-geography panel.")
     for key in ("training_end", "holdout_start", "holdout_end"):
         if not run_manifest.get(key) or scenario_manifest.get(key) != run_manifest.get(key):
             errors.append(f"Scenario and run manifest {key} boundaries do not match.")
@@ -325,9 +351,19 @@ def _validate_complete_scenario(
     if not isinstance(convergence, dict):
         errors.append("Convergence diagnostics are missing.")
         convergence = {}
-    if convergence.get("max_rhat") is None or convergence.get("divergences") is None:
-        errors.append("R-hat or divergence evidence is missing.")
-    if convergence.get("bulk_ess_status") != "assessed" or convergence.get("bulk_ess_min") is None:
+    try:
+        max_rhat = float(convergence.get("max_rhat"))
+        min_bulk_ess = float(convergence.get("bulk_ess_min"))
+        divergences = int(convergence.get("divergences"))
+        diagnostics_finite = (
+            np.isfinite(max_rhat) and np.isfinite(min_bulk_ess)
+            and max_rhat > 0 and min_bulk_ess > 0 and divergences >= 0
+        )
+    except (TypeError, ValueError):
+        diagnostics_finite = False
+    if not diagnostics_finite:
+        errors.append("R-hat, bulk ESS or divergence evidence is missing or invalid.")
+    if convergence.get("bulk_ess_status") != "assessed":
         errors.append("ArviZ bulk effective sample size was not assessed.")
     if scenario_manifest.get("errors"):
         errors.extend(str(value) for value in scenario_manifest["errors"])
@@ -503,6 +539,16 @@ def main() -> int:
             report_manifest["prior"] = asdict(spec.prior)
         if not report_manifest.get("errors"):
             report_manifest["errors"] = reasons
+        report_manifest["aggregation_status"] = status
+        if status != "COMPLETE":
+            report_manifest["decision_evidence_eligible"] = False
+        scenario_manifest_path = scenario_output / "scenario_manifest.json"
+        if scenario_manifest_path.exists():
+            shutil.copy2(
+                scenario_manifest_path,
+                scenario_output / "scenario_model_manifest.json",
+            )
+        _write_json(scenario_manifest_path, report_manifest)
         _write_json(
             scenario_output / "scenario_validation.json",
             {"scenario_id": scenario_id, "status": status, "reasons": reasons},
@@ -536,6 +582,9 @@ def main() -> int:
             "started_at": (execution or {}).get("started_at"),
             "updated_at": (execution or {}).get("updated_at"),
             "sampling_settings": (execution or {}).get("sampling_profile", source_manifest.get("sampling_settings")),
+            "spend_constraint_relative": (
+                run_manifest.get("spend_constraint_relative") if isinstance(run_manifest, dict) else None
+            ),
             "reason": "; ".join(reasons) if reasons else None,
         }
         status_records.append(status_record)
@@ -558,6 +607,7 @@ def main() -> int:
             item.get("training_end"),
             item.get("holdout_start"),
             item.get("holdout_end"),
+            item.get("spend_constraint_relative"),
             json.dumps(item.get("sampling_settings"), sort_keys=True),
         )
         for item in run_manifests

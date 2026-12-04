@@ -9,8 +9,6 @@ on:
       - "src/mmm_decision_lab/falsification.py"
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
-      - "scripts/aggregate_account3_evidence.py"
-      - "tests/test_account3_aggregation.py"
   workflow_dispatch:
 
 # Keep one full seven-scenario MCMC matrix active for this branch. New pushes

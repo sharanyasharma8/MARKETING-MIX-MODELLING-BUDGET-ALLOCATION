@@ -135,3 +135,10 @@ def test_empty_evidence_produces_explicit_not_run_statuses_and_report(
     assert "not_run" in report
     assert (output / "scenario_failure_register.json").exists()
     assert (output / "scenario_execution_log.json").exists()
+    for scenario in build_sensitivity_matrix():
+        scenario_manifest = json.loads(
+            (output / "scenarios" / scenario.scenario_id / "scenario_manifest.json").read_text()
+        )
+        assert scenario_manifest["scenario_id"] == scenario.scenario_id
+        assert scenario_manifest["aggregation_status"] == "NOT_RUN"
+        assert scenario_manifest["decision_evidence_eligible"] is False
