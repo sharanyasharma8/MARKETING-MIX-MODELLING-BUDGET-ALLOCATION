@@ -170,3 +170,41 @@ def test_prepare_review_inputs_rejects_diagnostics_posterior_mismatch(tmp_path: 
             falsification_source=falsification,
             output_root=tmp_path / "prepared",
         )
+
+def test_prepare_review_inputs_preserves_missing_falsification_as_unavailable(tmp_path: Path) -> None:
+    model = tmp_path / "model-source" / "meridian-standard"
+    _write_json(model / "run_manifest.json", {"meridian": {"profile": "standard"}})
+    (model / "model_health.json").write_text("{}")
+
+    predictive = tmp_path / "geo-predictive"
+    health = tmp_path / "geo-health"
+    diagnostics = tmp_path / "geo-diagnostics"
+    _seed_geo_source(predictive, kind="predictive")
+    _seed_geo_source(health, kind="health")
+    _seed_geo_source(diagnostics, kind="diagnostics")
+
+    identifiability = tmp_path / "identifiability" / "identifiability"
+    _write_json(
+        identifiability / "identifiability_assessment.json",
+        {"status": "review_required"},
+    )
+    # Simulate actions/download-artifact failing before it creates the path.
+    falsification = tmp_path / "falsification-not-downloaded"
+
+    result = prepare_review_inputs(
+        model_source=model.parent,
+        geo_predictive_source=predictive,
+        geo_health_source=health,
+        geo_diagnostics_source=diagnostics,
+        identifiability_source=identifiability.parent,
+        falsification_source=falsification,
+        output_root=tmp_path / "prepared",
+    )
+
+    prepared_falsification = Path(result["falsification"])
+    assert not (prepared_falsification / "falsification_results.json").exists()
+    availability = json.loads(
+        (prepared_falsification / "falsification_evidence_availability.json").read_text()
+    )
+    assert availability["status"] == "unavailable"
+    assert "did not upload falsification_results.json" in availability["reason"]
