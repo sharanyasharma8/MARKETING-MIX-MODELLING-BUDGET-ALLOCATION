@@ -7,11 +7,14 @@ constrained. The posterior file is treated as immutable input.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
 from pathlib import Path
 from typing import Any
 
+# ArviZ 0.19 expects this Matplotlib submodule to be registered on style.
+importlib.import_module("matplotlib.style.core")
 import arviz as az
 import numpy as np
 import pandas as pd
