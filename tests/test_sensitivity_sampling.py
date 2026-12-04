@@ -22,8 +22,8 @@ def test_standard_sampling_keeps_four_chains_and_standard_draw_counts() -> None:
 
 
 def test_memory_batches_do_not_reduce_requested_draw_counts() -> None:
-    assert PRIOR_SAMPLE_BATCH_SIZE == 10
-    assert POSTERIOR_RECONSTRUCTION_BATCH_SIZE == 5
+    assert PRIOR_SAMPLE_BATCH_SIZE == 5
+    assert POSTERIOR_RECONSTRUCTION_BATCH_SIZE == 1
     assert POSTERIOR_PARALLEL_ITERATIONS == 1
 
 
