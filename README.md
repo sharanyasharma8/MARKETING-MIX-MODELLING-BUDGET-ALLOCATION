@@ -6,17 +6,18 @@ A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** pr
 
 > **Educational portfolio project.** This repository is independent of American Express. It uses Google's simulated data, not AmEx data, marketing spend, customers, experiments or internal systems. Results are methodological demonstrations, not findings about AmEx or any real advertiser.
 
-## Role alignment
+## Skills demonstrated
 
-| Analyst, MMM Decision Sciences responsibility | Project evidence |
+| Capability | Repository evidence |
 |---|---|
-| Data preparation / feature engineering | Pinned source, Polars lazy ingestion, typed Parquet staging, DuckDB SQL data-quality gates |
-| Model development | Bayesian geo-level MMM, geometric adstock, Hill saturation, ROI prior type, controls and organic media |
-| Validation / diagnostics | Chronological holdout, transparent OLS benchmark, convergence and health checks, prior/posterior analysis |
-| Marketing effectiveness | Contribution, incremental KPI/revenue, ROI/ROAS, marginal ROI and response curves |
-| Budget allocation | Fixed-budget optimization constrained around historical channel allocations |
-| Automation / governance | CLI, run manifest, reproducible artifacts, model card, causal assumptions and CI |
-| Communication | HTML diagnostics, channel-level CSVs, JSON run evidence and decision-focused documentation |
+| Data engineering and quality | Pinned public source data, Polars lazy ingestion, typed Parquet staging and DuckDB validation |
+| Bayesian modelling | Google Meridian geo-level MMM with geometric adstock, Hill saturation, controls and ROI priors |
+| Predictive validation | Chronological holdout, transparent fixed-effects OLS benchmark, national and geographic scoring |
+| Statistical diagnostics | Posterior R-hat, effective sample size, Monte Carlo error, divergences, health checks and prior/posterior review |
+| Marketing effectiveness | Incremental contribution, ROI/ROAS, marginal ROI and response curves |
+| Experiment governance | Structured intake and relevance checks for genuine incrementality-study evidence |
+| Budget allocation | Fixed-budget optimizer, spend constraints, historical-support and allocation review |
+| Reproducibility and communication | CLI, provenance manifests, evidence artifacts, governance checks, CI and stakeholder reporting |
 
 ## Architecture
 
@@ -28,18 +29,19 @@ Pinned simulated CSV (immutable commit + Git blob verification)
 → channel spend / exposure / geo profiling and correlation diagnostics
 → chronological OLS benchmark
 → Google Meridian 2.2.2 geo-level Bayesian MMM
-→ convergence, model health and predictive diagnostics
-→ channel contribution, ROI/mROI, response curves and constrained budget optimization
-→ HTML, CSV, JSON and serialized-model artifacts
+→ posterior, predictive and model-health diagnostics
+→ contribution, ROI/mROI, response curves and constrained budget optimization
+→ independent sensitivity, falsification, geography, identifiability and experiment-evidence reviews
+→ governance, reproducible review bundle and stakeholder report
 
 Technologies have distinct responsibilities:
 - **Polars 2.2.0:** lazy, columnar CSV preparation and typed Parquet staging.
 - **DuckDB 2.0.1:** in-process SQL checks for duplicates, missingness, finite values, weekly gaps, panel balance and channel variation.
 - **Google Meridian 2.2.2:** the sole primary MMM engine.
 - **statsmodels:** transparent fixed-effects OLS benchmark.
-- **Pandas:** one explicit interoperability boundary because Meridian's DataFrame input builder and the benchmark use Pandas.
+- **Pandas:** the interoperability boundary for Meridian's DataFrame input builder and the OLS benchmark.
 
-The new Polars and DuckDB components add analytical ETL and SQL capability not present in the package manifests inspected in the other portfolio repositories. They do not add another application server or deployed database service.
+Polars and DuckDB run in-process; they do not add a hosted database or application service.
 
 ## Dataset and provenance
 
@@ -79,20 +81,19 @@ Run the complete Bayesian MMM and constrained allocation:
 
     mmm-lab run --profile standard
 
-Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling may require substantial compute and memory. Google's public getting-started example reports roughly 25 minutes on a T4 GPU for its 10-chain example; CPU execution may take longer.
+Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling is compute- and memory-intensive; runtime depends on the machine, backend and available parallelism.
 
 A smoke profile exists only for plumbing checks. Its posterior estimates are marked not decision-grade and must not be used to support channel or budget recommendations.
 
 The default optimizer preserves the historical total paid-media budget and constrains each paid channel to 70%–130% of its historical allocation. The optimization window ends before the final holdout, so the reserved evaluation period is not used to set the recommended mix. This is an explicit extrapolation guardrail, not proof that every feasible spend point is supported by data.
 
-
 ### Bayesian model workflow
 
-The separate **Meridian model fit** workflow runs a short smoke-profile posterior after changes to the model pipeline. To run the full four-chain standard profile, open GitHub Actions → Meridian model fit → Run workflow and select `standard`. The full run is compute-intensive and its health/convergence outputs must be reviewed before interpreting ROI or allocation. Workflow artifacts contain the generated HTML, CSV, JSON and serialized model files.
+The separate **Meridian model fit** workflow runs a short smoke-profile posterior after changes to the model pipeline. To run the full four-chain standard profile, open GitHub Actions → Meridian model fit → Run workflow and select `standard`. The retained primary standard fit is [workflow run 47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057), with artifact `meridian-model-47153434057` (ID `15753848694`). Always review its health, convergence and holdout diagnostics before interpreting ROI or allocation. Workflow artifacts contain generated HTML, CSV, JSON and serialized model files.
 
 ## Outputs
 
-Files are written under artifacts/ (ignored by Git):
+A normal local modelling run writes generated files under `artifacts/` (ignored by Git):
 
 - data quality report and run manifest (JSON)
 - channel spend/exposure profile, geo coverage and correlation matrices (CSV/JSON)
@@ -103,7 +104,7 @@ Files are written under artifacts/ (ignored by Git):
 - optimizer HTML report and optimized/non-optimized allocation tables
 - serialized Meridian model (binary protobuf)
 
-Correlation flags are exploratory diagnostics, not automatic channel-removal rules. No coefficients, ROAS, predictive metrics or optimal allocations are hard-coded. They are generated by the pipeline and saved as run artifacts. The CI workflow uploads fast validation and benchmark evidence as a downloadable workflow artifact; it does not execute MCMC.
+Correlation flags are exploratory diagnostics, not automatic channel-removal rules. Model fitting does not hard-code coefficients, ROAS, predictive metrics or optimal allocations. A run writes generated outputs under `artifacts/`; selected, provenance-labelled independent-review snapshots are committed under `reports/` and `evidence/` so they can be inspected without downloading a binary model. CI uploads validation, baseline and training-period identifiability outputs; it does not execute Meridian MCMC.
 
 ## Independent channel identifiability
 
@@ -111,12 +112,58 @@ The dedicated channel-design review checks training-period variation, channel co
 
 Reproduce the pinned standard-run assessment after data validation:
 
-    python -m mmm_decision_lab.identifiability \\
+    python -m mmm_decision_lab.identifiability \
       --manifest reports/identifiability/input/meridian_run_manifest.json \\
       --response-curves reports/identifiability/input/response_curve_spend_range.csv \\
       --output artifacts/identifiability
 
 The committed run manifest and response-curve spend-axis projection are linked to Meridian workflow run `47153434057` and its retained artifact digest. See [identifiability review methodology and JSON/CSV contract](docs/IDENTIFIABILITY_REVIEW.md). The output contract includes `identifiability_assessment.json`, `channel_identifiability.csv`, `channel_correlation_matrix.csv`, `media_design_diagnostics.csv`, and `identifiability_report.md`.
+
+## Independent review of the primary standard fit
+
+The retained primary fit is [Meridian workflow run 47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057), branch `account-2/meridian-runtime`, model/workflow commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its artifact is `meridian-model-47153434057`, ID `15753848694`, SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`. The run-scoped GitHub artifact listing confirms this exact ID and checksum.
+
+The independent predictive and posterior review is documented in [docs/MODEL_DIAGNOSTIC_REVIEW.md](docs/MODEL_DIAGNOSTIC_REVIEW.md), with machine-readable and tabular evidence under [reports/](reports/).
+
+| Metric | National train | National temporal holdout (13 weeks) | Geo-week temporal holdout (520 cells) |
+|---|---:|---:|---:|
+| R² | 0.931 | **-4.875** | 0.691 |
+| MAPE | 1.44% | 11.11% | 33.37% |
+| wMAPE | 1.43% | 10.91% | 22.88% |
+
+The model overpredicts 12 of 13 national holdout weeks, with mean bias of **+10.67%**; the bias component accounts for 81.26% of national squared error. National and geo-week R² use different aggregation levels and variance denominators, so they must not be interpreted as the same score at two resolutions. The artifact does not export Meridian's geo-by-week posterior means; attribution of national errors to individual geographies is therefore `NOT_ASSESSED`.
+
+Sampler diagnostics also require caution: 288 of 749 defined scalar R-hat values exceed 1.01, two are at or above 1.05, and 62 of 4,000 retained draws are divergent (1.55%). Seven undefined R-hat values correspond to zero-variance parameters and are not treated as convergence passes. Meridian's native health card reports `PASS`, but goodness-of-fit is `REVIEW`; the native PASS is not proof of excellent convergence or model approval.
+
+All five paid-channel posterior 90% intervals overlap for ROI, mROI and contribution share. Their point-estimate rankings are not meaningfully distinguishable. Baseline posterior intervals do not quantify optimized-allocation uncertainty. The independent review therefore remains **BLOCKED for campaign use**; no allocation recommendation or campaign approval is granted.
+
+**Run-reference correction:** artifact `15753848694` belongs to workflow run `47153434057`. The task brief also named run `47153400053`, which lists a different artifact ID (`15751398903`) with a different checksum. The independent review records this as a task-reference discrepancy and uses the verified artifact-to-run association.
+
+## Separate geographic generalisation and allocation review
+
+The project also ran a distinct 32/8 geography holdout with seed 2026 over the full 156-week panel. This is a separate validation experiment; it does not replace the primary model's 13-week temporal holdout. See [docs/GEO_VALIDATION.md](docs/GEO_VALIDATION.md) and [docs/ALLOCATION_EVIDENCE_REVIEW.md](docs/ALLOCATION_EVIDENCE_REVIEW.md).
+
+- Held-out geography performance: geo-level R² **0.551**, MAPE **44.15%**, wMAPE **30.43%**.
+- National aggregation for the same held-out geographies: R² **-2.661**, MAPE **22.23%**, wMAPE **20.46%**.
+- All 8 held-out geographies have negative R²; per-geography wMAPE ranges from 24.06% to 41.62%.
+- The separate model's native health result is `Status.PASS`, while its goodness-of-fit check is `REVIEW`. Numeric diagnostics show max R-hat 1.0354, 323/749 defined parameters above 1.01, 338/756 bulk-ESS values below 400 and 30 divergences in 4,000 retained draws (0.75%). No experimental calibration is claimed.
+- The allocation audit remains `review_required` with 10 uncertainty-width warnings. It is not a recommendation or approval for a live budget change.
+
+These results demonstrate that successful execution and a native health PASS do not establish geographic transportability, causal validity or campaign readiness.
+
+## Independent analytical workstreams
+
+These are distinct diagnostics with different scopes; the presence of a module or report does not itself mean the evidence passed:
+
+The seven-scenario standard-profile Meridian sensitivity matrix is still an execution dependency. Do not report channel-rank stability or sensitivity approval until all seven scenario manifests are `COMPLETE`, lineage-compatible and decision-evidence eligible. Started-only, interrupted, partial or failed attempts are not sensitivity results. See [docs/ACCOUNT3_EVIDENCE_EXECUTION.md](docs/ACCOUNT3_EVIDENCE_EXECUTION.md) for the execution and recovery contract.
+
+- **Channel design / identifiability:** [methodology](docs/IDENTIFIABILITY_REVIEW.md) and committed training-period inputs under `reports/identifiability/input/`.
+- **Geographic generalisation:** [geographic holdout methodology](docs/GEO_VALIDATION.md), a separate 32/8 geography split that does not replace the primary chronological holdout.
+- **Specification robustness:** [one-factor-at-a-time sensitivity review](docs/SENSITIVITY_ANALYSIS.md); read scenario completion and eligibility from each run manifest.
+- **Causal falsification:** [future-media lead and circular-shift tests](docs/FALSIFICATION_TESTS.md); warning signals are not proof of causality or reverse causality.
+- **Experiment evidence:** [experiment intake and prior-calibration contract](docs/EXPERIMENT_CALIBRATION.md); no genuine randomized experiment results are currently supplied.
+- **Budget allocation review:** [allocation audit](docs/ALLOCATION_REVIEW.md) and [standard-run evidence review](docs/ALLOCATION_EVIDENCE_REVIEW.md); findings are not an approved business recommendation.
+- **Integrated governance and reporting:** [model governance](docs/MODEL_GOVERNANCE.md), [stakeholder report](docs/STAKEHOLDER_REPORT.md) and [reproducible runbook](docs/REPRODUCIBLE_RUNBOOK.md).
 
 ## Research basis
 
@@ -139,10 +186,11 @@ This is an educational implementation, not a production decision system, formal 
     ruff check .
     pytest -q
 
-GitHub Actions runs lint and automated tests on Python 3.11 and 3.12, then checks the pinned panel with Polars and DuckDB and executes the real chronological OLS benchmark. The artifacts are uploaded for inspection. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that the full Bayesian model has completed or converged.
+GitHub Actions runs Ruff and the full core pytest suite on Python 3.11 and 3.12, validates the pinned panel with Polars and DuckDB, executes the chronological OLS benchmark and runs the training-period-only channel-identifiability assessment. Core CI installs `.[dev]`, not the optional `[mmm]` extra, so the Meridian API adapter test is skipped when Google Meridian is not installed. To run the optional Meridian adapter tests locally, install `.[mmm,dev]`. Generated evidence is uploaded as a workflow artifact. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that a new Bayesian fit has completed or converged.
 
 ## Documentation
 
+### Core technical documentation
 - [Architecture](docs/ARCHITECTURE.md)
 - [Methodology](docs/METHODOLOGY.md)
 - [Causal assumptions and limitations](docs/CAUSAL_ASSUMPTIONS.md)
@@ -151,10 +199,26 @@ GitHub Actions runs lint and automated tests on Python 3.11 and 3.12, then check
 - [Data dictionary](docs/DATA_DICTIONARY.md)
 - [Data provenance](docs/DATA_PROVENANCE.md)
 - [Architecture decisions](docs/DECISIONS.md)
+- [Meridian runtime and sampling](docs/MERIDIAN_RUNTIME.md)
 
-## Target role
+### Independent validation and model-risk evidence
+- [Independent Bayesian predictive and posterior review](docs/MODEL_DIAGNOSTIC_REVIEW.md)
+- [Model governance](docs/MODEL_GOVERNANCE.md)
+- [Statistical evidence review](docs/STATISTICAL_EVIDENCE_REVIEW.md)
+- [Channel identifiability](docs/IDENTIFIABILITY_REVIEW.md)
+- [Geographic holdout validation](docs/GEO_VALIDATION.md)
+- [Sensitivity and robustness](docs/SENSITIVITY_ANALYSIS.md)
+- [Causal falsification and negative controls](docs/FALSIFICATION_TESTS.md)
+- [Experiment evidence intake and calibration](docs/EXPERIMENT_CALIBRATION.md)
+- [Allocation review methodology](docs/ALLOCATION_REVIEW.md)
+- [Standard-run allocation evidence](docs/ALLOCATION_EVIDENCE_REVIEW.md)
+- [Stakeholder reporting](docs/STAKEHOLDER_REPORT.md)
+- [Reproducible post-fit review runbook](docs/REPRODUCIBLE_RUNBOOK.md)
+- [Account 3 evidence execution notes](docs/ACCOUNT3_EVIDENCE_EXECUTION.md)
 
-Built to demonstrate skills relevant to American Express — Analyst, MMM Decision Sciences, Job ID 26016954, Gurugram. The job description is public target context only; there is no affiliation, endorsement or access to AmEx internal data or systems.
+## Portfolio positioning
+
+The project demonstrates transferable skills in marketing measurement, Bayesian modelling, predictive validation, uncertainty analysis, experiment-evidence governance and budget-allocation review. It is an independent educational project using public simulated data; it is not affiliated with, endorsed by or based on any advertiser's internal systems or data.
 
 ## Governance and stakeholder report
 
@@ -163,7 +227,7 @@ After a modelling run, generate an evidence-based review and a self-contained HT
     python -m mmm_decision_lab.governance --artifacts artifacts
     python -m mmm_decision_lab.reporting --artifacts artifacts
 
-Governance writes a machine-readable assessment, a severity-based findings register and a Markdown summary. Reporting renders available evidence into HTML and explicitly labels missing results. A complete technical evidence set can become ready for independent review, but the project remains **not approved for real campaign decisions** because it uses simulated data and has no experiment-calibration evidence.
+Governance writes a machine-readable assessment, a severity-based findings register and a Markdown summary. Reporting renders available evidence into HTML and explicitly labels missing results. The experiment-intake module validates genuine incrementality-study evidence and can prepare Meridian ROI-prior calibration, but **the repository currently contains no genuine geo-lift, conversion-lift or randomized experiment results**; its evidence state is `NO_EXPERIMENTS_AVAILABLE`. A complete technical evidence set may become ready for independent review, but the project remains **not approved for real campaign decisions** because it uses simulated data and has no external experimental calibration.
 
 ## One-command integrated review
 
