@@ -6,11 +6,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mmm_decision_lab import predictive_diagnostics
 from mmm_decision_lab.predictive_diagnostics import (
+    DEFAULT_ARTIFACT_ID,
+    DEFAULT_ARTIFACT_SHA256,
+    DEFAULT_MODEL_COMMIT,
+    DEFAULT_RUN_HEAD_SHA,
+    DEFAULT_WORKFLOW_RUN_ID,
+    PRIMARY_MANIFEST_EXPECTATIONS,
+    TASK_BRIEF_WORKFLOW_RUN_ID,
     _load_accuracy_exports,
     _load_model_fit_series,
     _posterior_risk_register,
+    _primary_manifest_mismatches,
     _validate_posterior_exports,
     calculate_metrics,
     run_review,
@@ -323,10 +330,49 @@ def test_review_outputs_are_idempotent_and_include_ols_comparison(tmp_path):
     assert second["provenance"]["artifact_id"] == 2
     assert second["dispositions"]["provenance"] == "WARNING"
     assert second["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert second["dispositions"]["artifact_run_association"] == "WARNING"
+    assert second["dispositions"]["task_workflow_reference"] == "WARNING"
     assert first["provenance"]["row_count"] == 312
     assert first["provenance"]["geography_count"] == 2
     assert first["provenance"]["week_count"] is None
 
+
+
+def test_default_run_identity_does_not_pass_for_synthetic_manifest(tmp_path):
+    artifact, output = _make_artifact(tmp_path)
+
+    review = run_review(artifact, output)
+
+    assert DEFAULT_WORKFLOW_RUN_ID == 47153434057
+    assert DEFAULT_ARTIFACT_ID == 15753848694
+    assert DEFAULT_MODEL_COMMIT == "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+    assert DEFAULT_RUN_HEAD_SHA == DEFAULT_MODEL_COMMIT
+    assert DEFAULT_ARTIFACT_SHA256 == "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+    assert TASK_BRIEF_WORKFLOW_RUN_ID == 47153400053
+    assert review["provenance"]["workflow_run_id"] == DEFAULT_WORKFLOW_RUN_ID
+    assert review["provenance"]["artifact_id"] == DEFAULT_ARTIFACT_ID
+    assert review["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert review["dispositions"]["provenance"] == "WARNING"
+    assert review["dispositions"]["artifact_run_association"] == "WARNING"
+    assert "dataset_source_commit" in review["provenance"]["manifest_identity_mismatches"]
+    assert review["dispositions"]["task_workflow_reference"] == "WARNING"
+    report_text = (output / "model_diagnostics_review.md").read_text()
+    assert str(TASK_BRIEF_WORKFLOW_RUN_ID) in report_text
+    assert str(DEFAULT_WORKFLOW_RUN_ID) in report_text
+
+
+def test_canonical_primary_manifest_matches_all_reference_fields():
+    manifest = {}
+    for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
+        current = manifest
+        parts = path.split(".")
+        for part in parts[:-1]:
+            current = current.setdefault(part, {})
+        current[parts[-1]] = expected
+
+    assert _primary_manifest_mismatches(manifest) == []
+    manifest["dataset_source_commit"] = "wrong-source-commit"
+    assert _primary_manifest_mismatches(manifest) == ["dataset_source_commit"]
 
 
 def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
@@ -339,30 +385,21 @@ def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="does not cover"):
         run_review(artifact, output, panel_path)
 
-def test_artifact_run_association_passes_only_for_exact_listing_match(tmp_path, monkeypatch):
+def test_artifact_run_association_rejects_wrong_external_identity(tmp_path):
     artifact, output = _make_artifact(tmp_path)
-    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_WORKFLOW_RUN_ID", 1)
-    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_ARTIFACT_ID", 2)
-    monkeypatch.setattr(predictive_diagnostics, "RUN_LISTED_ARTIFACT_SHA256", "archive-sha256")
-
-    result = run_review(
-        artifact,
-        output,
-        workflow_run_id=1,
-        artifact_id=2,
-        artifact_sha256="archive-sha256",
-    )
-    assert result["provenance"]["artifact_run_association_status"] == "PASS"
 
     mismatch = run_review(
         artifact,
         output,
         workflow_run_id=1,
         artifact_id=3,
-        artifact_sha256="archive-sha256",
+        original_model_commit=DEFAULT_MODEL_COMMIT,
+        workflow_head_sha=DEFAULT_RUN_HEAD_SHA,
+        artifact_sha256=DEFAULT_ARTIFACT_SHA256,
     )
-    assert mismatch["provenance"]["artifact_run_association_status"] == "WARNING"
 
+    assert mismatch["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert mismatch["dispositions"]["provenance"] == "WARNING"
 
 def test_revenue_panel_with_full_source_schema_reconciles_without_duplicate_columns(tmp_path):
     artifact, output = _make_artifact(tmp_path)

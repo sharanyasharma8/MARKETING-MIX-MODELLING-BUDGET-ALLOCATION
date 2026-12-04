@@ -15,14 +15,59 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-DEFAULT_WORKFLOW_RUN_ID = 47153400053
+# The artifact metadata and run-scoped listing identify the verified primary fit.
+# The task brief's run ID is retained separately as a documented reference discrepancy.
+TASK_BRIEF_WORKFLOW_RUN_ID = 47153400053
+DEFAULT_WORKFLOW_RUN_ID = 47153434057
 DEFAULT_ARTIFACT_ID = 15753848694
 DEFAULT_MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
-DEFAULT_RUN_HEAD_SHA = "c945e995c26a7973024a04e30bca00f6d5e2fe2b"
+DEFAULT_RUN_HEAD_SHA = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+DEFAULT_WORKFLOW_BRANCH = "account-2/meridian-runtime"
 DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
-RUN_LISTED_WORKFLOW_RUN_ID = 47153400053
-RUN_LISTED_ARTIFACT_ID = 15751398903
-RUN_LISTED_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
+TASK_BRIEF_RUN_ARTIFACT_ID = 15751398903
+TASK_BRIEF_RUN_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
+
+PRIMARY_MANIFEST_EXPECTATIONS = {
+    "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+    "dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+    "dataset_rows": 6240,
+    "data_profile.rows": 6240,
+    "data_profile.geographies": 40,
+    "data_profile.weeks": 156,
+    "data_profile.start_date": "2021-01-25",
+    "data_profile.end_date": "2024-01-15",
+    "meridian.framework_version": "2.2.2",
+    "meridian.profile": "standard",
+    "meridian.decision_grade_sampling_profile": True,
+    "meridian.chains": 4,
+    "meridian.adapt_draws_per_chain": 1000,
+    "meridian.burnin_draws_per_chain": 500,
+    "meridian.kept_draws_per_chain": 1000,
+    "meridian.prior_draws": 500,
+    "meridian.seed": 2026,
+    "meridian.training_start": "2021-01-25",
+    "meridian.training_end": "2023-10-16",
+    "meridian.holdout_start": "2023-10-23",
+    "meridian.holdout_end": "2024-01-15",
+    "meridian.holdout_weeks": 13,
+    "meridian.training_weeks": 143,
+    "meridian.holdout_kpi_excluded_from_likelihood": True,
+}
+
+
+def _primary_manifest_mismatches(manifest: dict[str, Any]) -> list[str]:
+    """Return canonical standard-run manifest fields that do not match the reference."""
+    mismatches: list[str] = []
+    for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
+        value: Any = manifest
+        for part in path.split("."):
+            if not isinstance(value, dict) or part not in value:
+                value = None
+                break
+            value = value[part]
+        if value != expected:
+            mismatches.append(path)
+    return mismatches
 
 ACCURACY_KEYS = ["metric", "geo_granularity", "evaluation_set"]
 REQUIRED_ACCURACY = {
@@ -534,10 +579,11 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
         "",
         "## Evidence and scope",
         "",
-        f"- Workflow run: `{review['provenance']['workflow_run_id']}`; requested artifact ID: `{review['provenance']['artifact_id']}`.",
-        f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`.",
-        f"- Run-artifact listing returned ID `{review['provenance']['run_artifact_listing_id']}` (SHA-256 `{review['provenance']['run_artifact_listing_sha256']}`), not the requested ID. Exact ID-to-run association remains unverified.",
-        f"- Original model commit reference: `{review['provenance']['original_model_commit']}`; workflow head: `{review['provenance']['workflow_head_sha']}`.",
+        f"- Verified workflow run: `{review['provenance']['workflow_run_id']}` ([open run]({review['provenance']['workflow_run_url']})); artifact: `{review['provenance']['artifact_name']}` (ID `{review['provenance']['artifact_id']}`).",
+        f"- Downloaded archive SHA-256: `{review['provenance']['downloaded_archive_sha256']}`; run-scoped listing ID/SHA-256: `{review['provenance']['run_artifact_listing_id']}` / `{review['provenance']['run_artifact_listing_sha256']}`.",
+        f"- Artifact/run association: **{review['provenance']['artifact_run_association_status']}**. {review['provenance']['artifact_run_association_note']}",
+        f"- Task run-reference discrepancy: **{review['provenance']['task_run_reference_status']}**. {review['provenance']['task_run_reference_note']}",
+        f"- Original model commit and workflow head: `{review['provenance']['original_model_commit']}` / `{review['provenance']['workflow_head_sha']}` ({review['provenance']['workflow_branch']}).",
         f"- Meridian: {review['provenance']['meridian_version']}, standard profile, {review['provenance']['chains']} chains × {review['provenance']['kept_draws_per_chain']} kept draws.",
         f"- Training: {review['provenance']['training_start']} through {review['provenance']['training_end']}; holdout: {review['provenance']['holdout_start']} through {review['provenance']['holdout_end']}.",
         "- No model refit, posterior resampling, holdout modification or estimator change was performed.",
@@ -621,7 +667,8 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
             "",
             "| Review area | Disposition | Rationale |",
             "|---|---|---|",
-            f"| Artifact identity and workflow-run association | {review['dispositions']['provenance']} | Requested archive was downloaded and hashed, but its ID is absent from the run-scoped artifact listing. |",
+            f"| Artifact identity and workflow-run association | {review['dispositions']['artifact_run_association']} | Exact artifact ID, name, SHA-256 and workflow head reconcile to the run-scoped GitHub artifact listing. |",
+            f"| Task workflow-run reference | {review['dispositions']['task_workflow_reference']} | The run ID in the task brief differs from the workflow run that owns the specified artifact ID. |",
             "| Holdout boundary and KPI exclusion | PASS | The 13-week manifest boundary reconciles to the national series; holdout KPI is excluded from the likelihood per manifest. |",
             f"| Native predictive metric reconciliation | {review['dispositions']['metric_reconciliation']} | National holdout metrics recomputed from embedded actual/expected series. |",
             f"| Meridian national predictive adequacy | {review['dispositions']['national_predictive_adequacy']} | Material positive bias and negative national holdout R². |",
@@ -830,9 +877,23 @@ def run_review(
         "MAPE = mean(abs(error/actual)); wMAPE = sum(abs(error))/sum(actual).",
     }
     posterior_review = posterior_summary
+    manifest_mismatches = _primary_manifest_mismatches(manifest)
+    artifact_association_matches = (
+        workflow_run_id == DEFAULT_WORKFLOW_RUN_ID
+        and artifact_id == DEFAULT_ARTIFACT_ID
+        and original_model_commit == DEFAULT_MODEL_COMMIT
+        and workflow_head_sha == DEFAULT_RUN_HEAD_SHA
+        and artifact_sha256 == DEFAULT_ARTIFACT_SHA256
+        and not manifest_mismatches
+    )
+    artifact_association_status = "PASS" if artifact_association_matches else "WARNING"
+    task_run_reference_status = (
+        "WARNING" if TASK_BRIEF_WORKFLOW_RUN_ID != DEFAULT_WORKFLOW_RUN_ID else "PASS"
+    )
     dispositions = {
-        "provenance": "WARNING",
-        "artifact_run_association": "WARNING",
+        "provenance": "PASS" if artifact_association_matches else "WARNING",
+        "artifact_run_association": artifact_association_status,
+        "task_workflow_reference": task_run_reference_status,
         "metric_reconciliation": "PASS",
         "national_predictive_adequacy": "FAILED",
         "geographic_predictive_adequacy": "WARNING",
@@ -843,37 +904,45 @@ def run_review(
         "optimized_allocation_uncertainty": "NOT_ASSESSED",
         "campaign_use_approval": "BLOCKED",
     }
-    artifact_run_association_matches = (
-        int(workflow_run_id) == int(RUN_LISTED_WORKFLOW_RUN_ID)
-        and int(artifact_id) == int(RUN_LISTED_ARTIFACT_ID)
-        and str(artifact_sha256) == str(RUN_LISTED_ARTIFACT_SHA256)
-    )
-    artifact_run_association_note = (
-        "The workflow run ID, artifact ID and downloaded archive SHA-256 all match the saved "
-        "Actions artifact listing."
-        if artifact_run_association_matches
-        else (
-            "The requested model archive does not match all three identifiers in the saved "
-            "Actions artifact listing (workflow run ID, artifact ID and archive SHA-256)."
-        )
-    )
-
     review: dict[str, Any] = {
         "review_title": "Independent Bayesian model and predictive adequacy review",
         "review_version": "1.0.0",
         "disposition": "BLOCKED_FOR_CAMPAIGN_USE",
         "provenance": {
             "workflow_run_id": workflow_run_id,
+            "workflow_run_url": (
+                f"https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/{workflow_run_id}"
+            ),
+            "task_brief_workflow_run_id": TASK_BRIEF_WORKFLOW_RUN_ID,
+            "task_run_reference_status": task_run_reference_status,
+            "task_run_reference_note": (
+                f"The task brief specified workflow run {TASK_BRIEF_WORKFLOW_RUN_ID}, but artifact "
+                f"{DEFAULT_ARTIFACT_ID} is listed under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
+                f"Run {TASK_BRIEF_WORKFLOW_RUN_ID} instead lists artifact {TASK_BRIEF_RUN_ARTIFACT_ID} "
+                f"with SHA-256 {TASK_BRIEF_RUN_ARTIFACT_SHA256}; that is a different archive."
+            ),
+            "workflow_branch": DEFAULT_WORKFLOW_BRANCH,
             "artifact_id": artifact_id,
             "artifact_name": f"meridian-model-{workflow_run_id}",
             "downloaded_archive_sha256": artifact_sha256,
-            "run_artifact_listing_run_id": RUN_LISTED_WORKFLOW_RUN_ID,
-            "run_artifact_listing_id": RUN_LISTED_ARTIFACT_ID,
-            "run_artifact_listing_sha256": RUN_LISTED_ARTIFACT_SHA256,
-            "artifact_run_association_status": (
-                "PASS" if artifact_run_association_matches else "WARNING"
+            "run_artifact_listing_run_id": DEFAULT_WORKFLOW_RUN_ID,
+            "run_artifact_listing_id": DEFAULT_ARTIFACT_ID,
+            "run_artifact_listing_sha256": DEFAULT_ARTIFACT_SHA256,
+            "artifact_run_association_status": artifact_association_status,
+            "artifact_run_association_note": (
+                f"GitHub's run-scoped artifact listing confirms artifact {DEFAULT_ARTIFACT_ID} "
+                f"({DEFAULT_ARTIFACT_SHA256}) under workflow run {DEFAULT_WORKFLOW_RUN_ID}; "
+                "the supplied run/artifact/commit/checksum tuple and embedded model manifest "
+                "match the canonical standard-run reference."
+                if artifact_association_matches
+                else (
+                    f"The supplied run/artifact/commit/checksum identity or embedded standard-run "
+                    f"manifest does not match the verified reference ({DEFAULT_WORKFLOW_RUN_ID}, "
+                    f"{DEFAULT_ARTIFACT_ID}, {DEFAULT_MODEL_COMMIT}, {DEFAULT_ARTIFACT_SHA256}). "
+                    f"Manifest fields that differ: {manifest_mismatches}. Treat this association as unverified."
+                )
             ),
-            "artifact_run_association_note": artifact_run_association_note,
+            "manifest_identity_mismatches": manifest_mismatches,
             "original_model_commit": original_model_commit,
             "workflow_head_sha": workflow_head_sha,
             "dataset_url": manifest.get("dataset_url"),

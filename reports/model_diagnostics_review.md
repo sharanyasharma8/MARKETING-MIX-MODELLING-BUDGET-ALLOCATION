@@ -4,10 +4,11 @@
 
 ## Evidence and scope
 
-- Workflow run: `47153400053`; requested artifact ID: `15753848694`.
+- Verified workflow run: `47153434057`; artifact ID: `15753848694` (`meridian-model-47153434057`).
 - Downloaded archive SHA-256: `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`.
-- Run-artifact listing returned ID `15751398903` (SHA-256 `4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08`), not the requested ID. Exact ID-to-run association remains unverified.
-- Original model commit reference: `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`; workflow head: `c945e995c26a7973024a04e30bca00f6d5e2fe2b`.
+- Run-scoped artifact listing confirms ID `15753848694` and SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf` under run `47153434057`; the artifact-to-run association is verified.
+- Original model commit and workflow head: `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc` (branch `account-2/meridian-runtime`).
+- The task brief referenced workflow run `47153400053`; its run-scoped listing contains a different artifact, ID `15751398903` (SHA-256 `4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08`). This is a task-reference discrepancy, not an artifact-provenance failure.
 - Meridian: 2.2.2, standard profile, 4 chains × 1000 kept draws.
 - Training: 2021-01-25 through 2023-10-16; holdout: 2023-10-23 through 2024-01-15.
 - No model refit, posterior resampling, holdout modification or estimator change was performed.
@@ -75,7 +76,8 @@ ROI, mROI and contribution shares are baseline posterior summaries conditional o
 
 | Review area | Disposition | Rationale |
 |---|---|---|
-| Artifact identity and workflow-run association | WARNING | Requested archive was downloaded and hashed, but its ID is absent from the run-scoped artifact listing. |
+| Artifact identity and workflow-run association | PASS | Exact artifact ID, name, SHA-256 and workflow head reconcile to the run-scoped listing for run 47153434057. |
+| Task workflow-run reference | WARNING | The run ID in the brief (47153400053) points to a different run and a different artifact ID. |
 | Holdout boundary and KPI exclusion | PASS | The 13-week manifest boundary reconciles to the national series; holdout KPI is excluded from the likelihood per manifest. |
 | Native predictive metric reconciliation | PASS | National holdout metrics recomputed from embedded actual/expected series. |
 | Meridian national predictive adequacy | FAILED | Material positive bias and negative national holdout R². |
