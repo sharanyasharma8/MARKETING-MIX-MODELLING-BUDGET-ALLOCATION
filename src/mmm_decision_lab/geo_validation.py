@@ -652,6 +652,13 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             raise RuntimeError("ArviZ is required to reload the geographic sampler checkpoint.") from exc
         inference_data = az.from_netcdf(inference_path)
         manifest = previous_manifest
+        sampler_evidence = manifest.get("sampler_evidence", {})
+        if sampler_evidence.get("status") == "available":
+            # The initial fit manifest seeded a fallback reason before the
+            # NetCDF write. Clear it now that the checkpoint has been loaded
+            # successfully and its identity has been verified by the workflow.
+            sampler_evidence["reason"] = None
+            manifest["sampler_evidence"] = sampler_evidence
         manifest["analysis_code_revision"] = os.environ.get("MMM_ANALYSIS_REVISION")
     else:
         _write_manifest(output, manifest)
