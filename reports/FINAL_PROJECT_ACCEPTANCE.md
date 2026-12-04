@@ -72,7 +72,6 @@ The retained primary standard fit is [Meridian run #47153434057](https://github.
 
 | Granularity | Split | R-squared | MAPE | wMAPE |
 |---|---|---:|---:|---:|
-| Geo-week | Train | 0.778706 | 25.15% | 19.78% |
 | Geo-week | Temporal holdout | 0.690781 | 33.37% | 22.88% |
 | National | Train | 0.930974 | 1.44% | 1.43% |
 | National | Temporal holdout | **-4.875208** | 11.11% | 10.91% |
