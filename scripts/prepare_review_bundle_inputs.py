@@ -200,11 +200,27 @@ def prepare_review_inputs(
     identifiability_dir = output / "identifiability"
     _copy_directory(identifiability_file.parent, identifiability_dir)
 
-    falsification_file = _find_file(
-        sources["falsification"], "falsification_results.json"
-    )
     falsification_dir = output / "falsification"
-    _copy_directory(falsification_file.parent, falsification_dir)
+    try:
+        falsification_file = _find_file(
+            sources["falsification"], "falsification_results.json"
+        )
+    except FileNotFoundError:
+        # Preserve any partial diagnostic files, but do not invent a result.
+        _copy_directory(sources["falsification"], falsification_dir)
+        _write_json(
+            falsification_dir / "falsification_evidence_availability.json",
+            {
+                "status": "unavailable",
+                "reason": (
+                    "The Account 3 run did not upload falsification_results.json. "
+                    "The integrated review must retain this as blocked/unavailable "
+                    "evidence rather than treating the diagnostic as a pass."
+                ),
+            },
+        )
+    else:
+        _copy_directory(falsification_file.parent, falsification_dir)
 
     calibration_dir = output / "calibration"
     calibration_dir.mkdir()
