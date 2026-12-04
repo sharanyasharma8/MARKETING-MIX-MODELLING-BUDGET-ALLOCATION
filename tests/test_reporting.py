@@ -371,6 +371,25 @@ def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path)
     assert "Final manifest not uploaded." in content
     assert "standard seven-scenario matrix is incomplete" in content
     assert "blocked_incomplete" in content
+    assert "Channel ranking stability is withheld" in content
+    assert "rank_frequency" not in content
+
+
+def test_complete_but_ineligible_scenario_withholds_ranking_stability(tmp_path) -> None:
+    _seed_complete_evidence(tmp_path)
+    manifest = json.loads((tmp_path / "sensitivity_run_manifest.json").read_text())
+    manifest["decision_evidence_eligible_scenarios"] = 6
+    manifest["scenario_statuses"][-1]["decision_evidence_eligible"] = False
+    manifest["scenario_statuses"][-1]["health_status"] = "review_required"
+    manifest["cross_workstream_lineage"]["status"] = "blocked_incomplete"
+    _write_json(tmp_path / "sensitivity_run_manifest.json", manifest)
+
+    content = generate_stakeholder_report(tmp_path).read_text()
+
+    assert "COMPLETE" in content
+    assert "review_required" in content
+    assert "Channel ranking stability is withheld" in content
+    assert "rank_frequency" not in content
 
 
 def test_warning_and_blocked_review_stages_drive_final_disposition(tmp_path) -> None:
