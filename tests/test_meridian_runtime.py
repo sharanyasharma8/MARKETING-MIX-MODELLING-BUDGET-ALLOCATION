@@ -9,9 +9,9 @@ import pytest
 
 from mmm_decision_lab.cli import build_parser
 from mmm_decision_lab.meridian_model import (
-    _select_training_only_knots,
     _is_meridian_sampling_error,
     _resolve_time_windows,
+    _select_training_only_knots,
     _write_posterior_diagnostics,
 )
 
