@@ -475,7 +475,17 @@ def _panel_provenance_stage(
             inputs=[str(panel_path), "run_manifest.json", "data_profile.json"],
             warnings=["archived primary run has no canonical panel SHA-256"],
             provenance=detail,
-            details={"fingerprint_version": actual.get("fingerprint_version")},
+            details={
+                "fingerprint_version": actual.get("fingerprint_version"),
+                "expected_geography_ids": expected_ids,
+                "actual_geography_ids": actual_ids,
+                "geography_ids_verified": bool(
+                    expected_ids
+                    and actual_ids
+                    and sorted(str(value) for value in expected_ids)
+                    == sorted(str(value) for value in actual_ids)
+                ),
+            },
         ),
         actual,
     )
