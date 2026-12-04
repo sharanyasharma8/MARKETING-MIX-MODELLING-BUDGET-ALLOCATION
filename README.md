@@ -172,7 +172,7 @@ This is an educational implementation, not a production decision system, formal 
     ruff check .
     pytest -q
 
-GitHub Actions runs Ruff and the full pytest suite on Python 3.11 and 3.12, validates the pinned panel with Polars and DuckDB, executes the chronological OLS benchmark and runs the training-period-only channel-identifiability assessment. Generated evidence is uploaded as a workflow artifact. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that a new Bayesian fit has completed or converged.
+GitHub Actions runs Ruff and the full core pytest suite on Python 3.11 and 3.12, validates the pinned panel with Polars and DuckDB, executes the chronological OLS benchmark and runs the training-period-only channel-identifiability assessment. Core CI installs `.[dev]`, not the optional `[mmm]` extra, so the Meridian API adapter test is skipped when Google Meridian is not installed. To run the optional Meridian adapter tests locally, install `.[mmm,dev]`. Generated evidence is uploaded as a workflow artifact. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that a new Bayesian fit has completed or converged.
 
 ## Documentation
 
