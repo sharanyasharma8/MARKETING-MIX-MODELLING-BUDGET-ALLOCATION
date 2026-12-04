@@ -309,3 +309,51 @@ def test_unknown_scenario_id_is_rejected(panel, tmp_path) -> None:
 def test_holdout_must_leave_training_weeks(panel, tmp_path) -> None:
     with pytest.raises(ValueError, match="shorter than the available history"):
         sensitivity.run_sensitivity_analysis(panel, tmp_path, holdout_weeks=32)
+
+
+def test_analysis_report_tolerates_null_nested_evidence(tmp_path) -> None:
+    scenario = sensitivity.build_sensitivity_matrix()[0]
+    result = {
+        "manifest": {
+            "scenario_id": scenario.scenario_id,
+            "status": "partial",
+            "adstock": scenario.adstock,
+            "max_lag": scenario.max_lag,
+            "saturation": scenario.saturation,
+            "prior": None,
+            "health": None,
+            "convergence": None,
+            "decision_evidence_eligible": False,
+            "errors": None,
+        },
+        "roi_metrics": pd.DataFrame(),
+        "predictive": pd.DataFrame(),
+        "allocation": pd.DataFrame(),
+    }
+    run_manifest = {
+        "profile": "standard",
+        "failed_scenarios": None,
+        "panel_sha256": None,
+        "geographies": None,
+        "panel_start": None,
+        "panel_end": None,
+        "holdout_start": None,
+        "holdout_end": None,
+        "seed": 2026,
+        "primary_model_comparison": None,
+    }
+
+    sensitivity._write_analysis_report(
+        tmp_path,
+        run_manifest,
+        [result],
+        pd.DataFrame(),
+    )
+
+    report = (tmp_path / "sensitivity_report.md").read_text(encoding="utf-8")
+    assert "Complete / partial / failed: **0 / 1 / 0**" in report
+    assert "Primary-run lineage comparison: **not recorded**" in report
+    assert "Health | not available" not in report
+    assert "LogNormal(not available, not available)" in report
+    assert "No validated final artifact was uploaded." in report or "not available" in report
+

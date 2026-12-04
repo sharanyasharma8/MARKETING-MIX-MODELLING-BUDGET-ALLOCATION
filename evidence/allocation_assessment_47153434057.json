@@ -1,0 +1,511 @@
+{
+  "schema_version": 1,
+  "review": "Account 4 — final allocation validation",
+  "assessment_status": "review_required",
+  "not_an_approval": true,
+  "lineage": {
+    "model_run": {
+      "id": 47153434057,
+      "commit": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
+      "artifact_id": 15753848694,
+      "artifact_sha256": "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf",
+      "meridian": "2.2.2",
+      "profile": "standard",
+      "sampling": {
+        "chains": 4,
+        "adapt": 1000,
+        "burnin": 500,
+        "draws_per_chain": 1000,
+        "prior_draws": 500,
+        "seed": 2026
+      }
+    },
+    "dataset": {
+      "repository": "google/meridian",
+      "commit": "4229a279581b11ee09ad6f616324f90778480a25",
+      "git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+      "panel_sha256": "371cab56d9dfe88d05a2a30e6ac0ee9b3c3cdefebd083b0f016ef72d370fa2dc",
+      "rows": 6240,
+      "geos": 40,
+      "weeks": 156,
+      "date_start": "2021-01-25",
+      "date_end": "2024-01-15"
+    },
+    "geo_holdout": {
+      "seed": 2026,
+      "train_geos": [
+        "Geo1",
+        "Geo10",
+        "Geo12",
+        "Geo13",
+        "Geo15",
+        "Geo16",
+        "Geo17",
+        "Geo18",
+        "Geo19",
+        "Geo2",
+        "Geo22",
+        "Geo23",
+        "Geo25",
+        "Geo26",
+        "Geo27",
+        "Geo28",
+        "Geo29",
+        "Geo30",
+        "Geo31",
+        "Geo32",
+        "Geo33",
+        "Geo35",
+        "Geo36",
+        "Geo37",
+        "Geo38",
+        "Geo39",
+        "Geo4",
+        "Geo5",
+        "Geo6",
+        "Geo7",
+        "Geo8",
+        "Geo9"
+      ],
+      "holdout_geos": [
+        "Geo0",
+        "Geo11",
+        "Geo14",
+        "Geo20",
+        "Geo21",
+        "Geo24",
+        "Geo3",
+        "Geo34"
+      ],
+      "date_start": "2021-01-25",
+      "date_end": "2024-01-15",
+      "spec": "HoldoutSpec with GeoHoldoutSpec only; full-window DateRange",
+      "standard_mcmc_run": true,
+      "sampler_workflow_run_id": 47314525104,
+      "sampler_source_revision": "971beb1a925efcafde54375e9577ce25c1e988f7",
+      "sampler_artifact_id": 15831890320,
+      "sampler_artifact_sha256": "37bf22bba9bf888e8bb52b1fbcf2dbb8a1b14a2fd76ec0b79eff78d5891b8deb",
+      "posterior_sha256": "6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04",
+      "predictive_workflow_run_id": 47321619817,
+      "predictive_artifact_id": 15834061297,
+      "predictive_accuracy": {
+        "metric_scale": "KPI",
+        "geo_granularity": {
+          "r_squared": {
+            "training": 0.7692782443741183,
+            "heldout": 0.5507511766710066
+          },
+          "mape": {
+            "training": 0.24834798490408916,
+            "heldout": 0.441481208756623
+          },
+          "wmape": {
+            "training": 0.19494760539427172,
+            "heldout": 0.3043054325169237
+          }
+        },
+        "national_granularity": {
+          "r_squared": {
+            "training": 0.9407110979961303,
+            "heldout": -2.661479224667889
+          },
+          "mape": {
+            "training": 0.014798272968141629,
+            "heldout": 0.22226585627430076
+          },
+          "wmape": {
+            "training": 0.014684516572921007,
+            "heldout": 0.20461026518904685
+          }
+        },
+        "per_geo_metrics": "Included in geo-validation-predictive artifact; 8/8 heldout geographies have negative R-squared and heldout wMAPE range 0.240605-0.416194."
+      },
+      "native_health": {
+        "workflow_run_id": 47320126129,
+        "artifact_id": 15834175163,
+        "overall_status": "Status.PASS",
+        "health_score": 98.74792115220905,
+        "checks_status": {
+          "ConvergenceCheckResult": "PASS",
+          "BaselineCheckResult": "PASS",
+          "BayesianPPPCheckResult": "PASS",
+          "GoodnessOfFitCheckResult": "REVIEW",
+          "PriorPosteriorShiftCheckResult": "PASS",
+          "ImplausibleROICheckResult": "PASS",
+          "HighVarianceCheckResult": "PASS",
+          "PotentialBiasCheckResult": "PASS"
+        },
+        "calibration_claimed": false,
+        "note": "Native Reviewer report and health card successfully generated and uploaded from the saved standard posterior. Status.PASS coexists with GoodnessOfFitCheckResult REVIEW; channel calibration is not claimed."
+      },
+      "numeric_convergence": {
+        "status": "partially_available",
+        "workflow_run_id": 47320126129,
+        "artifact_id": 15833467237,
+        "artifact_name": "geo-validation-diagnostics-7fa2b1e68a878eae8fc335b75c1d259334a8cf01",
+        "arviz_version": "0.19.0",
+        "method": "rank-normalized R-hat, bulk ESS and mean MCSE computed per scalar posterior parameter",
+        "posterior_variable_count": 25,
+        "scalar_parameter_count": 756,
+        "rhat_defined_count": 749,
+        "rhat_undefined_count": 7,
+        "rhat_median": 1.0052154270620273,
+        "rhat_p95": 1.029943434633761,
+        "rhat_max": 1.035376456225257,
+        "rhat_gt_1_01_count": 323,
+        "rhat_gt_1_05_count": 0,
+        "bulk_ess_min": 66.37393078891755,
+        "bulk_ess_median": 861.0417281442242,
+        "bulk_ess_lt_100_count": 308,
+        "bulk_ess_lt_200_count": 312,
+        "bulk_ess_lt_400_count": 338,
+        "mcse_mean_median": 0.012003785421410073,
+        "mcse_mean_p95": 0.02422572765008615,
+        "mcse_mean_max": 0.08287263244698773,
+        "divergence_count": 30,
+        "divergence_draws": 4000,
+        "divergence_fraction": 0.0075,
+        "rhat_undefined_parameters": [
+          "slope_m[Channel0]",
+          "slope_m[Channel1]",
+          "slope_m[Channel2]",
+          "slope_m[Channel3]",
+          "slope_m[Channel4]",
+          "slope_om[Organic_channel0]",
+          "tau_g[Geo10]"
+        ],
+        "interpretation": "Numerics are available for 749/756 scalar parameters. R-hat exceeds 1.01 for 323/749 defined parameters, bulk ESS is below 400 for 338/756 parameters, and 30/4,000 draws diverged. These results warrant convergence caution despite the separate native ModelReviewer ConvergenceCheckResult PASS.",
+        "sampler_source_revision": "971beb1a925efcafde54375e9577ce25c1e988f7",
+        "sampler_panel_sha256": "3c89719240dfac038d58664285ffd68affbcaadef07f9d4c02c8dc485b007709"
+      },
+      "predictive_artifact_name": "geo-validation-predictive-e4087739b91f564f820a869d274f6c4f8f5625c0",
+      "predictive_manifest_sampler_evidence_reason": null
+    },
+    "optimizer": {
+      "window": [
+        "2021-01-25",
+        "2023-10-16"
+      ],
+      "fixed_budget": true,
+      "channel_bounds": [
+        0.7,
+        1.3
+      ],
+      "lower_fraction": 0.3,
+      "upper_fraction": 0.3,
+      "gtol": 0.0001,
+      "rounding_unit": 100000,
+      "gtol_source": "Explicit audit_allocation() argument; this matches the existing PR #3 module default and is not separately recorded in the Account 2 run_manifest.json.",
+      "gtol_is_manifest_field": false
+    },
+    "audit_code": {
+      "pr": 3,
+      "branch": "account-4/budget-allocation-review",
+      "commit": "ab12da7f69926f90c832e01c8ddf5b6d5055d982",
+      "file_blob": "69d3fc6cb5fb198b20515dcc63f3d02a3d991356"
+    }
+  },
+  "inputs": {
+    "budget_nonoptimized": "meridian-model-47153434057/budget_nonoptimized.csv",
+    "budget_optimized": "meridian-model-47153434057/budget_optimized.csv",
+    "summary_metrics": "meridian-model-47153434057/analyzer_summary_metrics.csv",
+    "historical_panel": {
+      "source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+      "filtered_window": [
+        "2021-01-25",
+        "2023-10-16"
+      ],
+      "geo_week_rows": 5720,
+      "weekly_geo_aggregates": 143,
+      "aggregation": "per-week sums across 40 geos, five paid channels",
+      "rounded_to_cents": true
+    }
+  },
+  "budget_check": {
+    "historical_total": 198700000,
+    "optimized_total": 198700000,
+    "absolute_delta": 0,
+    "relative_delta": 0,
+    "relative_tolerance": 0.005,
+    "within_tolerance": true
+  },
+  "channels": [
+    {
+      "channel": "Channel0",
+      "nonoptimized_spend": 36700000,
+      "optimized_spend": 41700000,
+      "spend_change_pct": 13.623978201634879,
+      "share_change_percentage_points": 2.516356316054355,
+      "constraint": {
+        "raw_lower": 25690000,
+        "raw_upper": 47710000,
+        "grid_rounded_lower": 25700000,
+        "grid_rounded_upper": 47700000,
+        "within_bounds": true
+      },
+      "historical_support": {
+        "q05": 116235.47200000001,
+        "q95": 420507.919,
+        "optimized_average_weekly_spend": 291608.3916083916,
+        "inside_q05_q95": true,
+        "baseline_reconciliation_relative_error": 0.0001367163487736958
+      },
+      "baseline_posterior_roi_90ci": {
+        "mean": 1.2888312215500923,
+        "low": 0.3485029069386893,
+        "high": 2.6928990873687906
+      },
+      "baseline_posterior_mroi_90ci": {
+        "mean": 0.6212515138310136,
+        "low": 0.1391712152608469,
+        "high": 1.3662609418179932
+      }
+    },
+    {
+      "channel": "Channel1",
+      "nonoptimized_spend": 28100000,
+      "optimized_spend": 24300000,
+      "spend_change_pct": -13.523131672597867,
+      "share_change_percentage_points": -1.9124308002013077,
+      "constraint": {
+        "raw_lower": 19670000,
+        "raw_upper": 36530000,
+        "grid_rounded_lower": 19700000,
+        "grid_rounded_upper": 36500000,
+        "within_bounds": true
+      },
+      "historical_support": {
+        "q05": 65758.102,
+        "q95": 387099.2840000001,
+        "optimized_average_weekly_spend": 169930.06993006993,
+        "inside_q05_q95": true,
+        "baseline_reconciliation_relative_error": 0.0006642259786476868
+      },
+      "baseline_posterior_roi_90ci": {
+        "mean": 0.9813790265190204,
+        "low": 0.2635576937213634,
+        "high": 2.1517721889019654
+      },
+      "baseline_posterior_mroi_90ci": {
+        "mean": 0.4845712203327191,
+        "low": 0.1121764241210619,
+        "high": 1.0905414221556933
+      }
+    },
+    {
+      "channel": "Channel2",
+      "nonoptimized_spend": 10600000,
+      "optimized_spend": 13800000,
+      "spend_change_pct": 30.18867924528302,
+      "share_change_percentage_points": 1.6104680422747861,
+      "constraint": {
+        "raw_lower": 7419999.999999999,
+        "raw_upper": 13780000,
+        "grid_rounded_lower": 7400000,
+        "grid_rounded_upper": 13800000,
+        "within_bounds": true
+      },
+      "historical_support": {
+        "q05": 4254.368,
+        "q95": 202967.16999999998,
+        "optimized_average_weekly_spend": 96503.4965034965,
+        "inside_q05_q95": true,
+        "baseline_reconciliation_relative_error": 0.0033423764150942903
+      },
+      "baseline_posterior_roi_90ci": {
+        "mean": 1.512214015357953,
+        "low": 0.585191090767794,
+        "high": 2.732964393671845
+      },
+      "baseline_posterior_mroi_90ci": {
+        "mean": 0.8474907145809009,
+        "low": 0.299415463506608,
+        "high": 1.5813004320538142
+      }
+    },
+    {
+      "channel": "Channel3",
+      "nonoptimized_spend": 79900000,
+      "optimized_spend": 62500000,
+      "spend_change_pct": -21.777221526908637,
+      "share_change_percentage_points": -8.75691997986915,
+      "constraint": {
+        "raw_lower": 55930000,
+        "raw_upper": 103870000,
+        "grid_rounded_lower": 55900000,
+        "grid_rounded_upper": 103900000,
+        "within_bounds": true
+      },
+      "historical_support": {
+        "q05": 305981.292,
+        "q95": 864944.3270000002,
+        "optimized_average_weekly_spend": 437062.93706293707,
+        "inside_q05_q95": true,
+        "baseline_reconciliation_relative_error": 0.00013564555694616035
+      },
+      "baseline_posterior_roi_90ci": {
+        "mean": 0.9049024843335254,
+        "low": 0.3211496624203119,
+        "high": 1.695296862934255
+      },
+      "baseline_posterior_mroi_90ci": {
+        "mean": 0.4478717081941676,
+        "low": 0.1386520700343865,
+        "high": 0.8551946899217219
+      }
+    },
+    {
+      "channel": "Channel4",
+      "nonoptimized_spend": 43400000,
+      "optimized_spend": 56400000,
+      "spend_change_pct": 29.953917050691242,
+      "share_change_percentage_points": 6.542526421741315,
+      "constraint": {
+        "raw_lower": 30379999.999999996,
+        "raw_upper": 56420000,
+        "grid_rounded_lower": 30400000,
+        "grid_rounded_upper": 56400000,
+        "within_bounds": true
+      },
+      "historical_support": {
+        "q05": 100201.933,
+        "q95": 518491.765,
+        "optimized_average_weekly_spend": 394405.5944055944,
+        "inside_q05_q95": true,
+        "baseline_reconciliation_relative_error": 0.0009830536866359723
+      },
+      "baseline_posterior_roi_90ci": {
+        "mean": 1.8123743076166037,
+        "low": 0.5184698454258363,
+        "high": 3.4826680747319947
+      },
+      "baseline_posterior_mroi_90ci": {
+        "mean": 0.8765725294522454,
+        "low": 0.2203610681340021,
+        "high": 1.6542667292910156
+      }
+    }
+  ],
+  "directional_mroi_screen": {
+    "receiving_channels": [
+      "Channel0",
+      "Channel2",
+      "Channel4"
+    ],
+    "funding_channels": [
+      "Channel1",
+      "Channel3"
+    ],
+    "receiver_weighted_baseline_mroi": 0.8184821882115322,
+    "donor_weighted_baseline_mroi": 0.4579601292505588,
+    "point_estimate_supports_reallocation": true,
+    "interpretation": "Baseline point-estimate screen only; not a causal or joint-posterior optimality test."
+  },
+  "scenarios": [
+    {
+      "name": "meridian_fixed_budget_default_constraints",
+      "budget_preserved": true,
+      "constraints_feasible": true,
+      "failed_channels": [],
+      "expected_returns": null,
+      "optimizer_rerun": false
+    },
+    {
+      "name": "tighter_15_percent_constraints",
+      "budget_preserved": true,
+      "constraints_feasible": false,
+      "failed_channels": [
+        "Channel2",
+        "Channel3",
+        "Channel4"
+      ],
+      "expected_returns": null,
+      "optimizer_rerun": false
+    },
+    {
+      "name": "wider_50_percent_constraints",
+      "budget_preserved": true,
+      "constraints_feasible": true,
+      "failed_channels": [],
+      "expected_returns": null,
+      "optimizer_rerun": false
+    },
+    {
+      "name": "equal_weight_assumption",
+      "budget_preserved": true,
+      "constraints_feasible": false,
+      "failed_channels": [
+        "Channel1",
+        "Channel2",
+        "Channel3"
+      ],
+      "expected_returns": null,
+      "optimizer_rerun": false
+    }
+  ],
+  "warnings": [
+    {
+      "channel": "Channel0",
+      "metric": "roi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel0",
+      "metric": "mroi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel1",
+      "metric": "roi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel1",
+      "metric": "mroi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel2",
+      "metric": "roi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel2",
+      "metric": "mroi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel3",
+      "metric": "roi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel3",
+      "metric": "mroi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel4",
+      "metric": "roi_credible_interval_width",
+      "severity": "warning"
+    },
+    {
+      "channel": "Channel4",
+      "metric": "mroi_credible_interval_width",
+      "severity": "warning"
+    }
+  ],
+  "limitations": [
+    "The module audits exported Meridian outputs; it does not fit a model or rerun the optimizer.",
+    "Posterior intervals are baseline channel ROI/mROI uncertainty evidence, not optimized-allocation intervals.",
+    "Spend support is an aggregate weekly historical screen and does not prove counterfactual causal identification.",
+    "Scenarios are feasibility checks only and contain no predicted returns.",
+    "A lack of automated warnings is not model validation, business approval or a recommendation to invest."
+  ],
+  "geographic_generalization_conclusion": {
+    "status": "material_geographic_generalization_gap",
+    "evidence": "The eight held-out geographies all have negative geo-level R-squared, with national held-out R-squared -2.661479 and national held-out wMAPE 20.46%.",
+    "interpretation": "Do not treat the current allocation as robust to geographic holdout. This is one deterministic holdout on simulated geographies, not a real-market transportability or causal-validity demonstration.",
+    "approval_effect": "Allocation assessment remains review_required; no approval is claimed."
+  }
+}

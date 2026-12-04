@@ -1,0 +1,142 @@
+name: Geographic posterior diagnostics and model health — resume
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [account-4/geo-generalization]
+    paths:
+      - ".github/workflows/geo-diagnostics-resume.yml"
+      - "scripts/compute_geo_posterior_diagnostics.py"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: geo-diagnostics-resume-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  numeric-diagnostics:
+    name: Rank R-hat, bulk ESS, MCSE and divergences
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MMM_SOURCE_REVISION: 971beb1a925efcafde54375e9577ce25c1e988f7
+      MMM_ANALYSIS_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out the diagnostics implementation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install isolated ArviZ diagnostics dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "arviz==0.19.0" "h5netcdf==1.8.3" "h5py==3.15.1" "matplotlib==3.9.4"
+
+      - name: Download the completed standard posterior
+        uses: actions/download-artifact@v4
+        with:
+          name: geo-validation-sampler-971beb1a925efcafde54375e9577ce25c1e988f7
+          path: artifacts/geo_validation/
+          run-id: 47314525104
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify sampler checkpoint
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("artifacts/geo_validation/geo-holdout-standard-seed-2026")
+          manifest = json.loads((root / "run_manifest.json").read_text())
+          assert manifest["run_status"] == "sampling_complete"
+          assert manifest["sampling"]["sampling_seed"] == 2026
+          assert manifest["geographic_split"]["training_count"] == 32
+          assert manifest["geographic_split"]["heldout_count"] == 8
+          assert (root / "geo_inference_data.nc").is_file()
+          print("Verified standard 32/8 saved posterior.")
+          PY
+
+      - name: Compute numeric sampler diagnostics without loading Meridian or TensorFlow
+        run: |
+          python scripts/compute_geo_posterior_diagnostics.py \
+            --posterior artifacts/geo_validation/geo-holdout-standard-seed-2026/geo_inference_data.nc \
+            --manifest artifacts/geo_validation/geo-holdout-standard-seed-2026/run_manifest.json \
+            --output-dir artifacts/geo_validation/geo-holdout-standard-seed-2026
+
+      - name: Upload numeric diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geo-validation-diagnostics-${{ github.sha }}
+          path: artifacts/geo_validation/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0
+
+  native-health-review:
+    name: Meridian native ModelReviewer health
+    needs: numeric-diagnostics
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MMM_SOURCE_REVISION: 971beb1a925efcafde54375e9577ce25c1e988f7
+      MMM_ANALYSIS_REVISION: ${{ github.sha }}
+    steps:
+      - name: Check out the health-review implementation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install pinned Meridian and project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[mmm,dev]"
+
+      - name: Download the completed standard posterior
+        uses: actions/download-artifact@v4
+        with:
+          name: geo-validation-sampler-971beb1a925efcafde54375e9577ce25c1e988f7
+          path: artifacts/geo_validation/
+          run-id: 47314525104
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify sampler checkpoint
+        run: |
+          test -s artifacts/geo_validation/geo-holdout-standard-seed-2026/geo_inference_data.nc
+
+      - name: Run Meridian native health review
+        run: |
+          python -m mmm_decision_lab.geo_validation \
+            --data data/raw/geo_all_channels.csv \
+            --parquet-cache data/processed/meridian_panel.parquet \
+            --output-root artifacts/geo_validation \
+            --profile standard \
+            --seed 2026 \
+            --stage health
+
+      - name: Upload native model health
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geo-validation-health-${{ github.sha }}
+          path: artifacts/geo_validation/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0

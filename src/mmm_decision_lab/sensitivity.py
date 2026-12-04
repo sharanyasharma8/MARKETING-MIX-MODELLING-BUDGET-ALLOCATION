@@ -693,40 +693,59 @@ def _write_analysis_report(
     scenario_results: list[dict[str, Any]],
     stability: pd.DataFrame,
 ) -> None:
-    """Write a run-specific evidence report without fabricating unrun estimates."""
-    completed = [
-        item["manifest"]
-        for item in scenario_results
-        if item["manifest"]["status"] == "complete"
+    """Write a run-specific report while tolerating absent optional diagnostics.
+
+    Partial/failed runs are common when a remote runner is interrupted. Missing
+    nested objects are reported as unavailable rather than crashing the evidence
+    aggregator or being interpreted as successful diagnostics.
+    """
+    manifest_root = run_manifest if isinstance(run_manifest, dict) else {}
+    results = scenario_results if isinstance(scenario_results, list) else []
+    stability_table = stability if isinstance(stability, pd.DataFrame) else pd.DataFrame()
+
+    def mapping(value: Any) -> dict[str, Any]:
+        return value if isinstance(value, dict) else {}
+
+    def sequence(value: Any) -> list[Any]:
+        return value if isinstance(value, list) else []
+
+    manifests: list[dict[str, Any]] = []
+    for result in results:
+        result_map = mapping(result)
+        item_manifest = mapping(result_map.get("manifest"))
+        if item_manifest:
+            manifests.append(item_manifest)
+
+    completed = [item for item in manifests if str(item.get("status", "")).casefold() == "complete"]
+    partial = [item for item in manifests if str(item.get("status", "")).casefold() == "partial"]
+    failed = [
+        item for item in sequence(manifest_root.get("failed_scenarios"))
+        if isinstance(item, dict)
     ]
-    partial = [
-        item["manifest"]
-        for item in scenario_results
-        if item["manifest"]["status"] == "partial"
-    ]
-    failed = run_manifest["failed_scenarios"]
+    comparison = mapping(manifest_root.get("primary_model_comparison"))
+    profile = str(manifest_root.get("profile") or "unknown")
+
+    def display(key: str) -> str:
+        value = manifest_root.get(key)
+        return str(value) if value not in (None, "") else "not available"
+
     lines = [
         "# Sensitivity analysis run report",
         "",
-        f"- Evidence profile: **{run_manifest['profile']}**",
-        f"- Scenario count: **{len(scenario_results)}**",
+        f"- Evidence profile: **{profile}**",
+        f"- Scenario count: **{len(results)}**",
         f"- Complete / partial / failed: **{len(completed)} / {len(partial)} / {len(failed)}**",
-        f"- Panel SHA-256: {run_manifest['panel_sha256']}",
-        f"- Geography count: **{run_manifest['geographies']}**",
-        f"- Panel dates: **{run_manifest['panel_start']} to {run_manifest['panel_end']}**",
-        f"- Holdout dates: **{run_manifest['holdout_start']} to {run_manifest['holdout_end']}**",
-        f"- Common seed: **{run_manifest['seed']}**",
+        f"- Panel SHA-256: {display('panel_sha256')}",
+        f"- Geography count: **{display('geographies')}**",
+        f"- Panel dates: **{display('panel_start')} to {display('panel_end')}**",
+        f"- Holdout dates: **{display('holdout_start')} to {display('holdout_end')}**",
+        f"- Common seed: **{display('seed')}**",
+        "",
+        f"- Primary-run lineage comparison: **{comparison.get('status', 'not recorded')}**",
+        f"- Primary-run comparison note: {comparison.get('message', 'No comparison metadata.')}",
         "",
     ]
-    comparison = run_manifest.get("primary_model_comparison", {})
-    lines.extend(
-        [
-            f"- Primary-run lineage comparison: **{comparison.get('status', 'not recorded')}**",
-            f"- Primary-run comparison note: {comparison.get('message', 'No comparison metadata.')}",
-            "",
-        ]
-    )
-    if run_manifest["profile"] == "smoke":
+    if profile == "smoke":
         lines.extend(
             [
                 "> **Smoke-only evidence.** The short sampling profile checks execution and artifact plumbing. "
@@ -753,29 +772,30 @@ def _write_analysis_report(
             "|---|---:|---:|---|---|---|---|---:|---|",
         ]
     )
-    for item in scenario_results:
-        manifest = item["manifest"]
-        convergence = manifest.get("convergence", {})
+    for manifest in manifests:
+        convergence = mapping(manifest.get("convergence"))
+        health = mapping(manifest.get("health"))
+        prior = mapping(manifest.get("prior"))
         lines.append(
             "| {scenario_id} | {adstock} | {max_lag} | {saturation} | "
             "LogNormal({loc}, {scale}) | {status} | {health} | {rhat} | {eligible} |".format(
-                scenario_id=manifest["scenario_id"],
-                adstock=manifest["adstock"],
-                max_lag=manifest["max_lag"],
-                saturation=manifest["saturation"],
-                loc=manifest["prior"]["loc"],
-                scale=manifest["prior"]["scale"],
-                status=manifest["status"],
-                health=manifest.get("health", {}).get("overall_status", "unknown"),
+                scenario_id=manifest.get("scenario_id", "unknown"),
+                adstock=manifest.get("adstock", "unknown"),
+                max_lag=manifest.get("max_lag", "unknown"),
+                saturation=manifest.get("saturation", "unknown"),
+                loc=prior.get("loc", "not available"),
+                scale=prior.get("scale", "not available"),
+                status=manifest.get("status", "unknown"),
+                health=health.get("overall_status", "unknown"),
                 rhat=convergence.get("max_rhat", "not available"),
                 eligible=manifest.get("decision_evidence_eligible", False),
             )
         )
 
     lines.extend(["", "## Channel robustness", ""])
-    if run_manifest["profile"] == "smoke":
+    if profile == "smoke":
         lines.append("No channel robustness conclusion is drawn from smoke-sampled posterior results.")
-    elif stability.empty:
+    elif stability_table.empty:
         lines.append(
             "No scenario met the standard-sampling, Meridian-health and convergence acceptance gate; "
             "no channel robustness classification is emitted."
@@ -792,10 +812,12 @@ def _write_analysis_report(
                 "|---|---:|---:|---:|---|",
             ]
         )
-        for row in stability.to_dict(orient="records"):
+        for row in stability_table.to_dict(orient="records"):
             lines.append(
-                f"| {row['channel']} | {row['roi_rank_range']} | {row['mroi_rank_range']} | "
-                f"{row['allocation_share_range']} | {row['stability_label']} |"
+                f"| {row.get('channel', 'unknown')} | {row.get('roi_rank_range', 'not available')} | "
+                f"{row.get('mroi_rank_range', 'not available')} | "
+                f"{row.get('allocation_share_range', 'not available')} | "
+                f"{row.get('stability_label', 'not assessed')} |"
             )
     lines.extend(
         [
@@ -813,13 +835,20 @@ def _write_analysis_report(
     if partial:
         lines.extend(["## Partial scenarios", ""])
         for item in partial:
-            lines.append(f"- {item['scenario_id']}: {'; '.join(item.get('errors', []))}")
+            errors = sequence(item.get("errors"))
+            reason = item.get("reason")
+            details = "; ".join(str(error) for error in errors) if errors else str(reason or "No validated final artifact was uploaded.")
+            lines.append(f"- {item.get('scenario_id', 'unknown')}: {details}")
         lines.append("")
     if failed:
         lines.extend(["## Failed scenarios", ""])
         for item in failed:
-            lines.append(f"- {item['scenario_id']}: {item['error']}")
+            lines.append(
+                f"- {item.get('scenario_id', 'unknown')}: "
+                f"{item.get('error') or item.get('reason') or 'Scenario execution failed.'}"
+            )
         lines.append("")
+    output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "sensitivity_report.md").write_text("\n".join(lines), encoding="utf-8")
 
 

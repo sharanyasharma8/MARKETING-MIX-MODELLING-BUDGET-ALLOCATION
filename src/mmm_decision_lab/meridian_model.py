@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from mmm_decision_lab.config import (
@@ -28,7 +29,7 @@ def _meridian_imports() -> tuple[Any, ...]:
         from meridian.analysis import analyzer, optimizer, summarizer, visualizer
         from meridian.analysis.review import reviewer
         from meridian.data import data_frame_input_data_builder
-        from meridian.model import model, spec
+        from meridian.model import model, progress, spec
         from meridian.schema.serde import meridian_serde
     except ImportError as exc:  # pragma: no cover - optional heavy dependency
         raise RuntimeError(
@@ -43,6 +44,7 @@ def _meridian_imports() -> tuple[Any, ...]:
         reviewer,
         data_frame_input_data_builder,
         model,
+        progress,
         spec,
         meridian_serde,
     )
@@ -84,6 +86,40 @@ def build_meridian_input(frame: pd.DataFrame, data_frame_input_data_builder: Any
     return builder.build()
 
 
+def _resolve_time_windows(frame: pd.DataFrame, holdout_weeks: int) -> dict[str, Any]:
+    """Resolve inclusive training and holdout boundaries from weekly input dates."""
+    if isinstance(holdout_weeks, bool) or not isinstance(holdout_weeks, int):
+        raise ValueError("holdout_weeks must be a positive integer")
+    if holdout_weeks < 1:
+        raise ValueError("holdout_weeks must be a positive integer")
+    if TIME_COLUMN not in frame:
+        raise ValueError(f"Input frame is missing the required {TIME_COLUMN!r} column")
+
+    times = pd.to_datetime(frame[TIME_COLUMN], errors="raise")
+    if times.isna().any():
+        raise ValueError("Meridian input cannot contain missing weekly dates")
+    dates = pd.DatetimeIndex(times.unique()).sort_values()
+    if len(dates) <= holdout_weeks:
+        raise ValueError("holdout_weeks must be shorter than the available history")
+
+    expected = pd.date_range(start=dates[0], periods=len(dates), freq="7D")
+    if not dates.normalize().equals(expected.normalize()):
+        raise ValueError("Meridian input must contain a complete, consecutive weekly timeline")
+
+    holdout_start = dates[-holdout_weeks]
+    holdout_end = dates[-1]
+    training_end = dates[-holdout_weeks - 1]
+    return {
+        "start_date": dates[0].date().isoformat(),
+        "training_end": training_end.date().isoformat(),
+        "holdout_start": holdout_start.date().isoformat(),
+        "holdout_end": holdout_end.date().isoformat(),
+        "holdout_weeks": holdout_weeks,
+        "training_weeks": len(dates) - holdout_weeks,
+        "total_weeks": len(dates),
+    }
+
+
 def _save_chart(chart: Any, path: Path) -> None:
     """Save a Meridian Altair visualization as self-contained HTML."""
     if chart is not None and hasattr(chart, "save"):
@@ -102,6 +138,104 @@ def _write_xarray_table(dataset: Any, path: Path) -> None:
         )
 
 
+def _write_posterior_diagnostics(inference_data: Any, output: Path) -> dict[str, Any]:
+    """Persist numeric posterior summaries, R-hat, effective samples and divergences."""
+    try:
+        import arviz as az
+    except ImportError as exc:  # pragma: no cover - included by Google Meridian
+        raise RuntimeError("ArviZ is required to export numeric posterior diagnostics") from exc
+
+    posterior = inference_data.posterior
+    summary = az.summary(posterior, hdi_prob=0.90, kind="all", round_to=None)
+    summary.index.name = "parameter"
+    summary.reset_index().to_csv(output / "posterior_summary.csv", index=False)
+
+    diagnostic_columns = [
+        column
+        for column in ("parameter", "mean", "sd", "hdi_5%", "hdi_95%", "mcse_mean", "ess_bulk", "ess_tail", "r_hat")
+        if column in summary.reset_index().columns
+    ]
+    summary.reset_index()[diagnostic_columns].to_csv(
+        output / "rhat_by_parameter.csv", index=False
+    )
+
+    rhat_values = (
+        summary["r_hat"].to_numpy(dtype=float)
+        if "r_hat" in summary.columns
+        else np.asarray([], dtype=float)
+    )
+    finite_rhat = rhat_values[np.isfinite(rhat_values)]
+
+    sample_stats = getattr(inference_data, "sample_stats", None)
+    divergence_count = None
+    divergence_rate = None
+    if sample_stats is not None and "diverging" in sample_stats:
+        divergences = np.asarray(sample_stats["diverging"].values, dtype=bool)
+        divergence_count = int(divergences.sum())
+        divergence_rate = float(divergences.mean()) if divergences.size else None
+
+    posterior_sizes = posterior.sizes
+    diagnostics = {
+        "rhat_method": "ArviZ rank-normalized split R-hat",
+        "credible_interval": 0.90,
+        "chains": int(posterior_sizes.get("chain", 0)),
+        "kept_draws_per_chain": int(posterior_sizes.get("draw", 0)),
+        "parameter_count": int(len(summary)),
+        "max_r_hat": float(finite_rhat.max()) if finite_rhat.size else None,
+        "median_r_hat": float(np.median(finite_rhat)) if finite_rhat.size else None,
+        "parameters_r_hat_over_1_01": int((finite_rhat > 1.01).sum()),
+        "parameters_r_hat_over_1_05": int((finite_rhat > 1.05).sum()),
+        "divergence_count": divergence_count,
+        "divergence_rate": divergence_rate,
+        "interpretation": (
+            "Descriptive MCMC diagnostics only. These values do not constitute "
+            "model-use approval or prove causal validity."
+        ),
+    }
+    (output / "posterior_diagnostics.json").write_text(
+        json.dumps(diagnostics, indent=2, default=str), encoding="utf-8"
+    )
+    return diagnostics
+
+
+
+def _write_sampling_failure(
+    output: Path,
+    error: Exception,
+    profile_name: str,
+    sampling: Any,
+    seed: int,
+    windows: dict[str, Any],
+) -> None:
+    """Persist the actual sampling exception and settings before propagating it."""
+    failure = {
+        "profile": profile_name,
+        "seed": seed,
+        "chains": sampling.chains,
+        "adapt_draws_per_chain": sampling.adapt,
+        "burnin_draws_per_chain": sampling.burnin,
+        "kept_draws_per_chain": sampling.draws,
+        "prior_draws": sampling.prior_draws,
+        "training_start": windows["start_date"],
+        "training_end": windows["training_end"],
+        "holdout_start": windows["holdout_start"],
+        "holdout_end": windows["holdout_end"],
+        "exception_type": type(error).__name__,
+        "message": str(error),
+        "interpretation": (
+            "Sampling did not complete. No posterior, model-health, ROI or allocation "
+            "result should be inferred from this run."
+        ),
+    }
+    (output / "sampling_failure.json").write_text(
+        json.dumps(failure, indent=2, default=str), encoding="utf-8"
+    )
+
+def _is_meridian_sampling_error(error: Exception) -> bool:
+    """Return True only for Meridian's documented non-convergence plotting error."""
+    return any(base.__name__ == "MCMCSamplingError" for base in type(error).__mro__)
+
+
 def run_meridian(
     frame: pd.DataFrame,
     output_dir: str | Path,
@@ -116,6 +250,7 @@ def run_meridian(
     if not 0.0 <= spend_constraint <= 1.0:
         raise ValueError("spend_constraint must be between 0 and 1")
 
+    windows = _resolve_time_windows(frame, holdout_weeks)
     (
         analyzer,
         optimizer,
@@ -124,6 +259,7 @@ def run_meridian(
         reviewer,
         data_frame_input_data_builder,
         model,
+        progress,
         spec,
         meridian_serde,
     ) = _meridian_imports()
@@ -132,14 +268,13 @@ def run_meridian(
     output.mkdir(parents=True, exist_ok=True)
     data = build_meridian_input(frame, data_frame_input_data_builder)
 
-    dates = sorted(pd.to_datetime(frame[TIME_COLUMN]).unique())
-    if len(dates) <= holdout_weeks:
-        raise ValueError("holdout_weeks must be shorter than the available history")
-    holdout_start = pd.Timestamp(dates[-holdout_weeks]).date().isoformat()
-    holdout_end = pd.Timestamp(dates[-1]).date().isoformat()
-    training_end = pd.Timestamp(dates[-holdout_weeks - 1]).date().isoformat()
     holdout = spec.HoldoutSpec(
-        spec=[spec.DateRange(start_date=holdout_start, end_date=holdout_end)]
+        spec=[
+            spec.DateRange(
+                start_date=windows["holdout_start"],
+                end_date=windows["holdout_end"],
+            )
+        ]
     )
     model_spec = spec.ModelSpec(
         holdout=holdout,
@@ -151,14 +286,29 @@ def run_meridian(
     mmm = model.Meridian(input_data=data, model_spec=model_spec)
     sampling = PROFILES[profile_name]
 
-    mmm.sample_prior(sampling.prior_draws, seed=seed)
-    mmm.sample_posterior(
-        n_chains=sampling.chains,
-        n_adapt=sampling.adapt,
-        n_burnin=sampling.burnin,
-        n_keep=sampling.draws,
-        seed=seed,
-    )
+    progress_bar = progress.TqdmProgressBar()
+    try:
+        mmm.sample_prior(
+            sampling.prior_draws,
+            seed=seed,
+            progress_callback=progress_bar,
+        )
+        mmm.sample_posterior(
+            n_chains=sampling.chains,
+            n_adapt=sampling.adapt,
+            n_burnin=sampling.burnin,
+            n_keep=sampling.draws,
+            seed=seed,
+            progress_callback=progress_bar,
+        )
+    except Exception as exc:
+        _write_sampling_failure(output, exc, profile_name, sampling, seed, windows)
+        raise
+
+    # Save the fitted model before optional reporting so that a downstream chart failure
+    # cannot discard the actual posterior and input-data/model specification.
+    meridian_serde.save_meridian(mmm, str(output / "meridian_model.binpb"))
+    posterior_diagnostics = _write_posterior_diagnostics(mmm.inference_data, output)
 
     health = reviewer.ModelReviewer(mmm).run()
     health.output_model_health_card(filename="model_health.html", filepath=str(output))
@@ -167,15 +317,36 @@ def run_meridian(
         "summary_message": health.summary_message,
         "health_score": float(health.health_score),
         "checks_status": {str(key): str(value) for key, value in health.checks_status.items()},
-        "channel_calibration_status": dict(health.channel_calibration_status),
+        "channel_calibration_status": {
+            str(key): bool(value) for key, value in health.channel_calibration_status.items()
+        },
         "experimental_calibration_claimed": False,
+        "interpretation": (
+            "Meridian health checks are diagnostic evidence, not a model approval decision."
+        ),
     }
     (output / "model_health.json").write_text(
         json.dumps(health_status, indent=2, default=str), encoding="utf-8"
     )
 
     diagnostics = visualizer.ModelDiagnostics(mmm)
-    _save_chart(diagnostics.plot_rhat_boxplot(), output / "rhat_diagnostics.html")
+    try:
+        _save_chart(diagnostics.plot_rhat_boxplot(), output / "rhat_diagnostics.html")
+    except Exception as exc:
+        if not _is_meridian_sampling_error(exc):
+            raise
+        (output / "rhat_plot_unavailable.json").write_text(
+            json.dumps(
+                {
+                    "error_type": type(exc).__name__,
+                    "message": str(exc),
+                    "numeric_rhat_export": "posterior_summary.csv and rhat_by_parameter.csv",
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+
     _save_chart(
         diagnostics.plot_prior_and_posterior_distribution(parameter="roi_m"),
         output / "prior_posterior_roi.html",
@@ -223,17 +394,19 @@ def run_meridian(
         output / "analyzer_predictive_accuracy.csv",
     )
 
-    start_date = pd.Timestamp(dates[0]).date().isoformat()
-    end_date = pd.Timestamp(dates[-1]).date().isoformat()
     summarizer.Summarizer(mmm).output_model_results_summary(
-        "model_results.html", str(output), start_date, end_date
+        "model_results.html",
+        str(output),
+        windows["start_date"],
+        windows["holdout_end"],
     )
 
-    # Optimization is restricted to the fitted training window. The final 13 weeks remain
-    # an untouched predictive evaluation period and are not used to set the proposed mix.
+    # Meridian excludes KPI values in the holdout from the likelihood. The media
+    # series remains present to preserve carryover/adstock context. Optimization is
+    # separately bounded to training dates only.
     optimization_results = optimizer.BudgetOptimizer(mmm).optimize(
-        start_date=start_date,
-        end_date=training_end,
+        start_date=windows["start_date"],
+        end_date=windows["training_end"],
         fixed_budget=True,
         spend_constraint_lower=spend_constraint,
         spend_constraint_upper=spend_constraint,
@@ -247,10 +420,10 @@ def run_meridian(
         optimization_results.optimized_data,
         output / "budget_optimized.csv",
     )
-    meridian_serde.save_meridian(mmm, str(output / "meridian_model.binpb"))
 
     return {
         "framework": "Google Meridian",
+        "framework_version": "2.2.2",
         "profile": profile_name,
         "decision_grade_sampling_profile": sampling.decision_grade,
         "chains": sampling.chains,
@@ -259,11 +432,16 @@ def run_meridian(
         "kept_draws_per_chain": sampling.draws,
         "prior_draws": sampling.prior_draws,
         "seed": seed,
-        "holdout_start": holdout_start,
-        "holdout_end": holdout_end,
-        "holdout_weeks": holdout_weeks,
-        "optimization_start": start_date,
-        "optimization_end": training_end,
+        "training_start": windows["start_date"],
+        "training_end": windows["training_end"],
+        "holdout_start": windows["holdout_start"],
+        "holdout_end": windows["holdout_end"],
+        "holdout_weeks": windows["holdout_weeks"],
+        "training_weeks": windows["training_weeks"],
+        "holdout_kpi_excluded_from_likelihood": True,
+        "holdout_media_retained_for_adstock_context": True,
+        "optimization_start": windows["start_date"],
+        "optimization_end": windows["training_end"],
         "max_lag_weeks": DEFAULT_MAX_LAG_WEEKS,
         "adstock": "geometric",
         "saturation": "Hill",
@@ -275,5 +453,6 @@ def run_meridian(
         ],
         "health_status": health_status["overall_status"],
         "health_score": health_status["health_score"],
+        "posterior_diagnostics": posterior_diagnostics,
         "artifacts": sorted(path.name for path in output.iterdir()),
     }

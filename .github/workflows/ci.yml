@@ -32,6 +32,12 @@ jobs:
         run: mmm-lab validate
       - name: Run chronological OLS benchmark on the pinned panel
         run: mmm-lab run --baseline-only
+      - name: Run channel identifiability assessment (training period only)
+        run: >
+          python -m mmm_decision_lab.identifiability
+          --manifest reports/identifiability/input/meridian_run_manifest.json
+          --response-curves reports/identifiability/input/response_curve_spend_range.csv
+          --output artifacts/identifiability
       - name: Upload generated baseline evidence
         uses: actions/upload-artifact@v4
         with:
