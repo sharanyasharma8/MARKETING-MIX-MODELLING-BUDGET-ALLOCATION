@@ -8,7 +8,6 @@ on:
       - "src/mmm_decision_lab/config.py"
       - "src/mmm_decision_lab/data.py"
       - "pyproject.toml"
-      - ".github/workflows/meridian-smoke.yml"
   pull_request:
     branches: [main]
     paths:
@@ -16,7 +15,6 @@ on:
       - "src/mmm_decision_lab/config.py"
       - "src/mmm_decision_lab/data.py"
       - "pyproject.toml"
-      - ".github/workflows/meridian-smoke.yml"
   workflow_dispatch:
     inputs:
       profile:
@@ -40,10 +38,9 @@ permissions:
   contents: read
 
 # Serialize primary-model fits with the seven-scenario sensitivity workflow.
-# Version 2 retires the stale terminal-cancelled Run #21 concurrency group.
-# The sensitivity workflow uses this exact same key.
+# Version 3 is the recovered shared lane, paired with the sensitivity workflow.
 concurrency:
-  group: account3-standard-evidence-refs/heads/main-v2
+  group: account3-standard-evidence-refs/heads/main-v3
   cancel-in-progress: false
 
 jobs:
@@ -87,7 +84,7 @@ jobs:
 
           echo "Files changed in this event:"
           printf '%s\n' "$CHANGED_FILES"
-          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml|\.github/workflows/meridian-smoke\.yml)$'; then
+          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml)$'; then
             echo "run_model=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_model=false" >> "$GITHUB_OUTPUT"

@@ -3,7 +3,7 @@ name: MMM sensitivity and falsification evidence
 on:
   push:
     # The expensive standard MCMC matrix has one authoritative execution lane.
-    # Changes to the workflow definition itself do not launch another matrix.
+    # Workflow-definition changes are included for deliberate scheduling recovery.
     branches:
       - main
     paths:
@@ -14,11 +14,11 @@ on:
       - ".github/workflows/sensitivity-evidence.yml"
   workflow_dispatch:
 
-# Version 2 retires the stale concurrency group held by the terminal-cancelled
-# Run #21 wrapper. The primary Meridian workflow uses this exact same new key.
-# Normal runs remain serialized and are never auto-cancelled.
+# Version 3 is the recovered shared lane after the stale Run #21 group and
+# the duplicate workflow-only primary smoke trigger were retired.
+# The primary Meridian workflow uses this exact same key.
 concurrency:
-  group: account3-standard-evidence-refs/heads/main-v2
+  group: account3-standard-evidence-refs/heads/main-v3
   cancel-in-progress: false
 
 permissions:
