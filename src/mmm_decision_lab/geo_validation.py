@@ -325,44 +325,78 @@ def _per_geo_metrics(dataset: Any, training: Sequence[str],
 
 
 def _convergence(inference_data: Any) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Compute numeric diagnostics variable-by-variable to bound peak memory."""
     try:
         import arviz as az
     except ImportError:
         return {"status": "unavailable", "reason": "ArviZ is not installed."}, pd.DataFrame()
     try:
         groups = set(inference_data.groups())
-        if "posterior" not in groups:
+        if "posterior" not in groups or not hasattr(inference_data, "posterior"):
             return {"status": "unavailable", "reason": "InferenceData has no posterior group."}, pd.DataFrame()
 
-        def diagnostic_frame(result: Any, metric_name: str) -> pd.DataFrame:
-            """Flatten ArviZ xarray DataArray/Dataset output to parameter/value rows."""
+        rows: list[dict[str, Any]] = []
+        variable_errors: dict[str, str] = {}
+        posterior = inference_data.posterior
+        for variable in posterior.data_vars:
+            data_array = posterior[variable]
+            values = np.asarray(data_array.values, dtype=float)
+            if values.ndim < 2 or values.shape[0] < 2 or values.shape[1] < 4:
+                variable_errors[str(variable)] = "Expected at least two chains and four draws."
+                continue
             try:
-                frame = result.to_dataframe(name=metric_name).reset_index()
-            except TypeError:
-                frame = result.to_dataframe().reset_index()
-                variable_names = list(getattr(result, "data_vars", {}))
-                coordinate_columns = [column for column in frame.columns if column not in variable_names]
-                frame = frame.melt(
-                    id_vars=coordinate_columns, var_name="variable", value_name=metric_name
-                )
-            dimensions = [column for column in frame.columns if column != metric_name]
-            frame["parameter"] = (
-                frame[dimensions].astype(str).agg("[".join, axis=1)
-                if dimensions else "scalar"
-            )
-            return frame[["parameter", metric_name]]
+                # Array-level calls avoid materializing diagnostics for the full
+                # posterior dataset simultaneously. ArviZ applies the same rank
+                # R-hat, bulk ESS and mean-MCSE definitions to each parameter.
+                rhat_values = np.asarray(az.rhat(values, method="rank"), dtype=float).reshape(-1)
+                ess_values = np.asarray(az.ess(values, method="bulk"), dtype=float).reshape(-1)
+                mcse_values = np.asarray(az.mcse(values, method="mean"), dtype=float).reshape(-1)
+            except Exception as exc:
+                variable_errors[str(variable)] = f"{type(exc).__name__}: {exc}"
+                continue
 
-        rhat = diagnostic_frame(az.rhat(inference_data, method="rank"), "r_hat")
-        ess = diagnostic_frame(az.ess(inference_data, method="bulk"), "ess_bulk")
-        mcse = diagnostic_frame(az.mcse(inference_data, method="mean"), "mcse_mean")
-        table = rhat.merge(ess, on="parameter", how="outer").merge(
-            mcse, on="parameter", how="outer"
-        )
+            trailing_shape = values.shape[2:]
+            trailing_dims = tuple(data_array.dims[2:])
+            parameter_indices = list(np.ndindex(trailing_shape)) if trailing_shape else [()]
+            if not trailing_shape:
+                parameter_indices = [()]
+            for flat_index, index in enumerate(parameter_indices):
+                labels = []
+                for dim, coordinate_index in zip(trailing_dims, index):
+                    try:
+                        label = data_array.coords[dim].values[coordinate_index]
+                        if isinstance(label, bytes):
+                            label = label.decode("utf-8", errors="replace")
+                    except Exception:
+                        label = coordinate_index
+                    labels.append(str(label))
+                parameter = str(variable)
+                if labels:
+                    parameter += "[" + ",".join(labels) + "]"
+                rows.append({
+                    "parameter": parameter,
+                    "r_hat": float(rhat_values[flat_index]) if flat_index < len(rhat_values) else np.nan,
+                    "ess_bulk": float(ess_values[flat_index]) if flat_index < len(ess_values) else np.nan,
+                    "mcse_mean": float(mcse_values[flat_index]) if flat_index < len(mcse_values) else np.nan,
+                })
+
+        table = pd.DataFrame(rows, columns=["parameter", "r_hat", "ess_bulk", "mcse_mean"])
+        if table.empty:
+            return {
+                "status": "unavailable",
+                "reason": "ArviZ did not return numeric diagnostics for any posterior parameter.",
+                "variable_errors": variable_errors,
+            }, table
+
         rv = pd.to_numeric(table["r_hat"], errors="coerce")
         ev = pd.to_numeric(table["ess_bulk"], errors="coerce")
         mv = pd.to_numeric(table["mcse_mean"], errors="coerce")
         summary: dict[str, Any] = {
-            "status": "available",
+            "status": "available" if rv.notna().any() and ev.notna().any() and mv.notna().any() else "partially_available",
+            "diagnostic_method": "ArviZ array-level rank R-hat, bulk ESS, mean MCSE; variable-by-variable",
+            "posterior_variable_count": int(len(posterior.data_vars)),
+            "parameter_count": int(len(table)),
+            "variable_errors": variable_errors,
             "r_hat": {
                 "count": int(rv.notna().sum()),
                 "median": float(rv.median()) if rv.notna().any() else None,
