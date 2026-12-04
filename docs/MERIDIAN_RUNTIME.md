@@ -93,6 +93,19 @@ This run is an execution proof, not a successful model review:
 The smoke artifact predates the explicit numeric posterior-diagnostic exports added to this runtime branch; its R-hat counts above were calculated from the data embedded in Meridian's saved R-hat HTML chart. The updated runtime writes parameter-level posterior summaries, R-hat and sampler-divergence metrics directly. Treat the generated channel ROI, mROI and allocation outputs from this smoke run as uninterpretable for decision use while convergence fails. The standard-profile pull-request run must be reviewed independently; increasing iterations does not guarantee convergence.
 
 
+## Sensitivity sampling batch controls
+
+The seven-scenario standard sensitivity matrix preserves the full configured sampling profile: four chains, 1,000 adaptation steps, 500 burn-in draws, 1,000 retained draws per chain, 500 prior draws and seed 2026. To reduce temporary tensors, it uses Meridian's supported batching arguments:
+
+| Control | Value | Effect |
+|---|---:|---|
+| Posterior chain batch | 1 | Four chains are executed sequentially |
+| Prior sampling batch size | 5 | Caps temporary work during prior-sample transformations |
+| Posterior reconstruction batch size | 1 | Caps chain/draw samples reconstructed in one forward pass |
+| Posterior parallel iterations | 1 | Keeps posterior loop execution serial |
+
+These controls do not change the number of requested samples, model assumptions, prior definitions, holdout, or eligibility thresholds. They can increase runtime while lowering peak memory. See [Meridian sample_prior](https://developers.google.com/meridian/reference/api/meridian/model/model#sample_prior) and [Meridian sample_posterior](https://developers.google.com/meridian/reference/api/meridian/model/model#sample_posterior).
+
 ## Sensitivity runner memory telemetry
 
 Each standard sensitivity scenario writes a `memory_telemetry.log` beside its other scenario artifacts and emits matching GitHub Actions notices every 30 seconds. The trace records cgroup v1/v2 memory usage and limit when exposed by the runner, host total and available memory, swap totals/free, and the Python fit process's `VmRSS`, peak resident high-water mark (`VmHWM`), `VmSize` and `VmData` from `/proc/<pid>/status`. The trace is diagnostic only; it does not change Meridian, sampling counts, model assumptions or eligibility criteria.
