@@ -3,7 +3,7 @@ name: MMM sensitivity and falsification evidence
 on:
   push:
     # The expensive standard MCMC matrix has one authoritative execution lane.
-    # Changes to the workflow definition itself do not launch another matrix.
+    # Workflow-definition changes are included for deliberate scheduling recovery.
     branches:
       - main
     paths:
