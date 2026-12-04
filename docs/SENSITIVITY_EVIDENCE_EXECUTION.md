@@ -201,7 +201,7 @@ At the latest inspection:
 - The other six standard-profile scenario jobs were queued.
 - No final scenario result or final aggregate had yet been produced; therefore current scenario counts, convergence status and channel-ranking stability remain NOT_ASSESSED.
 
-The standard sampling contract remains four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The current main workflow records posterior chain batches `[1,1,1,1]`, prior batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`. PR #51 proposes further batch-size changes but remains an open, unmerged proposal; those values are not part of the current main run.
+The standard sampling contract remains four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The current main workflow records posterior chain batches `[1,1,1,1]`, prior batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`. PR #51 proposed lower prior/reconstruction batch sizes but was closed as superseded while the corrected matrix was active. No batch-size change was merged; the current run retains prior batch size 10 and posterior reconstruction batch size 5. Its per-process VmRSS/VmHWM telemetry will inform whether a separate tuning change is justified after the run reaches a terminal state.
 
 Main-branch engineering checks on the corrected commit passed:
 - [CI run #47408638599](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638599): Python 3.11 and 3.12 each reported 203 passed, 1 optional Meridian-dependent test skipped; Ruff passed.
