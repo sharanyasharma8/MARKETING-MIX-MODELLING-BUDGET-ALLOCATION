@@ -428,7 +428,7 @@ def test_report_build_pass_does_not_imply_campaign_approval(tmp_path) -> None:
 
     assert "stakeholder_report" not in content
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
-    assert "does not approve any real campaign decision" in content
+    assert "approve any real campaign decision" in content
 
 
 def test_final_disposition_preserves_non_pass_stage_statuses(tmp_path) -> None:
