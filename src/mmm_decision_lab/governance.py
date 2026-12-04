@@ -164,18 +164,65 @@ def _posterior_diagnostics(root: Path) -> tuple[str, str, list[str], dict[str, A
 
     rhat_values: list[float] = []
     ess_values: list[float] = []
+    undefined_rhat_parameters: list[str] = []
     try:
+        expected_draws = None
+        chains = diagnostics.get("chains")
+        kept_draws = diagnostics.get("kept_draws_per_chain")
+        if chains is not None and kept_draws is not None:
+            chains_value = int(chains)
+            kept_value = int(kept_draws)
+            if chains_value > 0 and kept_value > 0:
+                expected_draws = chains_value * kept_value
+
         for row in rows:
-            rhat = float(row["r_hat"])
-            ess = float(row["ess_bulk"])
-            if not math.isfinite(rhat) or not math.isfinite(ess) or rhat <= 0 or ess <= 0:
-                raise ValueError("R-hat and bulk ESS values must be finite and positive")
-            rhat_values.append(rhat)
+            parameter = str(row.get("parameter", "<unnamed>"))
+            raw_ess = row.get("ess_bulk")
+            if raw_ess in (None, ""):
+                raise ValueError(f"bulk ESS is missing for parameter {parameter}")
+            ess = float(raw_ess)
+            if not math.isfinite(ess) or ess <= 0:
+                raise ValueError(f"bulk ESS must be finite and positive for parameter {parameter}")
             ess_values.append(ess)
+
+            raw_rhat = row.get("r_hat")
+            if raw_rhat in (None, ""):
+                # ArviZ legitimately leaves R-hat undefined for a constant
+                # posterior parameter. Only accept that state when the saved
+                # posterior SD is exactly zero and bulk ESS spans every draw.
+                if "sd" not in row or expected_draws is None:
+                    raise ValueError(
+                        f"R-hat is blank for parameter {parameter} without SD and draw-count evidence"
+                    )
+                sd = float(row["sd"])
+                if (
+                    not math.isfinite(sd)
+                    or not math.isclose(sd, 0.0, rel_tol=0.0, abs_tol=1e-12)
+                    or not math.isclose(
+                        ess, float(expected_draws), rel_tol=0.0, abs_tol=1e-9
+                    )
+                ):
+                    raise ValueError(
+                        f"R-hat is undefined for non-constant or incompletely sampled parameter {parameter}"
+                    )
+                undefined_rhat_parameters.append(parameter)
+                continue
+
+            rhat = float(raw_rhat)
+            if not math.isfinite(rhat) or rhat <= 0:
+                raise ValueError(f"R-hat must be finite and positive for parameter {parameter}")
+            rhat_values.append(rhat)
+
+        if not rhat_values:
+            raise ValueError("R-hat export contains no assessable parameter values")
+
         max_rhat = float(diagnostics["max_r_hat"])
         over_1_01 = int(diagnostics["parameters_r_hat_over_1_01"])
         divergence_count = int(diagnostics["divergence_count"])
         divergence_rate = float(diagnostics["divergence_rate"])
+        declared_parameter_count = diagnostics.get("parameter_count")
+        if declared_parameter_count is not None and int(declared_parameter_count) != len(rows):
+            raise ValueError("posterior_diagnostics.json parameter_count conflicts with rhat_by_parameter.csv")
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         return (
             "NOT_ASSESSED",
@@ -210,18 +257,21 @@ def _posterior_diagnostics(root: Path) -> tuple[str, str, list[str], dict[str, A
         "divergence_count": divergence_count,
         "divergence_rate": divergence_rate,
         "parameter_count": len(rows),
+        "rhat_parameters_assessed": len(rhat_values),
+        "rhat_parameters_unassessed_zero_variance": len(undefined_rhat_parameters),
+        "undefined_rhat_parameters": undefined_rhat_parameters,
     }
     if not math.isclose(max_rhat, table_max_rhat, rel_tol=1e-5, abs_tol=1e-6):
         return (
             "FAIL",
-            "posterior_diagnostics.json max_r_hat conflicts with rhat_by_parameter.csv.",
+            "posterior_diagnostics.json max_r_hat conflicts with assessable values in rhat_by_parameter.csv.",
             evidence,
             details,
         )
     if over_1_01 != table_over_1_01:
         return (
             "FAIL",
-            "posterior_diagnostics.json R-hat threshold count conflicts with rhat_by_parameter.csv.",
+            "posterior_diagnostics.json R-hat threshold count conflicts with assessable values in rhat_by_parameter.csv.",
             evidence,
             details,
         )
@@ -238,6 +288,15 @@ def _posterior_diagnostics(root: Path) -> tuple[str, str, list[str], dict[str, A
             "WARNING",
             f"R-hat and bulk ESS exports are internally consistent, but {divergence_count} "
             f"divergences ({divergence_rate:.4%}) require analyst review.",
+            evidence,
+            details,
+        )
+    if undefined_rhat_parameters:
+        return (
+            "WARNING",
+            f"Numeric posterior diagnostics are internally consistent, but R-hat was undefined "
+            f"for {len(undefined_rhat_parameters)} zero-variance parameters with full effective draws; "
+            "those parameters are explicitly NOT_ASSESSED.",
             evidence,
             details,
         )
