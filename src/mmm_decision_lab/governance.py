@@ -20,6 +20,7 @@ from mmm_decision_lab.config import (
     SOURCE_COMMIT,
     SOURCE_GIT_BLOB_SHA1,
 )
+from mmm_decision_lab.sensitivity import build_sensitivity_matrix
 
 _FATAL_DATA_CHECKS = (
     "required_schema",
@@ -1078,6 +1079,13 @@ def assess_run(
             record_errors.append(f"{malformed_records} scenario record(s) are malformed or lack scenario_id.")
         if len(record_ids) != len(set(record_ids)):
             record_errors.append("scenario_statuses contains duplicate scenario_id values.")
+        expected_scenario_ids = {item.scenario_id for item in build_sensitivity_matrix()}
+        if set(record_ids) != expected_scenario_ids:
+            missing_ids = sorted(expected_scenario_ids - set(record_ids))
+            unexpected_ids = sorted(set(record_ids) - expected_scenario_ids)
+            record_errors.append(
+                f"Scenario IDs do not match the canonical matrix; missing={missing_ids}, unexpected={unexpected_ids}."
+            )
         if eligible_count != 7 or isinstance(eligible_count, bool):
             record_errors.append(
                 f"decision_evidence_eligible_scenarios must be exactly 7, received {eligible_count!r}."
