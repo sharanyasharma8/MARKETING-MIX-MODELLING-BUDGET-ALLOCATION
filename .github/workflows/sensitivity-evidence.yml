@@ -16,10 +16,12 @@ on:
 
 # Version 3 is the recovered shared lane after the stale Run #21 group and
 # the duplicate workflow-only primary smoke trigger were retired.
+# A single marked main push may reclaim the known failed scalar-diagnostic run;
+# all ordinary pushes and manual dispatches retain non-cancelling serialization.
 # The primary Meridian workflow uses this exact same key.
 concurrency:
   group: account3-standard-evidence-refs/heads/main-v3
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[reclaim-stale-lock]') }}
 
 permissions:
   contents: read
