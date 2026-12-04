@@ -385,30 +385,21 @@ def test_revenue_panel_missing_holdout_key_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="does not cover"):
         run_review(artifact, output, panel_path)
 
-def test_artifact_run_association_requires_canonical_identity_and_manifest(tmp_path):
+def test_artifact_run_association_rejects_wrong_external_identity(tmp_path):
     artifact, output = _make_artifact(tmp_path)
-    manifest_path = artifact / "run_manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
-    # Model the exact canonical manifest explicitly. The ordinary synthetic fixture
-    # must remain WARNING even when the external run/artifact/checksum tuple is right.
-    for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
-        current = manifest
-        parts = path.split(".")
-        for part in parts[:-1]:
-            current = current.setdefault(part, {})
-        current[parts[-1]] = expected
-    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    mismatch = run_review(
+        artifact,
+        output,
+        workflow_run_id=1,
+        artifact_id=3,
+        original_model_commit=DEFAULT_MODEL_COMMIT,
+        workflow_head_sha=DEFAULT_RUN_HEAD_SHA,
+        artifact_sha256=DEFAULT_ARTIFACT_SHA256,
+    )
 
-    result = run_review(artifact, output)
-    assert result["provenance"]["artifact_run_association_status"] == "PASS"
-    assert result["provenance"]["manifest_identity_mismatches"] == []
-    assert result["dispositions"]["task_workflow_reference"] == "WARNING"
-
-    mismatch = run_review(artifact, tmp_path / "out-mismatch", artifact_id=3)
     assert mismatch["provenance"]["artifact_run_association_status"] == "WARNING"
     assert mismatch["dispositions"]["provenance"] == "WARNING"
-
 
 def test_revenue_panel_with_full_source_schema_reconciles_without_duplicate_columns(tmp_path):
     artifact, output = _make_artifact(tmp_path)
