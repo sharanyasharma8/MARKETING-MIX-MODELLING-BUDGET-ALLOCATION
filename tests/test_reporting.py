@@ -3,8 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
-
 from mmm_decision_lab.reporting import generate_stakeholder_report
 
 
@@ -435,18 +433,18 @@ def test_report_build_pass_does_not_imply_campaign_approval(tmp_path: Path) -> N
     assert "does not approve any real campaign decision" in content
 
 
-@pytest.mark.parametrize(
-    ("stage_status", "expected"),
-    [("WARNING", "WARNING"), ("NOT_ASSESSED", "WARNING"), ("FAILED", "BLOCKED")],
-)
-def test_final_disposition_preserves_non_pass_stage_statuses(
-    tmp_path: Path, stage_status: str, expected: str
-) -> None:
-    _seed_complete_evidence(tmp_path)
-    pipeline = json.loads((tmp_path / "review_pipeline.json").read_text())
-    pipeline["stages"][0]["status"] = stage_status
-    _write_json(tmp_path / "review_pipeline.json", pipeline)
+def test_final_disposition_preserves_non_pass_stage_statuses(tmp_path: Path) -> None:
+    for stage_status, expected in (
+        ("WARNING", "WARNING"),
+        ("NOT_ASSESSED", "WARNING"),
+        ("FAILED", "BLOCKED"),
+    ):
+        case_root = tmp_path / stage_status
+        _seed_complete_evidence(case_root)
+        pipeline = json.loads((case_root / "review_pipeline.json").read_text())
+        pipeline["stages"][0]["status"] = stage_status
+        _write_json(case_root / "review_pipeline.json", pipeline)
 
-    content = generate_stakeholder_report(tmp_path).read_text()
+        content = generate_stakeholder_report(case_root).read_text()
 
-    assert expected in content
+        assert expected in content
