@@ -27,6 +27,50 @@ DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f
 TASK_BRIEF_RUN_ARTIFACT_ID = 15751398903
 TASK_BRIEF_RUN_ARTIFACT_SHA256 = "4b6d233cb4ce3decd8c6e28f6373d5a4a7781041ddbafd2e56dcd144a3005b08"
 
+
+PRIMARY_MANIFEST_EXPECTATIONS = {
+    "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+    "dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+    "dataset_rows": 6240,
+    "data_profile.rows": 6240,
+    "data_profile.geographies": 40,
+    "data_profile.weeks": 156,
+    "data_profile.start_date": "2021-01-25",
+    "data_profile.end_date": "2024-01-15",
+    "meridian.framework_version": "2.2.2",
+    "meridian.profile": "standard",
+    "meridian.decision_grade_sampling_profile": True,
+    "meridian.chains": 4,
+    "meridian.adapt_draws_per_chain": 1000,
+    "meridian.burnin_draws_per_chain": 500,
+    "meridian.kept_draws_per_chain": 1000,
+    "meridian.prior_draws": 500,
+    "meridian.seed": 2026,
+    "meridian.training_start": "2021-01-25",
+    "meridian.training_end": "2023-10-16",
+    "meridian.holdout_start": "2023-10-23",
+    "meridian.holdout_end": "2024-01-15",
+    "meridian.holdout_weeks": 13,
+    "meridian.training_weeks": 143,
+    "meridian.holdout_kpi_excluded_from_likelihood": True,
+}
+
+
+def _primary_manifest_mismatches(manifest: dict[str, Any]) -> list[str]:
+    """Return canonical standard-run manifest fields that do not match the reference."""
+    mismatches = []
+    for path, expected in PRIMARY_MANIFEST_EXPECTATIONS.items():
+        value: Any = manifest
+        for part in path.split("."):
+            if not isinstance(value, dict) or part not in value:
+                value = None
+                break
+            value = value[part]
+        if value != expected:
+            mismatches.append(path)
+    return mismatches
+
+
 ACCURACY_KEYS = ["metric", "geo_granularity", "evaluation_set"]
 REQUIRED_ACCURACY = {
     (metric, granularity, evaluation_set)
@@ -831,12 +875,14 @@ def run_review(
         "MAPE = mean(abs(error/actual)); wMAPE = sum(abs(error))/sum(actual).",
     }
     posterior_review = posterior_summary
+    manifest_mismatches = _primary_manifest_mismatches(manifest)
     artifact_association_matches = (
         workflow_run_id == DEFAULT_WORKFLOW_RUN_ID
         and artifact_id == DEFAULT_ARTIFACT_ID
         and original_model_commit == DEFAULT_MODEL_COMMIT
         and workflow_head_sha == DEFAULT_RUN_HEAD_SHA
         and artifact_sha256 == DEFAULT_ARTIFACT_SHA256
+        and not manifest_mismatches
     )
     artifact_association_status = "PASS" if artifact_association_matches else "WARNING"
     task_run_reference_status = (
@@ -882,16 +928,18 @@ def run_review(
             "artifact_run_association_status": artifact_association_status,
             "artifact_run_association_note": (
                 f"GitHub's run-scoped artifact listing confirms artifact {DEFAULT_ARTIFACT_ID} "
-                f"({DEFAULT_ARTIFACT_SHA256}) under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
-                "The downloaded archive checksum and workflow head match this listing."
+                f"({DEFAULT_ARTIFACT_SHA256}) under workflow run {DEFAULT_WORKFLOW_RUN_ID}; "
+                "the supplied run/artifact/commit/checksum tuple and embedded model manifest "
+                "match the canonical standard-run reference."
                 if artifact_association_matches
                 else (
-                    f"The supplied run/artifact/commit/checksum identity does not match the "
-                    f"verified standard-run reference ({DEFAULT_WORKFLOW_RUN_ID}, "
-                    f"{DEFAULT_ARTIFACT_ID}, {DEFAULT_MODEL_COMMIT}, {DEFAULT_ARTIFACT_SHA256}); "
-                    "treat this association as unverified."
+                    f"The supplied run/artifact/commit/checksum identity or embedded standard-run "
+                    f"manifest does not match the verified reference ({DEFAULT_WORKFLOW_RUN_ID}, "
+                    f"{DEFAULT_ARTIFACT_ID}, {DEFAULT_MODEL_COMMIT}, {DEFAULT_ARTIFACT_SHA256}). "
+                    f"Manifest fields that differ: {manifest_mismatches}. Treat this association as unverified."
                 )
             ),
+            "manifest_identity_mismatches": manifest_mismatches,
             "original_model_commit": original_model_commit,
             "workflow_head_sha": workflow_head_sha,
             "dataset_url": manifest.get("dataset_url"),
