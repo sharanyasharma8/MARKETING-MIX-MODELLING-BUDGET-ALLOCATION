@@ -277,6 +277,7 @@ def _finding(
             "severity": severity,
             "category": category,
             "title": title,
+            "description": title,
             "evidence": evidence,
             "impact": impact,
             "recommendation": recommendation,
@@ -291,6 +292,7 @@ def _write_findings_csv(path: Path, findings: list[dict[str, str]]) -> None:
         "severity",
         "category",
         "title",
+        "description",
         "evidence",
         "impact",
         "recommendation",
@@ -336,13 +338,13 @@ def _write_summary(path: Path, assessment: dict[str, Any]) -> None:
     else:
         lines.extend(
             [
-                "| ID | Severity | Category | Finding | Evidence reference | Impact | Recommended remediation | Status |",
+                "| ID | Severity | Category | Description | Evidence reference | Impact | Recommended remediation | Status |",
                 "|---|---|---|---|---|---|---|---|",
             ]
         )
         for item in assessment["findings"]:
             values = [
-                item["id"], item["severity"], item["category"], item["title"],
+                item["id"], item["severity"], item["category"], item["description"],
                 item["evidence"], item["impact"], item["recommendation"], item["status"],
             ]
             lines.append(
@@ -371,7 +373,7 @@ def _write_summary(path: Path, assessment: dict[str, Any]) -> None:
 def _validate_findings(findings: list[dict[str, str]]) -> None:
     """Reject malformed or colliding findings before any register/report is emitted."""
     required = {
-        "id", "severity", "evidence", "title", "impact", "recommendation", "status"
+        "id", "severity", "evidence", "title", "description", "impact", "recommendation", "status"
     }
     valid_severities = {"CRITICAL", "HIGH", "MODERATE", "LOW", "INFO"}
     identifiers: set[str] = set()
