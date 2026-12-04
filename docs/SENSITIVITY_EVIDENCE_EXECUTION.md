@@ -172,8 +172,9 @@ checks it against the exact expected execution profile:
 `posterior_parallel_iterations=1`. The standard profile
 (`chains=4`, `adapt=1000`, `burnin=500`, `draws=1000`,
 `prior_draws=500`) remains unchanged and is checked separately. The workflow logs
-cgroup memory and top-process RSS during sampling to help diagnose memory pressure
-versus external runner shutdown.
+cgroup v1/v2 usage and limits when available, host memory and swap, and the fit
+process's `VmRSS`, `VmHWM`, `VmSize` and `VmData` every 30 seconds. Unavailable
+cgroup values are reported as unavailable, not interpreted as zero or as proof of OOM.
 
 ## Historical pre-fix execution — 4 December 2026
 
