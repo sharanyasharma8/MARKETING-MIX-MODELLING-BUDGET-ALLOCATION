@@ -879,10 +879,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         frame, run_dir, profile_name=args.profile, seed=args.seed, dataset_path=args.data,
         stage=args.stage
     )
-    print(json.dumps({"run_status": report.get("run_status", "completed"), "output_dir": str(run_dir),
-                      "training_count": report["training_geographies"]["count"],
-                      "heldout_count": report["heldout_geographies"]["count"],
-                      "sampling_profile": args.profile}, indent=2))
+    summary = {
+        "run_status": report.get("run_status", "completed"),
+        "output_dir": str(run_dir),
+        "sampling_profile": args.profile,
+    }
+    if "training_geographies" in report and "heldout_geographies" in report:
+        summary["training_count"] = report["training_geographies"]["count"]
+        summary["heldout_count"] = report["heldout_geographies"]["count"]
+    if "numeric_convergence" in report:
+        summary["numeric_convergence_status"] = report["numeric_convergence"].get("status")
+    if "model_health" in report:
+        summary["model_health_status"] = report["model_health"].get("status")
+    print(json.dumps(summary, indent=2))
     return 0
 
 
