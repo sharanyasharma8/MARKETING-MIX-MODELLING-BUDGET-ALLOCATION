@@ -163,6 +163,8 @@ class FakeVariableDataset:
         return self.data_vars[key]
 
     def to_dataframe(self):
+        if any(np.asarray(value).ndim == 0 for value in self.data_vars.values()):
+            raise ValueError("no valid index for a 0-dimensional object")
         return pd.DataFrame(self.data_vars)
 
 
@@ -170,7 +172,7 @@ class FakePosterior:
     def __init__(self):
         self.data_vars = {
             "alpha": np.asarray([10.0, 20.0]),
-            "beta": np.asarray([30.0]),
+            "beta": np.asarray(30.0),
         }
 
     def __getitem__(self, names):
@@ -192,7 +194,7 @@ class StreamingFakeArviz:
         cls.calls.append(("rhat", name))
         values = {
             "alpha": np.asarray([1.00, 1.02]),
-            "beta": np.asarray([1.03]),
+            "beta": np.asarray(1.03),
         }
         return FakeVariableDataset({name: values[name]})
 
@@ -205,7 +207,7 @@ class StreamingFakeArviz:
         cls.calls.append(("ess", name))
         values = {
             "alpha": np.asarray([250.0, 180.0]),
-            "beta": np.asarray([160.0]),
+            "beta": np.asarray(160.0),
         }
         return FakeVariableDataset({name: values[name]})
 
@@ -227,59 +229,45 @@ def test_rhat_and_bulk_ess_process_posterior_variables_individually() -> None:
     ]
     assert result["max_rhat"] == pytest.approx(1.03)
     assert result["parameters_over_threshold"] == 2
+    assert result["rhat_parameters_assessed"] == 3
+    assert result["rhat_parameters_unassessed"] == 0
+    assert result["rhat_table"][-1] == {
+        "variable": "beta",
+        "r_hat": pytest.approx(1.03),
+        "rhat_status": "assessed",
+    }
     assert result["bulk_ess_status"] == "assessed"
     assert result["bulk_ess_min"] == pytest.approx(160.0)
     assert result["bulk_ess_parameters_assessed"] == 3
     assert result["divergences"] == 0
 
-class ScalarDiagnosticDataset:
-    def __init__(self, name: str, value: float):
-        self.data_vars = {name: np.asarray(value)}
 
-    def __getitem__(self, key):
-        return self.data_vars[key]
+def test_undefined_scalar_rhat_is_recorded_without_crashing_and_not_passed() -> None:
+    class UndefinedScalarArviz(StreamingFakeArviz):
+        @classmethod
+        def rhat(cls, posterior_variable, method):
+            names = list(posterior_variable.data_vars)
+            name = names[0]
+            values = {
+                "alpha": np.asarray([1.002, 1.004]),
+                "beta": np.asarray(float("nan")),
+            }
+            return FakeVariableDataset({name: values[name]})
 
-    def to_dataframe(self):
-        raise ValueError("no valid index for a 0-dimensional object")
-
-
-class ScalarPosterior:
-    data_vars = {"sigma": np.asarray(1.0)}
-
-    def __getitem__(self, names):
-        assert names == ["sigma"]
-        return self
-
-
-class ScalarArviz:
-    @staticmethod
-    def rhat(posterior_variable, method):
-        assert method == "rank"
-        return ScalarDiagnosticDataset("sigma", 1.03)
-
-    @staticmethod
-    def ess(posterior_variable, method):
-        assert method == "bulk"
-        return ScalarDiagnosticDataset("sigma", 180.0)
-
-
-def test_rhat_diagnostics_preserves_zero_dimensional_scalar_parameters() -> None:
-    inference_data = SimpleNamespace(
-        posterior=ScalarPosterior(),
-        sample_stats={"diverging": np.asarray([[False, False], [False, False]])},
+    result = sensitivity._rhat_diagnostics(
+        SimpleNamespace(
+            posterior=FakePosterior(),
+            sample_stats={"diverging": np.asarray([[False, False]])},
+        ),
+        UndefinedScalarArviz,
     )
 
-    result = sensitivity._rhat_diagnostics(inference_data, ScalarArviz)
-
     assert result["status"] == "review_required"
-    assert result["max_rhat"] == pytest.approx(1.03)
-    assert result["parameters_over_threshold"] == 1
-    assert result["rhat_table"] == [{"variable": "sigma", "r_hat": 1.03}]
-    assert result["bulk_ess_status"] == "assessed"
-    assert result["bulk_ess_min"] == pytest.approx(180.0)
-    assert result["bulk_ess_parameters_assessed"] == 1
-    assert result["divergences"] == 0
-
+    assert result["rhat_parameters_assessed"] == 2
+    assert result["rhat_parameters_unassessed"] == 1
+    assert result["parameters_over_threshold"] == 0
+    assert result["rhat_table"][-1]["r_hat"] is None
+    assert result["rhat_table"][-1]["rhat_status"] == "undefined"
 
 
 class FakeModel:
