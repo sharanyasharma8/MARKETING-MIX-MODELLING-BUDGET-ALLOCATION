@@ -1,0 +1,65 @@
+{
+  "project": "MMM Decision Lab",
+  "manifest_schema": "mmm-identifiability-run-manifest.v1",
+  "dataset_url": "https://raw.githubusercontent.com/google/meridian/4229a279581b11ee09ad6f616324f90778480a25/meridian/data/simulated_data/csv/geo_all_channels.csv",
+  "dataset_source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+  "dataset_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+  "dataset_rows": 6240,
+  "data_profile": {
+    "rows": 6240,
+    "geographies": 40,
+    "weeks": 156,
+    "start_date": "2021-01-25",
+    "end_date": "2024-01-15"
+  },
+  "baseline": {
+    "train_end": "2023-10-16"
+  },
+  "meridian": {
+    "framework": "Google Meridian",
+    "framework_version": "2.2.2",
+    "profile": "standard",
+    "decision_grade_sampling_profile": true,
+    "chains": 4,
+    "adapt_draws_per_chain": 1000,
+    "burnin_draws_per_chain": 500,
+    "kept_draws_per_chain": 1000,
+    "prior_draws": 500,
+    "seed": 2026,
+    "training_start": "2021-01-25",
+    "training_end": "2023-10-16",
+    "holdout_start": "2023-10-23",
+    "holdout_end": "2024-01-15",
+    "holdout_weeks": 13,
+    "training_weeks": 143,
+    "holdout_kpi_excluded_from_likelihood": true,
+    "holdout_media_retained_for_adstock_context": true,
+    "optimization_start": "2021-01-25",
+    "optimization_end": "2023-10-16",
+    "max_lag_weeks": 8,
+    "adstock": "geometric",
+    "saturation": "Hill",
+    "media_prior_type": "ROI",
+    "health_status": "Status.PASS",
+    "health_score": 99.12612629541411
+  },
+  "workflow_run_id": 47153434057,
+  "workflow_run_url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057",
+  "workflow_branch": "account-2/meridian-runtime",
+  "workflow_commit": "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
+  "workflow_artifact_id": 15753848694,
+  "workflow_artifact_name": "meridian-model-47153434057",
+  "workflow_artifact_sha256": "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf",
+  "response_curve_input": {
+    "artifact_file": "response_curves.csv",
+    "artifact_workflow_id": 47153434057,
+    "artifact_archive_sha256": "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf",
+    "committed_projection_file": "response_curve_spend_range.csv",
+    "projection_sha256": "76131d68013e5a6e26154e07247f6caef0d989dda91c400e55fc5a95ea7221d0",
+    "projection_method": "per-channel minimum and maximum spend axis across mean, ci_lo and ci_hi series; derived from original response_curves.csv"
+  },
+  "provenance_notes": [
+    "This is the actual standard-profile Meridian run manifest reduced to the provenance and date-boundary fields consumed by the identifiability assessment. The full workflow artifact remains the source record.",
+    "The archived primary model reference did not include a canonical panel SHA-256; the assessment recomputes the canonical panel hash and labels historical comparison unavailable rather than claiming a match."
+  ]
+}
