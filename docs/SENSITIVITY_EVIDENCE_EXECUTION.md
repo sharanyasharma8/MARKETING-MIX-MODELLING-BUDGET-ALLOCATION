@@ -148,16 +148,19 @@ prove or disprove causal validity.
 ## Workflow-level concurrency
 
 The Meridian model-fit and sensitivity evidence workflows share the active
-concurrency group `account3-standard-evidence-refs/heads/main-v3` with
-`cancel-in-progress: false`. This serializes the primary model fit and the seven-scenario
-sensitivity matrix so they cannot compete for the same hosted compute lane. Both
-workflows validate that manual dispatch targets `main`; the sensitivity workflow
-also restricts automatic push execution to its declared implementation paths.
+concurrency group `account3-standard-evidence-refs/heads/main-v3`. The primary model-fit
+workflow uses `cancel-in-progress: false`. The sensitivity workflow has a narrowly
+scoped one-time recovery exception: it can cancel an in-flight run only for a push to
+`main` whose commit message contains `[reclaim-obsolete-rhat-run]`. This exception was
+used to replace the pre-fix sensitivity matrix after the scalar-safe R-hat correction
+was merged. Ordinary pushes and manual dispatches remain serialized and non-cancelling.
+Both workflows validate manual dispatch against `main`; sensitivity push triggers are
+restricted to the declared implementation paths.
 
-Do not dispatch another fit or matrix while a run holds this group. GitHub retains only
-one pending run per concurrency group, so inspect the Actions queue before retrying.
-The `main-v3` suffix is the currently configured lock; older `main` and `main-v2`
-groups are historical and should not be described as the active setting.
+Do not use the recovery marker for ordinary updates or dispatch another fit/matrix while
+the corrected run holds this group. GitHub retains only one pending run per concurrency
+group, so inspect the Actions queue before retrying. The `main-v3` suffix is the active
+lock; older `main` and `main-v2` groups are historical.
 
 
 ## Memory profile update
@@ -172,12 +175,37 @@ checks it against the exact expected execution profile:
 cgroup memory and top-process RSS during sampling to help diagnose memory pressure
 versus external runner shutdown.
 
-## Latest observed execution — 4 December 2026
+## Historical pre-fix execution — 4 December 2026
 
-The latest seven-scenario standard attempt is [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated evidence artifact is [15879817211](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
+The last completed pre-fix matrix was [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated artifact is [15879817211](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
 
-The machine-readable run manifest records **0 COMPLETE, 7 PARTIAL, 0 FAILED, 0 NOT_RUN and 0/7 decision-evidence-eligible scenarios**. All seven scenarios reached the R-hat diagnostic/export stage and recorded the same exception: `ValueError: no valid index for a 0-dimensional object`. The exception arises when an ArviZ diagnostic dataset containing a scalar (zero-dimensional) parameter is converted to a pandas DataFrame. Bulk ESS values were recorded, and Meridian health was PASS for three scenarios and FAIL for four; however, maximum/median R-hat, parameter counts and divergence totals are null for all seven. Therefore none of the seven outputs is a complete sensitivity result. Do not interpret these outcomes as seven statistical convergence failures, and do not treat any native health PASS as a substitute for missing R-hat diagnostics.
+The manifest recorded **0 COMPLETE, 7 PARTIAL, 0 FAILED, 0 NOT_RUN and 0/7 decision-evidence-eligible scenarios**. All seven scenario runners encountered `ValueError: no valid index for a 0-dimensional object` while exporting scalar ArviZ R-hat values. Bulk ESS and native health outputs were recorded, but maximum/median R-hat, R-hat threshold counts and divergence totals were null. Three native Meridian health summaries were PASS and four were FAIL; none was eligible because the R-hat evidence was missing.
 
-The Action jobs ended with process exit code 1 because the R-hat diagnostic error is raised into the scenario runner. The scenario-level register classifies them as PARTIAL, not FAILED. The aggregation job also returned failure and preserved the partial artifact; its empty ranking-stability output is an intentional withheld result, not evidence of stable or unstable rankings. A scalar-output handling correction and regression test are proposed separately; a new standard-profile run is still required before this workstream can be accepted.
+This was a diagnostic serialization defect, not evidence that seven models statistically failed convergence. The Actions jobs exited non-zero, while the scenario register correctly classified the incomplete records as PARTIAL. The aggregate report withheld channel ranking stability; the empty stability output is not evidence of stable or unstable channel ranks. Archived scenario bundles do not contain posterior draws, so missing diagnostics cannot be reconstructed after the fact. The pre-fix matrix is superseded and must not be presented as a current sensitivity assessment.
 
-The falsification job in the same workflow completed independently. It retained `potential_falsification_warning` (future-media lead joint Wald p=0.00187); the circular-shift placebo empirical p-value was 0.6088. The comparison to the archived primary fit remains `warning_primary_hash_unavailable` because the older primary manifest has no canonical panel SHA-256. Cross-workstream integration remains blocked while the seven-scenario matrix is incomplete.
+## Scalar-safe R-hat correction merged
+
+PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation evaluates R-hat on each posterior variable and reads the resulting array values and dimension coordinates directly rather than converting scalar xarray datasets to a DataFrame. It preserves undefined R-hat values explicitly (`r_hat: null`, `rhat_status: undefined`), counts assessed/unassessed values, and extracts the native divergence count. Eligibility still requires all R-hat values assessed, maximum R-hat at or below 1.01, zero values above threshold, and exactly zero divergences. The correction does not relax model, sampling or decision-evidence gates.
+
+## Corrected replacement run — 5 December 2026
+
+The corrected standard-profile replacement is [workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621), launched from main commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`.
+
+At the latest inspection:
+- The authoritative-main guard passed.
+- The pinned-panel falsification job completed successfully and uploaded its evidence.
+- `reference_geometric_lag8_hill_default_prior` was in progress in the MCMC step.
+- The other six standard-profile scenario jobs were queued.
+- No final scenario result or final aggregate had yet been produced; therefore current scenario counts, convergence status and channel-ranking stability remain NOT_ASSESSED.
+
+The standard sampling contract remains four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The current main workflow records posterior chain batches `[1,1,1,1]`, prior batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`. PR #51 proposes further batch-size changes but remains an open, unmerged proposal; those values are not part of the current main run.
+
+Main-branch engineering checks on the corrected commit passed:
+- [CI run #47408638599](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638599): Python 3.11 and 3.12 each reported 203 passed, 1 optional Meridian-dependent test skipped; Ruff passed.
+- [Packaging run #47408638862](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638862): wheel and source distribution built, metadata validated, and both distributions installed and smoke-tested in clean environments on Python 3.11 and 3.12.
+
+These engineering checks do not establish that the new MCMC run converged. Refresh this section only from terminal job states, scenario manifests, final diagnostics, and the aggregate artifact. A workflow success alone is not analytical acceptance.
+
+The pre-fix run's falsification task reported `potential_falsification_warning` (future-media lead joint Wald p=0.00187; circular-shift placebo empirical p=0.6088). The corrected run #47408638621 has a separate falsification job that passed its execution step; consult that run's own artifact for the current numerical results. Do not copy numerical results from the pre-fix attempt as if they were the new run's output.
+
+Cross-workstream integration remains blocked until all seven current scenario outcomes are terminal, their panel/code lineage is verified, and the exact-run integrated review is generated.
