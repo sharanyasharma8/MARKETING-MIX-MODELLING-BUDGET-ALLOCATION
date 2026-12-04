@@ -16,7 +16,7 @@ from mmm_decision_lab.identifiability import (
 )
 
 
-def make_panel(*, seed=19, correlated=False, constant=None, sparse=None,
+def make_panel(*, seed=19, correlated=False, perfect_collinearity=False, constant=None, sparse=None,
                geographies=6, training_weeks=40, holdout_weeks=8):
     rng = np.random.default_rng(seed)
     dates = pd.date_range("2023-01-02", periods=training_weeks + holdout_weeks, freq="W-MON")
@@ -36,7 +36,11 @@ def make_panel(*, seed=19, correlated=False, constant=None, sparse=None,
                 value = 200 + 30 * i + rng.normal(0, 30)
                 generated.append(max(0.0, value))
             if correlated:
-                generated[1] = generated[0]
+                generated[1] = (
+                    generated[0]
+                    if perfect_collinearity
+                    else max(0.0, generated[0] + rng.normal(0, 5))
+                )
             if constant is not None:
                 generated[constant] = 0.0
             if sparse is not None and (week + geo) % 10 >= 2:
@@ -93,7 +97,7 @@ def test_independent_channel_movement_has_full_rank_design(tmp_path):
 
 
 def test_perfect_collinearity_does_not_report_authoritative_vif(tmp_path):
-    panel = make_panel(correlated=True)
+    panel = make_panel(correlated=True, perfect_collinearity=True)
     run(panel, tmp_path)
     diagnostics = pd.read_csv(tmp_path / "media_design_diagnostics.csv")
     design = diagnostics[diagnostics.design == "impressions_log1p_geo_week_demeaned"]
@@ -110,6 +114,20 @@ def test_constant_channel_is_limited_and_design_is_rank_deficient(tmp_path):
     assert channels.loc["Channel4", "support_classification"] == "limited_independent_support"
     assert pd.isna(channels.loc["Channel4", "within_geo_variance_share"])
 
+
+
+def test_strongly_correlated_but_nonidentical_channels_are_reviewed(tmp_path):
+    panel = make_panel(correlated=True)
+    run(panel, tmp_path)
+    matrices = pd.read_csv(tmp_path / "channel_correlation_matrix.csv")
+    pair = matrices[
+        (matrices.basis == "impressions")
+        & (matrices.transformation == "log1p")
+        & (matrices.scope == "geo_week_demeaned")
+        & (matrices.channel == "Channel0")
+    ]
+    correlation = float(pair.Channel1.iloc[0])
+    assert 0.80 <= correlation < 1.0
 
 def test_high_zero_exposure_is_flagged(tmp_path):
     panel = make_panel(sparse=2)
