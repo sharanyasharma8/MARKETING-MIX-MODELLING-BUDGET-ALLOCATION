@@ -229,13 +229,15 @@ def _overall_disposition(pipeline: dict[str, Any], stages: dict[str, dict[str, A
         for name, item in stages.items()
         if name != "stakeholder_report"
     ]
+    if not values:
+        return recorded if recorded in {"PASS", "WARNING", "BLOCKED", "FAILED"} else "NOT_ASSESSED"
     if any(value in {"BLOCKED", "FAILED", "FAIL"} for value in values):
         return "BLOCKED"
     if any(value in {"WARNING", "NOT_ASSESSED", "NOT_RUN"} for value in values):
         return "WARNING"
-    if recorded in {"PASS", "WARNING"}:
-        return recorded
-    return "NOT_ASSESSED"
+    if all(value == "PASS" for value in values):
+        return "PASS"
+    return recorded if recorded in {"PASS", "WARNING"} else "NOT_ASSESSED"
 
 
 def generate_stakeholder_report(
