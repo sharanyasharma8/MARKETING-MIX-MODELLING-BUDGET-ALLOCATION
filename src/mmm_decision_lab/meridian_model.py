@@ -120,6 +120,46 @@ def _resolve_time_windows(frame: pd.DataFrame, holdout_weeks: int) -> dict[str, 
     }
 
 
+def _select_training_only_knots(
+    frame: pd.DataFrame,
+    training_end: str,
+    data_frame_input_data_builder: Any,
+    aks_class: Any,
+) -> list[int]:
+    """Select time-effect knots from pre-holdout KPI data only.
+
+    Meridian's AKS selector consumes the InputData passed to it. Constructing
+    that InputData from the training period prevents the reserved holdout KPI
+    from influencing the knot locations.
+    """
+    times = pd.to_datetime(frame[TIME_COLUMN], errors="raise")
+    training_frame = frame.loc[times <= pd.Timestamp(training_end)].copy()
+    if training_frame.empty:
+        raise ValueError("Training-only knot selection received an empty training frame.")
+
+    training_dates = pd.DatetimeIndex(
+        pd.to_datetime(training_frame[TIME_COLUMN]).unique()
+    ).sort_values()
+    if training_dates.empty or training_dates[-1].date().isoformat() != training_end:
+        raise ValueError("Training-only knot selection does not end at training_end.")
+
+    training_data = build_meridian_input(training_frame, data_frame_input_data_builder)
+    selection = aks_class(training_data).automatic_knot_selection()
+    raw_knots = getattr(selection, "knots", None)
+    if raw_knots is None:
+        raise ValueError("Meridian AKS did not return knot locations.")
+
+    knot_values = np.asarray(raw_knots, dtype=int).reshape(-1)
+    knots = sorted({int(value) for value in knot_values.tolist()})
+    if not knots:
+        raise ValueError("Meridian AKS returned an empty knot selection.")
+    if knots[0] < 0 or knots[-1] >= len(training_dates):
+        raise ValueError(
+            "Meridian AKS returned a knot outside the pre-holdout training period."
+        )
+    return knots
+
+
 def _save_chart(chart: Any, path: Path) -> None:
     """Save a Meridian Altair visualization as self-contained HTML."""
     if chart is not None and hasattr(chart, "save"):
@@ -243,12 +283,15 @@ def run_meridian(
     holdout_weeks: int = DEFAULT_HOLDOUT_WEEKS,
     seed: int = 2026,
     spend_constraint: float = 0.30,
+    train_only_aks: bool = False,
 ) -> dict[str, Any]:
     """Fit Meridian with a deterministic final-period holdout and export outputs."""
     if profile_name not in PROFILES:
         raise ValueError(f"Unknown sampling profile: {profile_name}")
     if not 0.0 <= spend_constraint <= 1.0:
         raise ValueError("spend_constraint must be between 0 and 1")
+    if not isinstance(train_only_aks, bool):
+        raise TypeError("train_only_aks must be a boolean")
 
     windows = _resolve_time_windows(frame, holdout_weeks)
     (
@@ -276,14 +319,35 @@ def run_meridian(
             )
         ]
     )
-    model_spec = spec.ModelSpec(
-        holdout=holdout,
-        max_lag=DEFAULT_MAX_LAG_WEEKS,
-        adstock_decay_spec="geometric",
-        saturation_spec="hill",
-        media_prior_type="roi",
-    )
+    selected_training_knots: list[int] | None = None
+    if train_only_aks:
+        from meridian.model.knots import AKS
+
+        selected_training_knots = _select_training_only_knots(
+            frame,
+            windows["training_end"],
+            data_frame_input_data_builder,
+            AKS,
+        )
+
+    model_spec_kwargs = {
+        "holdout": holdout,
+        "max_lag": DEFAULT_MAX_LAG_WEEKS,
+        "adstock_decay_spec": "geometric",
+        "saturation_spec": "hill",
+        "media_prior_type": "roi",
+    }
+    if selected_training_knots is not None:
+        model_spec_kwargs["knots"] = selected_training_knots
+    model_spec = spec.ModelSpec(**model_spec_kwargs)
     mmm = model.Meridian(input_data=data, model_spec=model_spec)
+    knot_info = getattr(mmm, "knot_info", None)
+    actual_knot_locations = getattr(knot_info, "knot_locations", selected_training_knots)
+    if actual_knot_locations is not None:
+        actual_knot_locations = [
+            int(value)
+            for value in np.asarray(actual_knot_locations, dtype=int).reshape(-1).tolist()
+        ]
     sampling = PROFILES[profile_name]
 
     progress_bar = progress.TqdmProgressBar()
@@ -443,6 +507,14 @@ def run_meridian(
         "optimization_start": windows["start_date"],
         "optimization_end": windows["training_end"],
         "max_lag_weeks": DEFAULT_MAX_LAG_WEEKS,
+        "time_effects": {
+            "selection_method": (
+                "training_only_automatic_a_spline" if train_only_aks else "meridian_geo_default"
+            ),
+            "selected_knot_locations": actual_knot_locations,
+            "training_selection_end": windows["training_end"] if train_only_aks else None,
+            "holdout_kpi_used_for_selection": False if train_only_aks else None,
+        },
         "adstock": "geometric",
         "saturation": "Hill",
         "media_prior_type": "ROI",
