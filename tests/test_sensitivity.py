@@ -337,6 +337,34 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         assert (tmp_path / "scenarios" / scenario_id / "channel_roi_mroi.csv").exists()
 
 
+def test_missing_bulk_ess_prevents_complete_eligible_scenario(panel, tmp_path, monkeypatch) -> None:
+    FakeModel.instances.clear()
+    components = _fake_components()
+    components.arviz = SimpleNamespace(rhat=FakeArviz.rhat)
+    monkeypatch.setattr(sensitivity, "_load_meridian_components", lambda: components)
+    monkeypatch.setattr(
+        sensitivity,
+        "build_meridian_input",
+        lambda frame, builder: {"rows": len(frame)},
+    )
+
+    scenario_id = sensitivity.build_sensitivity_matrix()[0].scenario_id
+    result = sensitivity.run_sensitivity_analysis(
+        panel,
+        tmp_path,
+        profile_name="standard",
+        holdout_weeks=5,
+        seed=41,
+        scenario_ids=[scenario_id],
+    )
+
+    manifest = result["scenario_results"][0]["manifest"]
+    assert manifest["status"] == "partial"
+    assert manifest["bulk_ess_passed"] is False
+    assert manifest["decision_evidence_eligible"] is False
+    assert any("Bulk ESS diagnostics" in error for error in manifest["errors"])
+
+
 def test_unknown_scenario_id_is_rejected(panel, tmp_path) -> None:
     with pytest.raises(ValueError, match="Unknown scenario IDs"):
         sensitivity.run_sensitivity_analysis(panel, tmp_path, scenario_ids=["not-a-real-scenario"])
