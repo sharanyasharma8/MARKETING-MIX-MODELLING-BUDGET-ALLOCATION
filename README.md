@@ -81,7 +81,7 @@ Run the complete Bayesian MMM and constrained allocation:
 
     mmm-lab run --profile standard
 
-Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling is compute- and memory-intensive; runtime depends on the machine, backend and available parallelism.
+Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling is compute- and memory-intensive; runtime depends on the machine, backend and available parallelism. The seven-scenario sensitivity runner samples chains sequentially and uses prior batches of 5 and posterior-reconstruction batches of 1 to cap temporary memory; these batching controls do not reduce the requested chain or draw counts. See [Meridian runtime and sampling](docs/MERIDIAN_RUNTIME.md).
 
 A smoke profile exists only for plumbing checks. Its posterior estimates are marked not decision-grade and must not be used to support channel or budget recommendations.
 
