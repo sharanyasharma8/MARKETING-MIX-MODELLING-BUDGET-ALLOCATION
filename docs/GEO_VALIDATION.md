@@ -249,7 +249,7 @@ The primary standard model run `47153434057` is a separate global chronological 
 
 **Execution and evidence note (2026-12-04):** the standard geographic fit completed in the pinned Python 3.11.18 / Meridian 2.2.2 runtime. Workflow [47314525104](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47314525104) completed the 4-chain standard fit and uploaded sampler artifact **15831890320**. The NetCDF posterior is 26,207,048 bytes with SHA-256 `6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04`. Its manifest verifies the pinned upstream Git blob, 6,240-row panel fingerprint, seed-2026 disjoint 32/8 split, full dates and standard draws.
 
-The saved posterior was reused, not refitted, for native predictive analysis in successful workflow [47320148643](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47320148643), artifact **15832449970**. Native Meridian KPI accuracy is:
+The saved posterior was reused, not refitted, for native predictive analysis in successful workflow [47321619817](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47321619817), artifact **15834061297**. Its final manifest reports `sampler_evidence.status=available` and `reason=null`; the NetCDF SHA-256 matches the original sampler artifact. Native Meridian KPI accuracy is:
 
 | Granularity / metric | Train | Held-out | Held-out minus Train |
 |---|---:|---:|---:|
