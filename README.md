@@ -153,6 +153,10 @@ These results demonstrate that successful execution and a native health PASS do 
 
 These are distinct diagnostics with different scopes; the presence of a module or report does not itself mean the evidence passed:
 
+
+
+The independent primary-model review also identified weak mixing concentrated in the default time-effect knot parameters. A leakage-safe, opt-in training-only AKS alternative is documented in [docs/TIME_EFFECTS_REMEDIATION.md](docs/TIME_EFFECTS_REMEDIATION.md). The original fit remains the reference until a full standard candidate run passes the same diagnostics; this does not change the sensitivity matrix or campaign-use disposition.
+
 The seven-scenario standard-profile Meridian sensitivity matrix is still an execution dependency. Do not report channel-rank stability or sensitivity approval until all seven scenario manifests are `COMPLETE`, lineage-compatible and decision-evidence eligible. Started-only, interrupted, partial or failed attempts are not sensitivity results. See [docs/SENSITIVITY_EVIDENCE_EXECUTION.md](docs/SENSITIVITY_EVIDENCE_EXECUTION.md) for the execution and recovery contract.
 
 - **Channel design / identifiability:** [methodology](docs/IDENTIFIABILITY_REVIEW.md) and committed training-period inputs under `reports/identifiability/input/`.
