@@ -362,7 +362,7 @@ def _allocation(payload: dict[str, Any], root: Path) -> str:
     )
     content += _csv_section(root, "budget_nonoptimized.csv", "Historical allocation export")
     content += _csv_section(root, "budget_optimized.csv", "Optimized scenario export")
-    content += '<p class="note">Allocation values use source spend units, not an inferred currency. Optimized allocation is a model-conditional scenario, not a campaign recommendation or approval.</p>'
+    content += '<p class="note">Allocation values use source spend units. No currency assigned by this report. Optimized allocation is a model-conditional scenario, not a campaign recommendation or approval.</p>'
     return content
 
 
@@ -621,7 +621,7 @@ def generate_stakeholder_report(
         ("Campaign-use policy", CAMPAIGN_USE_POLICY, "This report never grants approval"),
         ("Source governance decision-use field", source_decision_status, "Displayed for audit only; not an approval from this report"),
         ("Falsification status", falsification.get("overall_status", falsification.get("diagnostic_status")), "Recorded diagnostic status"),
-    ]) + "<h3>Workstream dispositions</h3>" + _records_table(
+    ]) + "<h3>Integrated review pipeline — workstream dispositions</h3>" + _records_table(
         stages,
         [("Stage", "name"), ("Status", "status"), ("Summary", "summary"),
          ("Warnings", "warnings"), ("Errors", "errors")],
