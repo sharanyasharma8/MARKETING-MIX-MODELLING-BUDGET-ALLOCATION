@@ -58,6 +58,15 @@ def _seed_complete_evidence(root) -> None:
             "bulk_ess_min": 450,
             "divergences": 0,
             "run_id": str(1000 + index),
+            "run_attempt": "1",
+            "commit": "scenario-commit",
+            "panel_sha256": "panel-fingerprint",
+            "seed": 2026,
+            "profile": "standard",
+            "bulk_ess_status": "available",
+            "sampling_settings": {"chains": 4, "adapt": 1000, "burnin": 500, "draws": 1000, "prior_draws": 500},
+            "sampling_execution": {"chain_batch_sizes": [1, 1, 1, 1], "prior_batch_size": 50, "reconstruction_batch_size": 25},
+            "spend_constraint_relative": 0.3,
         }
         for index, scenario_id in enumerate(scenario_ids)
     ]
@@ -178,7 +187,18 @@ def _seed_complete_evidence(root) -> None:
     _write_json(
         root / "geographic_validation_report.json",
         {
-            "predictive_accuracy": {"status": "available", "metrics": {"geo_test_r2": 0.6}},
+            "predictive_accuracy": {
+                "status": "available",
+                "metrics": {
+                    "R_Squared": {
+                        "status": "available",
+                        "by_geo_granularity": {
+                            "geo": {"training": 0.77, "heldout": 0.55, "heldout_minus_training": -0.22},
+                            "national": {"training": 0.94, "heldout": -2.66, "heldout_minus_training": -3.60},
+                        },
+                    }
+                },
+            },
             "heldout_geographies": {"count": 1, "identifiers": ["Geo3"]},
             "interpretation_boundary": "Within-panel predictive generalisation only.",
             "limitations": ["Simulated panel."],
@@ -321,6 +341,12 @@ def test_report_renders_complete_recorded_evidence_without_approving_campaign_us
     assert "1.003" in content
     assert "0.03" in content
     assert "0.55" in content
+    assert "Bulk ESS status" in content
+    assert "Sampling execution" in content
+    assert "scenario-commit" in content
+    assert "Held-out minus training" in content
+    assert "-2.66" in content
+    assert "Placebo empirical upper-tail p-value" in content
     assert "NO_EXPERIMENTS_AVAILABLE" in content
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
     assert "Integrated disposition" in content
