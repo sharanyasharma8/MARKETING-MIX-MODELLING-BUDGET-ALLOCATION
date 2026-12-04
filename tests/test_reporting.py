@@ -4,7 +4,6 @@ import json
 
 from mmm_decision_lab.reporting import generate_stakeholder_report
 
-
 SECTIONS = (
     "Executive summary",
     "Dataset and provenance",
