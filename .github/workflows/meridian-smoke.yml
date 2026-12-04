@@ -27,6 +27,14 @@ on:
           - smoke
           - standard
         default: smoke
+      time_effects:
+        description: "Time-effect knot specification; training-only AKS is a separately evaluated alternative"
+        required: true
+        type: choice
+        options:
+          - meridian-default
+          - training-only-aks
+        default: meridian-default
 
 permissions:
   contents: read
@@ -34,7 +42,7 @@ permissions:
 jobs:
   fit:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,14 +108,27 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TIME_EFFECTS: ${{ inputs.time_effects }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             PROFILE="${{ inputs.profile }}"
+            TIME_EFFECTS="$DISPATCH_TIME_EFFECTS"
           else
             PROFILE="smoke"
+            # Exercise the opt-in remediation on PR/push smoke runs. The full
+            # standard profile remains a deliberate manual dispatch.
+            TIME_EFFECTS="training-only-aks"
           fi
+
+          AKS_ARGS=()
+          if [ "$TIME_EFFECTS" = "training-only-aks" ]; then
+            AKS_ARGS+=(--train-only-aks)
+          fi
+
           echo "Sampling profile: $PROFILE"
-          mmm-lab run --profile "$PROFILE" --output "artifacts/meridian-$PROFILE"
+          echo "Time-effect specification: $TIME_EFFECTS"
+          mmm-lab run --profile "$PROFILE" "${AKS_ARGS[@]}" \
+            --output "artifacts/meridian-$PROFILE-$TIME_EFFECTS"
 
       - name: Upload model, diagnostics and allocation artifacts
         if: always() && steps.model_changes.outputs.run_model == 'true'
