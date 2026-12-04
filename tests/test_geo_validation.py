@@ -146,6 +146,7 @@ class FakeModel:
     def __init__(self, input_data, model_spec, inference_data=None) -> None:
         self.input_data = input_data
         self.model_spec = model_spec
+        self.model_context = self
         self.inference_data = inference_data or FakeInferenceData()
         self.prior_call = None
         self.posterior_call = None
