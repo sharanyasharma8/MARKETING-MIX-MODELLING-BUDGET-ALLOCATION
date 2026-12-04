@@ -1,5 +1,7 @@
 """One-factor-at-a-time Meridian sensitivity analysis for the MMM decision lab.
 
+# Standard evidence matrix: seven one-factor-at-a-time scenarios.
+
 The default matrix changes one modelling assumption at a time from the documented
 geometric / 8-week / Hill / default-ROI-prior reference model. This keeps the
 comparison interpretable and avoids an unnecessary full-factorial MCMC grid.
