@@ -219,12 +219,15 @@ class FakeHealth:
 
 
 class FakeReviewer:
+    calls = 0
+
     def __init__(self, model=None, *, model_context=None, inference_data=None) -> None:
         self.model = model
         self.model_context = model_context
         self.inference_data = inference_data
 
     def run(self) -> FakeHealth:
+        type(self).calls += 1
         return FakeHealth()
 
 
@@ -363,6 +366,37 @@ def test_fit_checkpoint_can_resume_analysis_without_refitting(panel, tmp_path, m
     assert resumed_model.posterior_call is None
     final_manifest = json.loads((output / "run_manifest.json").read_text())
     assert final_manifest["run_status"] == "completed"
+
+
+def test_predictive_stage_reuses_checkpoint_and_skips_reviewer(panel, tmp_path, monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    install_fake_meridian(monkeypatch, panel)
+    FakeReviewer.calls = 0
+    output = tmp_path / "predictive-resume"
+    geo_validation.run_geo_validation(
+        panel, output, profile_name="smoke", seed=2026, stage="fit"
+    )
+    monkeypatch.setitem(
+        sys.modules, "arviz",
+        SimpleNamespace(from_netcdf=lambda _path: FakeInferenceData()),
+    )
+
+    report = geo_validation.run_geo_validation(
+        panel, output, profile_name="smoke", seed=2026, stage="predictive"
+    )
+
+    assert report["predictive_accuracy"]["status"] == "available"
+    assert report["per_geography_metrics"]["status"] == "available"
+    assert report["heldout_geographies"]["count"] == 8
+    assert report["model_health"]["status"] == "unavailable"
+    assert report["numeric_convergence"]["status"] == "unavailable"
+    assert FakeReviewer.calls == 0
+    assert len(FakeModel.instances) == 2
+    assert FakeModel.instances[-1].posterior_call is None
+    final_manifest = json.loads((output / "run_manifest.json").read_text())
+    assert final_manifest["run_status"] == "predictive_analysis_completed"
 
 
 def test_sampling_failure_records_manifest_and_raises(panel, tmp_path, monkeypatch) -> None:
