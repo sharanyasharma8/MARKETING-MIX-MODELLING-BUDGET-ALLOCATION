@@ -229,6 +229,24 @@ def generate_stakeholder_report(
         if isinstance(item, dict)
     ]
 
+    pipeline = _read_json(root / "review_pipeline.json")
+    pipeline_rows = [
+        [
+            str(item.get("name", "")),
+            str(item.get("status", "")),
+            str(item.get("summary", "")),
+            "; ".join(str(value) for value in item.get("warnings", [])),
+            "; ".join(str(value) for value in item.get("errors", [])),
+        ]
+        for item in pipeline.get("stages", [])
+        if isinstance(item, dict)
+    ]
+    pipeline_html = _table(
+        ["Stage", "Status", "Summary", "Warnings", "Errors"],
+        pipeline_rows,
+        empty="The integrated review pipeline has not been run.",
+    )
+
     quality_checks = quality.get("checks", {})
     quality_html = _dict_table(quality_checks if isinstance(quality_checks, dict) else {})
     baseline_dates = {
@@ -320,6 +338,10 @@ def generate_stakeholder_report(
                 + _load_table(root, "budget_nonoptimized.csv", "Historical allocation")
                 + _load_table(root, "budget_optimized.csv", "Optimized allocation")
             ), "allocation"),
+            _section("Integrated review pipeline", (
+                "<p>Each analytical workstream is shown with its actual status. A successful report build does not promote an incomplete or failed assessment to a pass.</p>"
+                + pipeline_html
+            ), "integrated-review"),
             _section("Governance gates", _table(
                 ["Gate", "Status", "Evidence summary"], gate_rows,
                 empty="No governance gates are available.",
