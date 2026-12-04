@@ -598,6 +598,8 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             raise RuntimeError(
                 "Cannot analyze: run_manifest.json does not contain a completed sampler checkpoint."
             )
+        if previous_manifest.get("source_revision") != manifest.get("source_revision"):
+            raise RuntimeError("Checkpoint source revision does not match the analysis source revision.")
         if previous_manifest.get("profile") != profile_name:
             raise RuntimeError("Checkpoint sampling profile does not match the requested analysis profile.")
         if int(previous_manifest.get("sampling", {}).get("sampling_seed", -1)) != int(seed):
@@ -806,7 +808,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         frame, run_dir, profile_name=args.profile, seed=args.seed, dataset_path=args.data,
         stage=args.stage
     )
-    print(json.dumps({"run_status": "completed", "output_dir": str(run_dir),
+    print(json.dumps({"run_status": report.get("run_status", "completed"), "output_dir": str(run_dir),
                       "training_count": report["training_geographies"]["count"],
                       "heldout_count": report["heldout_geographies"]["count"],
                       "sampling_profile": args.profile}, indent=2))
