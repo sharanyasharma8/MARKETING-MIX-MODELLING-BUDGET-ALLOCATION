@@ -80,7 +80,7 @@ jobs:
 
           echo "Files changed in this event:"
           printf '%s\n' "$CHANGED_FILES"
-          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml|\.github/workflows/meridian-smoke\.yml)
+          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml|\.github/workflows/meridian-smoke\.yml)$'; then
             echo "run_model=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_model=false" >> "$GITHUB_OUTPUT"
