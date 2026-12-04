@@ -210,6 +210,47 @@ class StreamingFakeArviz:
         return FakeVariableDataset({name: values[name]})
 
 
+class ScalarDiagnosticDataset:
+    data_vars = {"scalar_parameter": np.asarray(1.025)}
+
+    def __getitem__(self, key):
+        return self.data_vars[key]
+
+    def to_dataframe(self):
+        raise ValueError("no valid index for a 0-dimensional object")
+
+
+class ScalarDiagnosticArviz:
+    @staticmethod
+    def rhat(inference_data, method):
+        assert method == "rank"
+        return ScalarDiagnosticDataset()
+
+    @staticmethod
+    def ess(inference_data, method):
+        assert method == "bulk"
+        dataset = ScalarDiagnosticDataset()
+        dataset.data_vars = {"scalar_parameter": np.asarray(150.0)}
+        return dataset
+
+
+def test_scalar_arviz_diagnostics_do_not_fail_dataframe_conversion() -> None:
+    result = sensitivity._rhat_diagnostics(
+        SimpleNamespace(
+            sample_stats={"diverging": np.asarray([[False, False], [False, False]])}
+        ),
+        ScalarDiagnosticArviz,
+    )
+
+    assert result["status"] == "review_required"
+    assert result["max_rhat"] == pytest.approx(1.025)
+    assert result["bulk_ess_status"] == "assessed"
+    assert result["bulk_ess_min"] == pytest.approx(150.0)
+    assert result["rhat_table"] == [
+        {"variable": "scalar_parameter", "r_hat": pytest.approx(1.025)}
+    ]
+
+
 def test_rhat_and_bulk_ess_process_posterior_variables_individually() -> None:
     StreamingFakeArviz.calls.clear()
     inference_data = SimpleNamespace(
@@ -379,11 +420,11 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         not item["manifest"]["decision_evidence_eligible"]
         for item in result["scenario_results"]
     )
-    assert all(model.prior_call == (200, 41, 10) for model in FakeModel.instances)
+    assert all(model.prior_call == (200, 41, 5) for model in FakeModel.instances)
     assert all(model.posterior_call["seed"] == 41 for model in FakeModel.instances)
     assert all(model.posterior_call["n_chains"] == [1, 1] for model in FakeModel.instances)
     assert all(
-        model.posterior_call["reconstruction_batch_size"] == 5
+        model.posterior_call["reconstruction_batch_size"] == 1
         for model in FakeModel.instances
     )
     assert all(
