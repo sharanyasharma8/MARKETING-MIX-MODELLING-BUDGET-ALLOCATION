@@ -161,4 +161,9 @@ The run manifest records a separate `sampling_execution` object. The aggregator
 checks it against the exact expected batch layout (`[1, 1, 1, 1]`), prior batch
 size (50) and posterior reconstruction batch size (25). The standard profile
 (`chains=4`, `adapt=1000`, `burnin=500`, `draws=1000`, `prior_draws=500`)
-remains independent of these execution controls.
+remains independent of these execution controls. The verified execution profile is
+`posterior_chain_batches=[1,1,1,1]`, `prior_sampling_batch_size=10`,
+`posterior_reconstruction_batch_size=5`, and
+`posterior_parallel_iterations=1`. The workflow records cgroup memory and process
+RSS during sampling to help distinguish memory exhaustion from an external runner
+shutdown.
