@@ -413,6 +413,7 @@ def _rhat_diagnostics(inference_data: Any, arviz: Any) -> dict[str, Any]:
                     for record, value in zip(
                         frame[coordinate_columns].to_dict(orient="records"),
                         frame[name].to_numpy(dtype=float).tolist(),
+                        strict=True,
                     ):
                         rhat_records.append(
                             {
