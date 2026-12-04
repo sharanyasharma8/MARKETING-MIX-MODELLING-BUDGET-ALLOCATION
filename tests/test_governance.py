@@ -319,6 +319,47 @@ def test_failed_numeric_convergence_blocks_readiness(tmp_path) -> None:
     assert _finding(result, "GOV-012")["severity"] == "HIGH"
 
 
+def test_zero_variance_blank_rhat_is_explicitly_unassessed(tmp_path) -> None:
+    _complete_artifact_set(tmp_path)
+    diagnostics = json.loads((tmp_path / "posterior_diagnostics.json").read_text(encoding="utf-8"))
+    diagnostics.update({"chains": 4, "kept_draws_per_chain": 1000, "parameter_count": 3})
+    _write_json(tmp_path / "posterior_diagnostics.json", diagnostics)
+    _write_csv(
+        tmp_path / "rhat_by_parameter.csv",
+        "parameter,mean,sd,ess_bulk,ess_tail,r_hat\\n"
+        "channel0,1.2,0.1,500,600,1.003\\n"
+        "channel1,1.1,0.2,450,550,1.002\\n"
+        "slope_m[Channel0],1.0,0.0,4000,4000,\\n",
+    )
+
+    result = assess_run(tmp_path, write_outputs=False)
+    gate = _gate(result, "posterior_diagnostics")
+
+    assert gate["status"] == "WARNING"
+    assert "1 zero-variance parameters" in gate["summary"]
+    assert _finding(result, "GOV-012")["severity"] == "MODERATE"
+
+
+def test_blank_rhat_without_zero_variance_and_full_ess_is_not_assessed(tmp_path) -> None:
+    _complete_artifact_set(tmp_path)
+    diagnostics = json.loads((tmp_path / "posterior_diagnostics.json").read_text(encoding="utf-8"))
+    diagnostics.update({"chains": 4, "kept_draws_per_chain": 1000, "parameter_count": 2})
+    _write_json(tmp_path / "posterior_diagnostics.json", diagnostics)
+    _write_csv(
+        tmp_path / "rhat_by_parameter.csv",
+        "parameter,mean,sd,ess_bulk,ess_tail,r_hat\\n"
+        "channel0,1.2,0.1,500,600,1.003\\n"
+        "slope_m[Channel0],1.0,0.1,3999,4000,\\n",
+    )
+
+    result = assess_run(tmp_path, write_outputs=False)
+
+    assert _gate(result, "posterior_diagnostics")["status"] == "NOT_ASSESSED"
+    assert "non-constant or incompletely sampled" in _gate(
+        result, "posterior_diagnostics"
+    )["summary"]
+
+
 def test_divergences_are_preserved_as_a_warning(tmp_path) -> None:
     _complete_artifact_set(tmp_path)
     diagnostics = json.loads((tmp_path / "posterior_diagnostics.json").read_text(encoding="utf-8"))
