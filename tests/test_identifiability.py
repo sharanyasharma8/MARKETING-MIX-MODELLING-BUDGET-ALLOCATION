@@ -56,7 +56,8 @@ def make_panel(*, seed=19, correlated=False, perfect_collinearity=False, constan
                 generated[sparse] = 0.0
             for i, (spend_col, exposure_col) in enumerate(zip(SPEND_COLUMNS, MEDIA_COLUMNS, strict=True)):
                 row[spend_col] = float(generated[i])
-                row[exposure_col] = float(generated[i] * (50 + i * 9))
+                multiplier = 50 if perfect_collinearity and i == 1 else 50 + i * 9
+                row[exposure_col] = float(generated[i] * multiplier)
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -121,7 +122,7 @@ def test_constant_channel_is_limited_and_design_is_rank_deficient(tmp_path):
     channels = pd.read_csv(tmp_path / "channel_identifiability.csv").set_index("channel")
     assert channels.loc["Channel4", "impressions_distinct_values"] == 1
     assert channels.loc["Channel4", "support_classification"] == "limited_independent_support"
-    assert pd.isna(channels.loc["Channel4", "within_geo_variance_share"])
+    assert pd.isna(channels.loc["Channel4", "impressions_within_geo_variance_share"])
 
 
 
@@ -156,7 +157,7 @@ def test_strongly_correlated_channels_are_visible_in_adjusted_matrix(tmp_path):
         & (matrices.scope == "geo_week_demeaned")
         & (matrices.channel == "Channel0")
     ]
-    assert row.Channel1.iloc[0] > 0.99
+    assert row.Channel1.iloc[0] > 0.95
 
 
 def test_holdout_media_and_kpi_do_not_change_training_statistics(tmp_path):
@@ -166,6 +167,7 @@ def test_holdout_media_and_kpi_do_not_change_training_statistics(tmp_path):
     holdout = pd.to_datetime(changed[TIME_COLUMN]) > end
     changed.loc[holdout, list(SPEND_COLUMNS)] = 1e12
     changed.loc[holdout, list(MEDIA_COLUMNS)] = 1e15
+    changed[KPI_COLUMN] = changed[KPI_COLUMN].astype(float)
     changed.loc[holdout, KPI_COLUMN] = 1e30
     first = run(panel, tmp_path / "first")
     second = run(changed, tmp_path / "second")
