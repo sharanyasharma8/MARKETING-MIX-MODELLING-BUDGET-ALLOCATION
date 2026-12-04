@@ -91,6 +91,8 @@ all seven standard scenarios are complete, eligible and lineage-matched; incompl
 matrices do not publish ranking stability. The geographic holdout and model-diagnostic
 warnings are retained even when the workflow itself executes successfully.
 
+The command returns exit code 2 only when the mandatory saved model-run directory or its primary manifest cannot be opened. Analytical warnings and blocked evidence remain recorded in the review bundle; they are not hidden by a nonzero exit code.
+
 ## Validation commands
 
     ruff check .
