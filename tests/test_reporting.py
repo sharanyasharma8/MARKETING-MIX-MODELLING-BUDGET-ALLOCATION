@@ -328,7 +328,7 @@ def test_report_renders_complete_recorded_evidence_without_approving_campaign_us
     assert "NO_EXPERIMENTS_AVAILABLE" in content
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
     assert "Integrated disposition" in content
-    assert "WARNING" in content
+    assert "potential_falsification_warning" in content
 
 
 def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path: Path) -> None:
