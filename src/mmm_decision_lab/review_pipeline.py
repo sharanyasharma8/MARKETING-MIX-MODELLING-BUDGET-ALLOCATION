@@ -130,6 +130,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _git_blob_sha1(path: Path) -> str:
+    """Return Git's blob SHA-1 for the exact raw file bytes."""
+    content = path.read_bytes()
+    header = f"blob {len(content)}\\0".encode("ascii")
+    return hashlib.sha1(header + content).hexdigest()
+
+
 def _stage(
     name: str,
     status: str,
@@ -422,11 +429,18 @@ def _panel_provenance_stage(
         )
 
     mismatches: list[str] = []
-    for key in ("source_commit", "source_git_blob_sha1", "row_count", "geography_count", "week_count"):
+    for key in ("source_commit", "row_count", "geography_count", "week_count"):
         expected_value = expected.get(key)
         actual_value = actual.get(key)
         if expected_value is not None and actual_value is not None and expected_value != actual_value:
             mismatches.append(f"{key}: expected {expected_value!r}, received {actual_value!r}")
+    computed_git_blob_sha1 = _git_blob_sha1(panel_path)
+    if expected.get("source_git_blob_sha1") != computed_git_blob_sha1:
+        mismatches.append(
+            "historical panel raw Git blob SHA-1 does not match the pinned source: "
+            f"expected {expected.get('source_git_blob_sha1')!r}, "
+            f"received {computed_git_blob_sha1!r}"
+        )
     if expected.get("panel_start") and expected["panel_start"] != actual.get("panel_start"):
         mismatches.append("panel_start differs from data_profile.json")
     if expected.get("panel_end") and expected["panel_end"] != actual.get("panel_end"):
@@ -449,6 +463,7 @@ def _panel_provenance_stage(
         **actual,
         "historical_panel_path": str(panel_path),
         "historical_panel_sha256": _sha256(panel_path),
+        "historical_panel_git_blob_sha1": computed_git_blob_sha1,
         "expected_geography_ids": expected_ids,
         "geography_ids_verified": bool(expected_ids and actual_ids and sorted(str(v) for v in expected_ids) == sorted(str(v) for v in actual_ids)),
         "archived_primary_canonical_sha256": None,
@@ -471,7 +486,7 @@ def _panel_provenance_stage(
         _stage(
             "panel_provenance",
             "WARNING",
-            "Pinned source, row/geography/week dimensions and date coverage match. The original primary-run manifest has no canonical SHA-256, so direct hash equality with that historical fit cannot be asserted.",
+            "The historical panel's raw Git blob SHA-1, pinned source commit, dimensions, geography IDs and date coverage match. The archived primary fit still has no versioned canonical panel SHA-256 for direct canonical-fingerprint equality.",
             inputs=[str(panel_path), "run_manifest.json", "data_profile.json"],
             warnings=["archived primary run has no canonical panel SHA-256"],
             provenance=detail,

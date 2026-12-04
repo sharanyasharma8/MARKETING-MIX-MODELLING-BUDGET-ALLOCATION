@@ -289,7 +289,14 @@ def test_manifest_and_quality_dimensions_must_match_data_profile(tmp_path: Path)
     assert any("dataset_rows differs" in error for error in stage["errors"])
 
 
-def test_historical_panel_geography_ids_are_verified(tmp_path: Path) -> None:
+def test_historical_panel_geography_ids_are_verified(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mmm_decision_lab import review_pipeline
+
+    monkeypatch.setattr(
+        review_pipeline,
+        "_git_blob_sha1",
+        lambda path: "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+    )
     artifacts = _model_artifacts(tmp_path / "model_run")
     panel_path = tmp_path / "historical.csv"
     _historical_panel().to_csv(panel_path, index=False)
@@ -303,6 +310,22 @@ def test_historical_panel_geography_ids_are_verified(tmp_path: Path) -> None:
     stage = next(item for item in result["stages"] if item["name"] == "panel_provenance")
     assert stage["status"] == "WARNING"
     assert stage["details"]["geography_ids_verified"] is True
+
+
+def test_historical_panel_git_blob_mismatch_blocks_lineage(tmp_path: Path) -> None:
+    artifacts = _model_artifacts(tmp_path / "model_run")
+    panel_path = tmp_path / "historical.csv"
+    _historical_panel().to_csv(panel_path, index=False)
+
+    result = run_review_pipeline(
+        artifacts,
+        tmp_path / "review",
+        historical_panel=panel_path,
+    )
+
+    stage = next(item for item in result["stages"] if item["name"] == "panel_provenance")
+    assert stage["status"] == "BLOCKED"
+    assert any("raw Git blob SHA-1" in error for error in stage["errors"])
 
 
 def test_historical_panel_geography_id_mismatch_blocks_lineage(tmp_path: Path) -> None:
