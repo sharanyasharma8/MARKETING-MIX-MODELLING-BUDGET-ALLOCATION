@@ -170,7 +170,11 @@ def main() -> int:
         "geo_convergence_diagnostics.json": str(args.output_dir / "geo_convergence_diagnostics.json"),
         "geo_convergence_parameter_diagnostics.csv": str(args.output_dir / "geo_convergence_parameter_diagnostics.csv"),
     }
-    args.manifest.write_text(json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8")
+    manifest_text = json.dumps(manifest, indent=2, allow_nan=False)
+    args.manifest.write_text(manifest_text, encoding="utf-8")
+    manifest_alias = args.manifest.with_name("geo_validation_manifest.json")
+    if manifest_alias.is_file():
+        manifest_alias.write_text(manifest_text, encoding="utf-8")
     print(json.dumps(_json_safe(summary), indent=2, allow_nan=False))
     return 0
 
