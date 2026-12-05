@@ -152,9 +152,9 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 | Geographic transportability | WARNING / NOT ESTABLISHED | Eight individual geographies negative R²; national R² -2.6615 |
 | Causal falsification review | WARNING | Lead p=0.00187; no individual channel survives BH; placebo p=0.6088 |
 | Genuine experiment calibration | NOT AVAILABLE | `NO_EXPERIMENTS_AVAILABLE` |
-| Documentation PR #60 CI | PASS | Exact head `db572bfa...`, run #47549109138, Python 3.11/3.12; saved-AKS verification passed |
-| Documentation PR #60 packaging | PASS | Exact head `db572bfa...`, run #47549109120, Python 3.11/3.12 |
-| Documentation PR #60 calibration validation | PASS | Exact head `db572bfa...`, run #47549109149, Python 3.11/3.12 |
+| Documentation PR #60 CI | PASS | Exact head `8f30b883...`, run #47549437828, Python 3.11/3.12; saved-AKS verification passed |
+| Documentation PR #60 packaging | PASS | Exact head `8f30b883...`, run #47549437864, Python 3.11/3.12 |
+| Documentation PR #60 calibration validation | PASS | Exact head `8f30b883...`, run #47549437852, Python 3.11/3.12 |
 | PR #61 CI | PASS | Exact head `c01aea4...`, run #47547421918 |
 | PR #61 packaging | PASS | Exact head `c01aea4...`, run #47547421920 |
 | PR #61 clean-clone/report bundle | PASS | Exact head `c01aea4...`, run #47547421973 / artifact #15944002339; manifest PASS, errors=[] |
