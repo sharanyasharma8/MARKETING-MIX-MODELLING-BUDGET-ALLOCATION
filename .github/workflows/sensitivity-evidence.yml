@@ -41,7 +41,7 @@ jobs:
 
   sensitivity:
     needs: validate_ref
-    name: Standard sensitivity  -  ${{ matrix.scenario }}
+    name: Standard sensitivity: ${{ matrix.scenario }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     continue-on-error: true

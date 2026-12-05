@@ -741,7 +741,7 @@ def _write_markdown_report(output_dir: Path, results: dict[str, Any]) -> None:
         f"- Source commit / Git blob: **{(results.get('panel_provenance') or {}).get('source_commit', 'not available')} / {(results.get('panel_provenance') or {}).get('source_git_blob_sha1', 'not available')}**",
         f"- Placebo configuration: **{results.get('placebo_replication_count_requested')} requested replications, seed {results.get('random_seed')}, carryover {results.get('carryover_horizon_weeks')} weeks**",
         "",
-        "## Test 1  -  Future-media lead placebo",
+        "## Test 1: Future-media lead placebo",
         "",
         "Current log conversions per 1,000 residents are regressed on future paid-media "
         "spend leads at weeks 1, 4 and 8, alongside supplied controls, geography fixed "
@@ -772,7 +772,7 @@ def _write_markdown_report(output_dir: Path, results: dict[str, Any]) -> None:
             "Coefficient-level estimates and 95% confidence intervals are in "
             "falsification_lead_tests.csv.",
             "",
-            "## Test 2  -  Within-geography temporal circular-shift placebo",
+            "## Test 2: Within-geography temporal circular-shift placebo",
             "",
             "A predeclared statistic is used: incremental in-sample partial R-squared from "
             "the five paid-spend predictors after residualising KPI and media on the same "

@@ -305,19 +305,19 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
                 "CURRENT" if run.get("head_sha") == current_sha else "HISTORICAL"
             )
         record = {
-                "role": spec["role"],
-                "workflow_run_id": int(run_id),
-                "workflow_path": run.get("path"),
-                "workflow_name": run.get("name"),
-                "workflow_run_status": run.get("status"),
-                "workflow_run_conclusion": run.get("conclusion"),
-                "source_commit_sha": run.get("head_sha"),
-                "source_created_at": run.get("created_at"),
-                "source_run_attempt": run.get("run_attempt"),
-                "freshness": freshness,
-                "artifacts": artifact_records,
-                "errors": run_errors,
-            }
+            "role": spec["role"],
+            "workflow_run_id": int(run_id),
+            "workflow_path": run.get("path"),
+            "workflow_name": run.get("name"),
+            "workflow_run_status": run.get("status"),
+            "workflow_run_conclusion": run.get("conclusion"),
+            "source_commit_sha": run.get("head_sha"),
+            "source_created_at": run.get("created_at"),
+            "source_run_attempt": run.get("run_attempt"),
+            "freshness": freshness,
+            "artifacts": artifact_records,
+            "errors": run_errors,
+        }
         if spec.get("branch_sha256") is not None:
             record["source_branch_sha256"] = expected_branch_sha256
         elif expected_branch is not None:
