@@ -432,6 +432,22 @@ def validate_experiment_data(
             raise ValueError("A single non-empty channel group must be recorded per experiment")
         if channels.iloc[0] != str(manifest["channel_group"]):
             raise ValueError("Observation channel values must match manifest.channel_group")
+        if manifest["baseline_covariates"]:
+            if "pre_treatment_covariates" not in frame:
+                raise ValueError("Declared baseline covariates are missing from observations")
+            for geo, group in frame.groupby("geo", sort=True):
+                parsed_rows = [
+                    _parse_covariates(value)
+                    for value in group["pre_treatment_covariates"].tolist()
+                ]
+                for name in manifest["baseline_covariates"]:
+                    if any(name not in row for row in parsed_rows):
+                        raise ValueError(f"Baseline covariate {name!r} is missing for geography {geo}")
+                    values = [row[name] for row in parsed_rows]
+                    if not np.allclose(values, values[0]):
+                        raise ValueError(
+                            f"Pre-treatment covariate {name!r} changes within geography {geo}"
+                        )
 
         frame["period_expected"] = np.select(
             [
@@ -661,16 +677,8 @@ def analyze_randomized_experiment(
             }
         for geo in geographies:
             group = frame.loc[frame["geo"] == geo, "pre_treatment_covariates"]
-            values = []
-            for item in group.dropna().unique():
-                parsed = json.loads(item) if isinstance(item, str) else item
-                if not isinstance(parsed, dict):
-                    raise ValueError("pre_treatment_covariates must contain JSON objects")
-                values.append(parsed)
-            if not values or any(
-                json.dumps(value, sort_keys=True) != json.dumps(values[0], sort_keys=True)
-                for value in values[1:]
-            ):
+            values = [_parse_covariates(item) for item in group.tolist()]
+            if not values or any(value != values[0] for value in values[1:]):
                 return {
                     "status": "DATA_INVALID",
                     "analysis_complete": False,
@@ -678,9 +686,11 @@ def analyze_randomized_experiment(
                 }
         cov_rows = []
         for geo in geographies:
-            row = frame.loc[frame["geo"] == geo, "pre_treatment_covariates"].dropna().iloc[0]
-            parsed = json.loads(row) if isinstance(row, str) else row
-            cov_rows.append([float(parsed[name]) for name in covariate_names])
+            row = frame.loc[
+                frame["geo"] == geo, "pre_treatment_covariates"
+            ].iloc[0]
+            parsed = _parse_covariates(row)
+            cov_rows.append([parsed[name] for name in covariate_names])
         covariate_matrix = [np.asarray([row[index] for row in cov_rows], dtype=float)
                             for index in range(len(covariate_names))]
     else:
