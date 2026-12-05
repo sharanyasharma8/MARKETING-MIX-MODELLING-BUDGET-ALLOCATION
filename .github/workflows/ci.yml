@@ -118,6 +118,7 @@ jobs:
           repository: ${{ github.repository }}
           run-id: 47525444481
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          merge-multiple: true
           path: artifacts/aks-standard
 
       - name: Confirm the pinned Meridian version
