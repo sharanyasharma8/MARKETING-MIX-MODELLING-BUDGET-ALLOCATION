@@ -440,6 +440,11 @@ def plan_geo_experiment(
     training, dates, training_end = _training_panel(
         panel_for_design, holdout_weeks=holdout_weeks
     )
+    planned_treatment_start = dates[-treatment_weeks]
+    for exclusion in exclusions:
+        decision_date = pd.Timestamp(exclusion["decision_date"])
+        if decision_date > planned_treatment_start:
+            raise ValueError("Planned exclusions must be recorded before treatment starts")
     features = _baseline_features(
         training,
         dates,
@@ -657,7 +662,14 @@ def simulate_geo_power(
         raise ValueError("target_powers must contain values between zero and one")
 
     holdout_weeks = int(design_manifest.get("holdout_weeks_excluded", 13))
-    training, dates, _ = _training_panel(panel, holdout_weeks=holdout_weeks)
+    excluded_geographies = [
+        str(value) for value in design_manifest.get("excluded_geographies", [])
+    ]
+    power_panel = panel.copy()
+    if excluded_geographies:
+        power_geo = power_panel["geo"].astype(str).str.strip()
+        power_panel = power_panel.loc[~power_geo.isin(excluded_geographies)].copy()
+    training, dates, _ = _training_panel(power_panel, holdout_weeks=holdout_weeks)
     geographies = sorted(training["geo"].astype(str).unique().tolist())
     expected_geos = int(design_manifest.get("n_geographies", 0))
     if len(geographies) != expected_geos:
