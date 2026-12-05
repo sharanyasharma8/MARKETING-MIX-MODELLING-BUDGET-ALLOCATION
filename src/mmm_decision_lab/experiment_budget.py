@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,71 @@ def _read_json(source: Mapping[str, Any] | str | Path | None) -> Any:
     if not path.is_file():
         raise FileNotFoundError(f"Evidence input not found: {path}")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _channel_comparisons(evidence_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Build descriptive channel comparisons only for aligned experiment estimands."""
+    alignment_fields = (
+        "estimand",
+        "kpi_definition",
+        "kpi_unit",
+        "population_definition",
+        "geographies",
+        "pre_period_start",
+        "pre_period_end",
+        "treatment_start",
+        "treatment_end",
+        "post_period_start",
+        "post_period_end",
+        "counterfactual_definition",
+        "exposure_definition",
+        "spend_definition",
+    )
+    comparisons = []
+    for left_index, left in enumerate(evidence_rows):
+        for right in evidence_rows[left_index + 1 :]:
+            if left.get("channel_group") == right.get("channel_group"):
+                continue
+            if any(left.get(field) != right.get(field) for field in alignment_fields):
+                continue
+            left_effect = left.get("incremental_kpi_per_1000")
+            right_effect = right.get("incremental_kpi_per_1000")
+            if left_effect is None or right_effect is None:
+                continue
+            low_a, high_a = left.get("confidence_interval_low"), left.get(
+                "confidence_interval_high"
+            )
+            low_b, high_b = right.get("confidence_interval_low"), right.get(
+                "confidence_interval_high"
+            )
+            intervals_overlap = (
+                None
+                if None in (low_a, high_a, low_b, high_b)
+                else bool(max(low_a, low_b) <= min(high_a, high_b))
+            )
+            comparisons.append(
+                {
+                    "comparison_type": "DESCRIPTIVE_ONLY",
+                    "channel_a": left["channel_group"],
+                    "channel_b": right["channel_group"],
+                    "experiment_a": left["experiment_id"],
+                    "experiment_b": right["experiment_id"],
+                    "estimand": left["estimand"],
+                    "kpi_unit": left["kpi_unit"],
+                    "incremental_effect_a_per_1000": left_effect,
+                    "incremental_effect_b_per_1000": right_effect,
+                    "difference_a_minus_b_per_1000": float(left_effect - right_effect),
+                    "confidence_interval_a": [low_a, high_a],
+                    "confidence_interval_b": [low_b, high_b],
+                    "intervals_overlap_descriptively": intervals_overlap,
+                    "significance_test_performed": False,
+                    "interpretation": (
+                        "The aligned study estimates are shown side by side. This descriptive "
+                        "comparison is not a statistical test of the difference between channels."
+                    ),
+                }
+            )
+    return comparisons
 
 
 def summarize_experiment_budget_evidence(
@@ -131,11 +197,15 @@ def summarize_experiment_budget_evidence(
                 "pre_period_end": metadata.get("pre_period_end"),
                 "treatment_start": metadata.get("treatment_start"),
                 "treatment_end": metadata.get("treatment_end"),
+                "post_period_start": metadata.get("post_period_start"),
+                "post_period_end": metadata.get("post_period_end"),
+                "counterfactual_definition": metadata.get("counterfactual_definition"),
+                "exposure_definition": metadata.get("exposure_definition"),
+                "spend_definition": metadata.get("spend_definition"),
+                "geographies": sorted(str(geo) for geo in metadata.get("geographies", [])),
                 "geography_count": analysis.get("geography_count"),
                 "treatment_geographies": analysis.get("treatment_geographies"),
                 "control_geographies": analysis.get("control_geographies"),
-                "treatment_start": metadata.get("treatment_start"),
-                "treatment_end": metadata.get("treatment_end"),
                 "incremental_kpi_per_1000": primary.get("estimate"),
                 "confidence_interval_low": primary.get("ci_low"),
                 "confidence_interval_high": primary.get("ci_high"),
@@ -154,8 +224,18 @@ def summarize_experiment_budget_evidence(
                 "posterior_direction_probability": comparison.get(
                     "posterior_probability_of_experimental_effect_direction"
                 ),
+                "evidence_age_days": (
+                    (
+                        datetime.now(timezone.utc).date()
+                        - pd.Timestamp(metadata["treatment_end"]).date()
+                    ).days
+                    if metadata.get("treatment_end")
+                    else None
+                ),
+                "age_reference": "treatment_end",
                 "source": record.get("source"),
                 "review": record.get("review"),
+                "reviewed_at": record.get("review", {}).get("reviewed_at"),
             }
         )
 
@@ -176,11 +256,13 @@ def summarize_experiment_budget_evidence(
         )
 
     status = "EXPERIMENTAL_EVIDENCE_AVAILABLE" if rows else "NOT_ASSESSED"
+    descriptive_comparisons = _channel_comparisons(rows)
     return {
         "status": status,
         "experiment_count": len(rows),
         "channel_coverage": channel_coverage,
         "evidence_rows": rows,
+        "descriptive_channel_comparisons": descriptive_comparisons,
         "pooling_performed": False,
         "optimizer_modified": False,
         "automatic_prior_update": False,
@@ -188,6 +270,7 @@ def summarize_experiment_budget_evidence(
             "Experiments are reported separately. Effects are not pooled across different populations, interventions or windows.",
             "Evidence in one channel or geography does not establish universal channel ROI.",
             "A completed experiment analysis is not automatically a validated MMM calibration.",
+            "Descriptive channel comparisons are shown only when the study scope and estimands align. No between-channel significance test is performed.",
         ],
         "interpretation": (
             "The report identifies where independent experiment evidence exists and where it is missing. "
@@ -227,6 +310,34 @@ def write_experiment_budget_evidence(
         )
     if not result.get("channel_coverage"):
         lines.append("| No channel coverage supplied | 0 | NOT_ASSESSED |")
+    comparisons = result.get("descriptive_channel_comparisons", [])
+    if comparisons:
+        lines.extend(
+            [
+                "",
+                "## Descriptive channel comparisons",
+                "",
+                "| Channel A | Channel B | Effect A per 1,000 | Effect B per 1,000 | Difference A minus B |",
+                "|---|---|---:|---:|---:|",
+            ]
+        )
+        for comparison in comparisons:
+            lines.append(
+                f"| {comparison['channel_a']} | {comparison['channel_b']} | "
+                f"{comparison['incremental_effect_a_per_1000']:.2f} | "
+                f"{comparison['incremental_effect_b_per_1000']:.2f} | "
+                f"{comparison['difference_a_minus_b_per_1000']:.2f} |"
+            )
+        lines.append(
+            "These comparisons are descriptive only. They do not test statistical differences between channels."
+        )
+    if result.get("evidence_rows"):
+        lines.extend(["", "## Evidence freshness", ""])
+        for row in result["evidence_rows"]:
+            lines.append(
+                f"- {row['experiment_id']}: {row.get('evidence_age_days')} days since treatment end; "
+                f"independent review dated {row.get('reviewed_at')}."
+            )
     lines.extend(["", "## Interpretation", "", result.get("interpretation", "")])
     if result.get("warnings"):
         lines.extend(["", "## Limitations", ""])
