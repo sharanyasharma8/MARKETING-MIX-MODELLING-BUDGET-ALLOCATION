@@ -260,6 +260,7 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty(tmp_path) -
         design["manifest"],
         effect_grid=[0.0, 2.0, 4.0, 8.0],
         simulations=50,
+        randomization_permutations=99,
         seed=9,
         allocation_ratios=(0.5, 0.7),
     )
@@ -268,6 +269,7 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty(tmp_path) -
         design["manifest"],
         effect_grid=[0.0, 2.0, 4.0, 8.0],
         simulations=50,
+        randomization_permutations=99,
         seed=9,
         allocation_ratios=(0.5, 0.7),
     )
@@ -276,6 +278,8 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty(tmp_path) -
     assert first["synthetic"] is True
     assert first["evidence_eligible"] is False
     assert first["simulations_per_effect_and_allocation"] == 50
+    assert first["randomization_permutations_per_simulation"] == 99
+    assert "randomization inference" in first["method"]
     assert first["power_curve"] == second["power_curve"]
     assert {row["allocation_ratio"] for row in first["power_curve"]} == {0.5, 0.7}
     assert all(0.0 <= row["power"] <= 1.0 for row in first["power_curve"])
