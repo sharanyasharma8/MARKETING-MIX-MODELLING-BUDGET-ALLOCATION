@@ -9,6 +9,8 @@ on:
       - "src/mmm_decision_lab/experiment_analysis.py"
       - "src/mmm_decision_lab/experiment_calibration.py"
       - "src/mmm_decision_lab/experiment_budget.py"
+      - "schemas/geo-incrementality-experiment.v1.schema.json"
+      - "schemas/geo-incrementality-observation.v1.schema.json"
       - "src/mmm_decision_lab/cli.py"
       - "tests/test_experiments.py"
       - "tests/test_experiment_framework.py"
