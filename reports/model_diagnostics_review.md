@@ -64,6 +64,6 @@ The artifact contains contribution, ROI/mROI, response curves, adstock decay, Hi
 
 ## Disposition
 
-The current standard AKS model is **not converged** under the strict independent gate. The separate campaign-use disposition remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The project portfolio/software status is `RELEASED_WITH_DOCUMENTED_LIMITATIONS`; this is not a statistical approval.
+The current standard AKS model is **not converged** under the strict independent gate. The separate campaign-use disposition remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The project portfolio/software status is `COMPLETE` (release candidate; not yet tagged); this is not a statistical approval.
 
 This review replaces the previous current-primary narrative that cited workflow #47153434057, national holdout R² -4.8752 and 62 divergences. That older analysis may remain archived for historical comparison but must not be copied as current AKS evidence.
