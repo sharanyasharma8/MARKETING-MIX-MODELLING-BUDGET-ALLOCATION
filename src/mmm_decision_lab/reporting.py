@@ -652,7 +652,20 @@ def generate_stakeholder_report(
             + str(transportability.get("reason", "Saved evidence was not supplied.")),
             "note",
         )
-    geo_html += _load_table(root, "geo_level_metrics.csv", "Per-geography predictive metrics")
+    has_supplementary_per_geography = (
+        isinstance(transportability, dict)
+        and transportability.get("status") == "completed"
+        and isinstance(transportability.get("per_geography"), list)
+        and any(isinstance(row, dict) for row in transportability["per_geography"])
+    )
+    if has_supplementary_per_geography:
+        geo_html += _notice(
+            "The optional primary/native geo_level_metrics.csv export was not supplied. "
+            "The supplementary post-fit geography table above contains the available held-out geography rows.",
+            "note",
+        )
+    else:
+        geo_html += _load_table(root, "geo_level_metrics.csv", "Per-geography predictive metrics")
     geo_html += _table(
         ["Recorded limitation"],
         [[item] for item in geography.get("limitations", [])] if isinstance(geography.get("limitations"), list) else [],
