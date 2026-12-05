@@ -164,7 +164,9 @@ def _hc2(
     n, p = design.shape
     if n <= p + 1:
         raise ValueError("At least p + 2 geographies are required for HC2 inference")
-    inverse = np.linalg.pinv(design.T @ design)
+    if np.linalg.matrix_rank(design) < p:
+        raise ValueError("Geo-level analysis design is rank deficient; an estimator is not identified")
+    inverse = np.linalg.inv(design.T @ design)
     coefficients = inverse @ design.T @ outcome
     residuals = outcome - design @ coefficients
     leverage = np.einsum("ij,jk,ik->i", design, inverse, design)
@@ -644,6 +646,10 @@ def analyze_randomized_experiment(
     output_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     """Estimate geo-level ITT, DiD and ANCOVA effects with assignment-based inference."""
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    if isinstance(n_permutations, bool) or not isinstance(n_permutations, int):
+        raise ValueError("n_permutations must be an integer")
     validation = validate_experiment_data(manifest_source, observations_source)
     if not validation["valid"]:
         return {
@@ -732,16 +738,24 @@ def analyze_randomized_experiment(
     )
     itt_design = np.column_stack([np.ones(len(geo_frame)), treatment])
     did_full_design = np.column_stack([np.ones(len(geo_frame)), treatment, did_design])
-    ancova = _hc2(post_values, ancova_design, 1)
-    itt = _hc2(post_values, itt_design, 1)
-    did = _hc2(did_values, did_full_design, 1)
+    try:
+        ancova = _hc2(post_values, ancova_design, 1)
+        itt = _hc2(post_values, itt_design, 1)
+        did = _hc2(did_values, did_full_design, 1)
+    except ValueError as exc:
+        return {
+            "status": "NOT_ASSESSED",
+            "analysis_complete": False,
+            "warnings": [str(exc)],
+            "geography_count": int(len(geo_frame)),
+            "inference_unit": "geography",
+        }
 
     control_mean = float(np.mean(post_values[treatment == 0]))
     treatment_population = float(geo_frame.loc[treatment == 1, "population"].sum())
 
     def add_scale(result: dict[str, Any]) -> dict[str, Any]:
         estimate = result.get("estimate")
-        se = result.get("standard_error")
         result["incremental_kpi_total"] = (
             float(estimate * treatment_population / 1000.0)
             if estimate is not None and np.isfinite(estimate)
@@ -1115,6 +1129,8 @@ def register_experiment_evidence(
         raise ValueError("Analysis source checksum does not match the supplied experiment manifest")
     if provenance.get("source_verified_from_file") is not True:
         raise ValueError("The original experiment observation file must be checksum-verified before registration")
+    if provenance.get("source_kind") != "observed_experiment":
+        raise ValueError("Only provenance records marked observed_experiment can be registered")
     if analysis_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
         raise ValueError("Only completed analysis of genuine observations can be registered")
     if not analysis_result.get("evidence_eligible", False):
