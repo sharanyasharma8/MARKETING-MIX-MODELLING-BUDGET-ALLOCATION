@@ -1,0 +1,218 @@
+# Geographic experiment design and validation
+
+## Current evidence status
+
+**Real experimental calibration: NOT_ASSESSED.** The repository contains no genuine randomized geo-lift, conversion-lift or incrementality observations. The public Meridian panel is simulated. It is used only to estimate historical variation for experiment planning and to build deterministic test fixtures.
+
+The framework does not create experiment IDs, observed treatment outcomes, source records or randomized field evidence. A design assignment is marked DESIGN_ONLY, synthetic=true and evidence_eligible=false. It cannot be added to the experiment evidence registry.
+
+The existing experiments.py module remains a separate adapter for reviewing aggregated experiment estimates before explicitly building Meridian ROI prior objects. That adapter does not analyse raw geo-week experiments and does not establish model calibration. The new framework adds raw experiment validation, design planning, cluster-level analysis and a strict interface for comparing posterior draws of an experimental estimand.
+
+## 1. Raw geo-week data contract
+
+The input consists of two files:
+
+1. A versioned JSON experiment manifest.
+2. A CSV with one row per geography and week.
+
+The manifest uses schema version geo-incrementality-experiment.v1. The required fields are:
+
+| Field | Meaning |
+|---|---|
+| experiment_id, version | Supplied experiment identifier and version. The framework does not invent them. |
+| synthetic, design_only | Explicit booleans. Genuine observed records use false for both. Unit fixtures use synthetic=true. |
+| randomization_unit | Must be geo for this implementation. |
+| randomization_method, randomization_seed | simple_random, matched_pair or blocked, and the recorded integer seed. |
+| pre_period_start, pre_period_end | Inclusive baseline measurement dates. |
+| treatment_start, treatment_end | Inclusive media intervention dates. |
+| post_period_start, post_period_end | Inclusive post-treatment KPI measurement dates. Version 1 aligns these dates with the treatment window. |
+| kpi_definition, kpi_unit | Exact outcome definition and units. |
+| exposure_definition, spend_definition | Definitions of incremental treatment exposure and total channel spend. |
+| channel_group, treatment_definition | The channel or channel group and intervention being tested. |
+| population_definition | Population represented by each geography. |
+| counterfactual_definition | What the control condition represents. |
+| estimand, primary_estimator | Pre-specified effect and primary analysis. The estimator is itt, ancova or difference_in_differences. |
+| geographies | Complete list of assigned geography identifiers. |
+| baseline_covariates | List of pre-treatment covariate names, which must be present in the row data. |
+| planned_exclusions | Exclusions declared before assignment, with reasons. |
+| source | Source identity and provenance. |
+| pre_analysis_plan_reference | A supplied reference to the signed or versioned analysis plan. |
+
+For observed data, source must contain kind=observed_experiment, a source name, a traceable URI and a SHA-256 checksum. When the observations are read from a CSV path, the checksum is checked against the input file bytes. The experiment ID and pre-analysis plan reference must come from the source study.
+
+The observation CSV requires:
+
+| Column | Meaning |
+|---|---|
+| experiment_id | Must match the manifest. |
+| geo | Randomization unit identifier. |
+| assignment | treatment or control. Assignment cannot change within a geography. |
+| time, period | Weekly date and optional pre or post label. If period is omitted, it is derived from manifest dates. |
+| kpi_value | Observed KPI for the geography and week. |
+| treatment_exposure | Experiment-specific incremental intervention exposure. It must be zero before treatment begins. |
+| media_spend | Total spend for the named channel or channel group. |
+| channel | Must match the manifest channel group. |
+| population | Population denominator for that geography and week. Time variation is allowed and flagged for review. |
+| randomization_block | Required for matched-pair and blocked allocation. |
+| pre_treatment_covariates | Optional JSON object with the declared baseline covariates. Values must be numeric and constant within a geography. |
+| concurrent_intervention | Optional boolean flag for concurrent interventions. |
+| geo_migration | Optional boolean flag for geography or composition changes. |
+| neighbor_treatment_share | Optional share from zero to one for nearby treatment exposure. |
+
+There must be one observation per experiment_id, geo and time. Both arms must be present, geography assignments must be unique, and treatment and control geographies must have the same complete weekly pre and post windows. KPI, population, exposure and spend must be finite and non-negative, with positive population. The implementation requires at least four pre-period weeks and two post-period weeks.
+
+Pre-period treatment exposure is a data-integrity failure. Positive treatment exposure in a control geography after treatment starts is reported as contamination. Zero exposure in an assigned treatment geography is reported as non-compliance. These observations are not silently removed from the intention-to-treat analysis.
+
+Missing optional indicators are reported as NOT_ASSESSED. The absence of a field is not interpreted as proof that interference, contamination or concurrent interventions did not occur.
+
+## 2. Validation states
+
+| State | Meaning |
+|---|---|
+| NOT_ASSESSED | No experiment data or no manifest was supplied. |
+| DATA_INVALID | The manifest, assignment or observation data fail the contract. |
+| DATA_VALID | The supplied records pass structural and provenance checks. This is not proof that the experiment was properly randomized. |
+| DESIGN_ONLY | Hypothetical assignments or synthetic fixtures. They are never eligible for empirical validation. |
+| EXPERIMENT_ANALYSIS_COMPLETE | Effect estimates and diagnostics were computed from validated, non-synthetic observations. Independent review is still required. |
+| NOT_COMPARABLE | Experiment and MMM posterior refer to different estimands or populations. |
+| CALIBRATION_COMPLETE | An aligned comparison was calculated and the two reported intervals overlap. This is not broad model validation. |
+| CALIBRATION_FAILED | An aligned comparison was calculated but the experiment confidence interval and MMM credible interval do not overlap. Investigate the study and model. |
+
+## 3. Geographic design planner
+
+The planner accepts the historical panel but removes the final 13 weeks before calculating any design features. It uses the pre-treatment KPI rate and log population to form matched pairs or blocks.
+
+Supported assignments:
+
+- simple_random: select treatment geographies uniformly without replacement.
+- matched_pair: greedily match geographies on standardized baseline KPI and population, then randomly assign one member of each pair to treatment.
+- blocked: sort geographies by pre-treatment KPI and population, form blocks and randomize within each block.
+
+The seed, method, block membership, assignment, dates, minimum cluster count and warnings are written to design_manifest.json and design_assignment.csv. A pre-registration template is written to pre_analysis_plan.md. No experiment identifier is created. The manifest has status=DESIGN_ONLY, synthetic=true and evidence_eligible=false.
+
+The planner reports a warning if fewer than the requested minimum number of geographies are assigned to either arm. A matched-pair plan requires an even geography count.
+
+Example:
+
+~~~bash
+mmm-lab experiment-design \
+  --method blocked \
+  --seed 2026 \
+  --baseline-weeks 8 \
+  --treatment-weeks 8 \
+  --min-geos-per-arm 8 \
+  --channel-group Channel0 \
+  --output artifacts/experiment-design
+~~~
+
+## 4. MDE and statistical power
+
+Power simulation uses only the pre-holdout training panel. KPI values are expressed as conversions per 1,000 residents. The historical geo-week rate matrix is residualized for geography and week means. Each Monte Carlo replicate samples a contiguous weekly block of those residuals. The same time block is used across geographies to preserve common calendar alignment, while each geography retains its own within-block time sequence. Treatment is assigned at geography level using the planned simple, blocked or matched-pair mechanism.
+
+The simulated outcome adds an explicitly hypothetical treatment effect to the geography-level baseline. An ANCOVA statistic is calculated from one row per geography with an HC2 standard error. Geo-week rows are not treated as independent clusters.
+
+The output includes:
+- Power at each hypothetical effect size.
+- Power curves for 50/50, 60/40 and 70/30 treatment/control allocation where the selected randomization design supports them.
+- Monte Carlo standard errors for each estimated power.
+- MDEs at 80% and 90% target power where the tested grid reaches those levels.
+- An approximate required geography count for the largest requested hypothetical effect, using a non-central t approximation based on the historical geography-level variance.
+- Warnings when the required cluster count exceeds the available 40 geographies.
+
+The moving-block simulation is the main power estimate. Required-geography results are labelled as an analytical approximation. Both depend on the simulated panel and chosen window lengths. They are not empirical results from an experiment and do not establish that a future test will have the reported power.
+
+Example:
+
+~~~bash
+mmm-lab experiment-power \
+  --design-manifest artifacts/experiment-design/design_manifest.json \
+  --simulations 500 \
+  --seed 2026 \
+  --output artifacts/experiment-power
+~~~
+
+The outputs are power_analysis.json, power_curve.csv and power_report.md.
+
+## 5. Experimental effect estimation
+
+The analysis first reduces weekly observations to one record per geography. Outcomes are computed as the mean weekly KPI per 1,000 residents in the declared pre and post windows. All standard errors and confidence intervals use the geography as the unit of inference.
+
+Three estimators are reported:
+
+1. **ITT:** difference in post-period geo means by randomized assignment. This preserves randomized assignment and does not condition on actual delivery.
+2. **Difference-in-differences:** difference between post and pre geo means by assignment. Its interpretation requires stable measurement, no differential concurrent shocks and a defensible parallel-trends assumption. The pre-period slope comparison is reported as a diagnostic, not proof of parallel trends.
+3. **ANCOVA:** post-period geo mean regressed on assignment, pre-period KPI, log population and declared pre-treatment covariates. Covariates are fixed by the manifest and cannot be selected after viewing the preferred result.
+
+The primary_estimator in the manifest determines the primary effect. The framework does not select the most favourable estimator. Other estimates are reported as sensitivity analyses.
+
+Inference includes HC2 geography-level standard errors, t-based confidence intervals, and randomization inference that reproduces the recorded assignment mechanism. The randomization p-value uses a Monte Carlo permutation test with the add-one correction. It is not a row-level test. The report includes treatment/control geography counts, population, baseline KPI balance, standardized mean differences, pre-trend differences, control exposure, treatment non-compliance, differential media spend and available interference indicators.
+
+Example:
+
+~~~bash
+mmm-lab experiment-analyze \
+  --manifest path/to/experiment_manifest.json \
+  --observations path/to/geo_week_experiment.csv \
+  --permutations 4999 \
+  --seed 2026 \
+  --output artifacts/experiment-analysis
+~~~
+
+When the paths are omitted, the command returns NOT_ASSESSED and writes that state. Synthetic fixtures can be analysed in unit tests only when the function is called with allow_synthetic=true. They remain DESIGN_ONLY and cannot be added to the evidence registry.
+
+## 6. MMM-to-experiment comparison
+
+The comparison accepts posterior draws only when the supplied metadata identifies them as posterior_kind=experimental_estimand_posterior. The model-side metadata must match the experiment on all of the following:
+
+- KPI definition and unit.
+- Exact geography set and population definition.
+- Channel group and treatment definition.
+- Treatment and post-measurement dates.
+- Exposure and spend definitions.
+- Counterfactual definition.
+- Estimand.
+
+Historical channel ROI, historical mROI, posterior channel means and generic predictive draws do not represent the randomized experiment estimand. They return NOT_COMPARABLE.
+
+When aligned posterior draws and genuine experiment analysis are supplied, the framework reports the experimental estimate and 95% confidence interval, MMM posterior mean and 90% credible interval, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM calibration ratio when its denominator is non-zero.
+
+CALIBRATION_COMPLETE means only that an aligned comparison was calculated and the two intervals overlap. CALIBRATION_FAILED means the intervals do not overlap and should trigger investigation. Neither status validates every channel, geography or time period. No existing Meridian fit is altered and no calibrated prior is applied automatically.
+
+Example:
+
+~~~bash
+mmm-lab experiment-calibrate \
+  --experiment-result artifacts/experiment-analysis/experiment_analysis.json \
+  --experiment-manifest path/to/experiment_manifest.json \
+  --mmm-posterior-draws path/to/experimental_estimand_posterior_draws.csv \
+  --mmm-metadata path/to/mmm_experimental_estimand_metadata.json \
+  --output artifacts/experiment-calibration-review
+~~~
+
+The existing Meridian model artifacts do not currently provide posterior draws for this exact experimental estimand. The current channel_summary.csv and ROI/mROI summaries are not substitutes. Without a matching posterior, the comparison remains NOT_ASSESSED or NOT_COMPARABLE.
+
+## 7. Evidence registry and synthetic-data safeguards
+
+The evidence registry is append-only and accepts only analysis results marked EXPERIMENT_ANALYSIS_COMPLETE with synthetic=false and design_only=false. It also requires the supplied provenance and analysis status. Duplicate experiment identifiers are rejected. Design plans, simulated power runs and unit fixtures cannot enter the registry.
+
+The repository's current registry remains empty. No experiment outcomes, experiment IDs, dates, source links or randomized treatment effects have been created for this project.
+
+## 8. Research basis
+
+The design and analysis choices are informed by the following sources. They motivate methods; they do not validate this project's model or dataset.
+
+- Peng Ding (2024), *A First Course in Causal Inference*, CRC Press. DOI: [10.1201/9781003484080](https://doi.org/10.1201/9781003484080).
+- Guido W. Imbens and Donald B. Rubin (2015), *Causal Inference for Statistics, Social, and Biomedical Sciences: An Introduction*, Cambridge University Press. DOI: [10.1017/CBO9781139025751](https://doi.org/10.1017/CBO9781139025751).
+- Alberto Abadie, Susan Athey, Guido W. Imbens and Jeffrey M. Wooldridge (2020), "Sampling-Based versus Design-Based Uncertainty in Regression Analysis", *Econometrica*, 88(1), 265-296. DOI: [10.3982/ECTA12675](https://doi.org/10.3982/ECTA12675).
+- Jon Vaver and Jim Koehler (2011), "Measuring Ad Effectiveness Using Geo Experiments", Google Research: [research.google/pubs](https://research.google/pubs/measuring-ad-effectiveness-using-geo-experiments/).
+- Jouni Kerman, Peng Wang and Jon Vaver (2017), "Estimating Ad Effectiveness using Geo Experiments in a Time-Based Regression Framework", Google Research: [research.google/pubs](https://research.google/pubs/estimating-ad-effectiveness-using-geo-experiments-in-a-time-based-regression-framework/).
+- Benjamin F. Arnold et al. (2024), "Geographic pair matching in large-scale cluster randomized trials", *Nature Communications*, 15, 1069. DOI: [10.1038/s41467-024-45152-y](https://doi.org/10.1038/s41467-024-45152-y).
+- "Inference in cluster randomized trials with matched pairs" (2024), *Journal of Econometrics*. DOI: [10.1016/j.jeconom.2024.105873](https://doi.org/10.1016/j.jeconom.2024.105873).
+
+## 9. Limitations and current disposition
+
+The panel has 40 simulated geographies. This is a small number of independent clusters for many cluster-randomized designs. The planner can show balance and power sensitivity, but it cannot guarantee that the real campaign has enough independent markets. Shared national campaigns, geo spillovers, cross-market travel, treatment leakage and concurrent interventions require operational measurements that are not in the historical panel.
+
+The framework does not duplicate the project's lead-variable or placebo falsification tests. It evaluates future randomized evidence. Predictive performance, observational attribution, a design plan, a simulated power calculation and a passed code test are not randomized experiment evidence.
+
+The current real-world experimental status remains NOT_ASSESSED. The project continues to report NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
