@@ -3,7 +3,7 @@
 **Release type:** GitHub source release for an educational portfolio project  
 **Release status:** Candidate prepared; independent review and publication remain pending  
 **Repository:** [sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION)  
-**Main revision at release-documentation closeout:** `37185c71da6e791ada0999d2d97441a966257b9e`
+**Implementation baseline verified before the documentation-only PR #69:** `37185c71da6e791ada0999d2d97441a966257b9e`
 
 ## What is included
 
