@@ -6,8 +6,8 @@ import argparse
 import hashlib
 import json
 import math
-from pathlib import Path
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -42,6 +42,23 @@ def _sha256(path: Path) -> str:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _resolve_artifact_dir(path: Path) -> Path:
+    """Resolve a downloaded artifact root, including download-artifact subfolders."""
+    if (path / "candidate_source.json").is_file():
+        return path
+    matches = sorted(
+        candidate.parent
+        for candidate in path.rglob("candidate_source.json")
+        if candidate.is_file()
+    )
+    if len(matches) != 1:
+        raise ValueError(
+            "Expected exactly one candidate_source.json beneath the artifact "
+            f"directory {path}; found {len(matches)}."
+        )
+    return matches[0]
 
 
 def validate_parameter_classification(frame: pd.DataFrame) -> dict[str, Any]:
@@ -149,6 +166,8 @@ def validate_diagnostic_summary(summary: dict[str, Any]) -> None:
 
 def verify_saved_artifact(artifact_dir: Path, output_dir: Path) -> dict[str, Any]:
     """Load the saved Meridian protobuf and regenerate diagnostics; never sample."""
+    artifact_dir = _resolve_artifact_dir(artifact_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
     candidate = _read_json(artifact_dir / "candidate_source.json")
     manifest = _read_json(artifact_dir / "run_manifest.json")
     model_path = artifact_dir / "meridian_model.binpb"
