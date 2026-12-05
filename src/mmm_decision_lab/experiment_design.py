@@ -6,6 +6,7 @@ They are never registered as observed experiment evidence.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,18 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
         json.dumps(_json_safe(payload), indent=2, sort_keys=True),
         encoding="utf-8",
     )
+
+
+def _training_panel_sha256(training: pd.DataFrame) -> str:
+    """Hash a stable serialization of the training-only geo-week planning panel."""
+    canonical = training.sort_values(["geo", "time"]).reset_index(drop=True)
+    serialized = canonical.to_csv(
+        index=False,
+        date_format="%Y-%m-%d",
+        float_format="%.12g",
+        lineterminator="\n",
+    )
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
 def _training_panel(
@@ -309,6 +322,7 @@ def plan_geo_experiment(
     channel_group: str = "unspecified channel group",
     alpha: float = 0.05,
     target_power: float = 0.80,
+    source_provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Create a reproducible, non-evidence geo assignment plan from historical data."""
     if isinstance(seed, bool) or not isinstance(seed, int):
@@ -412,6 +426,7 @@ def plan_geo_experiment(
         "post_period_end": post_dates[-1].date().isoformat(),
         "training_end": training_end,
         "holdout_weeks_excluded": holdout_weeks,
+        "training_panel_sha256": _training_panel_sha256(training),
         "historical_planning_data_only": True,
         "planned_exclusions": [],
         "alpha": alpha,
@@ -428,6 +443,7 @@ def plan_geo_experiment(
         "pre_analysis_plan_reference": None,
         "source": {
             "kind": "simulated_historical_panel_for_design_planning",
+            "source_provenance": _json_safe(source_provenance or {}),
             "description": (
                 "The panel is used only to measure historical variation and build a "
                 "hypothetical assignment plan. No randomized experiment was run."
@@ -551,6 +567,10 @@ def simulate_geo_power(
         raise ValueError("Design manifest geography count does not match the planning panel")
     treatment_weeks = int(design_manifest["treatment_weeks"])
     baseline_weeks = int(design_manifest["baseline_weeks"])
+    observed_panel_sha256 = _training_panel_sha256(training)
+    expected_panel_sha256 = design_manifest.get("training_panel_sha256")
+    if expected_panel_sha256 != observed_panel_sha256:
+        raise ValueError("The training panel does not match the design manifest SHA-256")
     features = _baseline_features(
         training,
         dates,
