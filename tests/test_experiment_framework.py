@@ -118,6 +118,7 @@ def _experiment_fixture(n_geos: int = 20, n_weeks: int = 16):
         "treatment_definition": "Apply incremental Channel0 media exposure in assigned treatment geographies",
         "primary_estimator": "ancova",
         "geographies": geographies,
+        "eligibility_criteria": ["Eligible geography was included before randomization."],
         "baseline_covariates": ["baseline_index"],
         "planned_exclusions": [],
         "source": {"kind": "synthetic_test_fixture"},
