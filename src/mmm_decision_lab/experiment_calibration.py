@@ -266,9 +266,45 @@ def write_calibration_comparison(
     result: dict[str, Any],
     output_dir: str | Path,
 ) -> Path:
-    """Write a machine-readable experiment-to-MMM comparison."""
+    """Write machine-readable and plain-language comparison results."""
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     path = output / "mmm_experiment_comparison.json"
+    report_path = output / "mmm_experiment_comparison.md"
     path.write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
+    lines = [
+        "# MMM and experiment comparison",
+        "",
+        f"**Status: {result.get('status', 'NOT_ASSESSED')}.**",
+        "",
+        "This report does not approve the model or establish calibration across other channels, geographies or periods.",
+    ]
+    if result.get("status") == "NOT_ASSESSED":
+        lines.append(str(result.get("message", "The required evidence was not supplied.")))
+    if result.get("reasons"):
+        lines.extend(["", "## Reasons", ""])
+        lines.extend(f"- {reason}" for reason in result["reasons"])
+    if result.get("status") in {"CALIBRATION_COMPLETE", "CALIBRATION_FAILED"}:
+        lines.extend(
+            [
+                "",
+                f"- Experimental effect: {result.get('experimental_effect')}",
+                f"- Experimental 95% confidence interval: {result.get('experimental_95_percent_confidence_interval')}",
+                f"- MMM posterior mean: {result.get('mmm_posterior_mean')}",
+                f"- MMM 90% credible interval: {result.get('mmm_90_percent_credible_interval')}",
+                f"- Difference: {result.get('difference_mmm_median_minus_experiment')}",
+                f"- Posterior probability of the experimental effect direction: {result.get('posterior_probability_of_experimental_effect_direction')}",
+                f"- Interval overlap: {result.get('experimental_and_mmm_intervals_overlap')}",
+            ]
+        )
+    if result.get("interpretation"):
+        lines.extend(["", str(result["interpretation"])])
+    lines.extend(
+        [
+            "",
+            "The project remains NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.",
+            "",
+        ]
+    )
+    report_path.write_text("\\n".join(lines), encoding="utf-8")
     return path
