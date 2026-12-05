@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from pathlib import Path
@@ -36,6 +37,18 @@ def _read_mapping(source: Mapping[str, Any] | str | Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("Metadata source must contain a JSON object")
     return payload
+
+
+def _canonical_json_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(key): _canonical_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical_json_value(item) for item in value]
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, Path):
+        return str(value)
+    return value
 
 
 def _draw_array(source: Any) -> np.ndarray:
@@ -103,6 +116,33 @@ def compare_experiment_with_mmm_posterior(
         )
     if experiment_result.get("synthetic") is not False:
         return _not_comparable(["The experiment analysis is marked synthetic."])
+    if experiment_result.get("evidence_eligible") is not True or experiment_result.get(
+        "review_status"
+    ) != "INDEPENDENTLY_REVIEWED":
+        return _not_comparable(
+            ["The experiment analysis has not been independently reviewed and registered."]
+        )
+    provenance = experiment_result.get("provenance", {})
+    manifest_hash = hashlib.sha256(
+        json.dumps(
+            _canonical_json_value(experiment_manifest),
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+    if provenance.get("manifest_sha256") != manifest_hash:
+        return _not_comparable(
+            ["The analysis provenance does not match the supplied experiment manifest."]
+        )
+    if provenance.get("source_verified_from_file") is not True:
+        return _not_comparable(
+            ["The original experiment observation file was not checksum-verified."]
+        )
+    if provenance.get("source_sha256") != str(
+        experiment_manifest.get("source", {}).get("sha256", "")
+    ):
+        return _not_comparable(
+            ["The analysed observation checksum does not match the experiment manifest."]
+        )
 
     posterior_kind = str(mmm_metadata.get("posterior_kind", "")).strip().lower()
     if posterior_kind != "experimental_estimand_posterior":
@@ -140,9 +180,26 @@ def compare_experiment_with_mmm_posterior(
     primary = experiment_result.get("primary_effect")
     if not isinstance(primary, Mapping):
         return _not_comparable(["The experiment analysis does not contain a pre-specified primary effect."])
-    estimate = float(primary["estimate"])
-    exp_low = float(primary["ci_low"])
-    exp_high = float(primary["ci_high"])
+    try:
+        estimate = float(primary["estimate"])
+        exp_low = float(primary["ci_low"])
+        exp_high = float(primary["ci_high"])
+    except (KeyError, TypeError, ValueError):
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": ["The primary experimental effect or confidence interval is missing or invalid."],
+        }
+    if (
+        not np.isfinite([estimate, exp_low, exp_high]).all()
+        or exp_low > exp_high
+        or not exp_low <= estimate <= exp_high
+    ):
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": ["The primary experimental estimate and confidence interval are inconsistent."],
+        }
     posterior_low, posterior_median, posterior_high = np.quantile(
         draws, [0.05, 0.50, 0.95]
     )
