@@ -184,3 +184,12 @@ The remaining dependency is no longer execution of the initial seven scenarios. 
 **The Account 1 engineering integration remains complete.** PR #30, #27, #28, #34, #36 and #39 are merged. The useful work from PR #26 and #29 is incorporated through #34; PR #31 is closed as superseded by #36. The renamed evidence workflow, review handoff, artifact paths, governance controls, stakeholder renderer, process-interruption provenance, tests, package installation and CLI entry points are integrated. Latest main CI and release packaging checks are green.
 
 **Remaining project dependency:** remediate and independently validate model convergence; validate the full standard-profile training-only AKS candidate; strengthen geographic/generalization and allocation robustness evidence; obtain genuine experimental calibration data where real-world claims are intended; and complete a fresh-clone end-to-end reproduction before reconsidering release readiness. The seven-scenario execution and post-fit report generation are complete, but their analytical disposition remains BLOCKED.
+
+
+## Causal falsification independent review — 5 December 2026
+
+The independent analysis is documented in [CAUSAL_FALSIFICATION_REVIEW.md](CAUSAL_FALSIFICATION_REVIEW.md), with machine-readable evidence and supporting CSVs. It audited sensitivity/falsification workflow [#47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255, and integrated review [#47434253362](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362), artifact #15895710535.
+
+Original lead p=0.00186959 and circular-shift p=0.6087824 are unchanged. The omnibus remains below 0.05 under a conventional finite-cluster F-reference sensitivity (p=0.01476); no channel survives BH. The new evidence narrows plausible explanations but does not distinguish them. No implementation code was changed and no parallel diagnostic framework was added.
+
+**Verdict: WARNING RETAINED — EXPLANATION IMPROVED.** Integrated readiness remains BLOCKED; `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` remain in force.

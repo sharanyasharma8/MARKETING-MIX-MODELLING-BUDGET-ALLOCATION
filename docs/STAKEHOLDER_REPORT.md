@@ -209,3 +209,12 @@ CI runs Ruff and the test suite on Python 3.11 and 3.12. The reporting tests use
 JSON/CSV fixtures and verify complete, partial, missing, warning, blocked and failed evidence,
 HTML escaping, the no-experiment state and final disposition. They do not run Meridian or
 manufacture model results.
+
+
+## Causal falsification update — 5 December 2026
+
+The independent review keeps the original warning visible: future-media lead omnibus Wald chi-square 35.8313 (15 df), p=0.00186959. No individual channel passes BH adjustment. The circular-shift placebo is non-significant (p=0.6087824, 500 seeded shifts), but it only compares a contemporaneous spend/KPI partial-R-squared statistic with phase-shifted panels; it does not prove the absence of reverse targeting or confounding.
+
+Supplemental summaries show strong month-patterns in spend, moderate co-movement among channels and weak/mixed raw within-geo lead correlations. These facts leave several explanations plausible, not verified. The panel is simulated and the model is not cleared for campaign decisions.
+
+See [the independent causal falsification review](../reports/CAUSAL_FALSIFICATION_REVIEW.md). Status remains `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; no channel ranking or budget recommendation is approved.
