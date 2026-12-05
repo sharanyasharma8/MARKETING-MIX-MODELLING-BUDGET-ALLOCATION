@@ -5,8 +5,16 @@ on:
     branches: [main]
     paths:
       - "src/mmm_decision_lab/experiments.py"
+      - "src/mmm_decision_lab/experiment_design.py"
+      - "src/mmm_decision_lab/experiment_analysis.py"
+      - "src/mmm_decision_lab/experiment_calibration.py"
+      - "src/mmm_decision_lab/cli.py"
       - "tests/test_experiments.py"
+      - "tests/test_experiment_framework.py"
+      - "tests/test_experiment_cli.py"
       - "docs/EXPERIMENT_CALIBRATION.md"
+      - "docs/EXPERIMENTAL_VALIDATION.md"
+      - "reports/EXPERIMENTAL_READINESS.md"
       - ".github/workflows/experiment-calibration.yml"
 
 permissions:
@@ -29,7 +37,62 @@ jobs:
         run: python -m pip install -e ".[mmm,dev]"
       - name: Verify pinned Meridian version
         run: python -c "import meridian; assert meridian.__version__ == '2.2.2'; print('Google Meridian', meridian.__version__)"
-      - name: Ruff (experiment calibration files)
-        run: ruff check src/mmm_decision_lab/experiments.py tests/test_experiments.py
+      - name: Ruff (experiment framework)
+        run: >
+          ruff check
+          src/mmm_decision_lab/experiments.py
+          src/mmm_decision_lab/experiment_design.py
+          src/mmm_decision_lab/experiment_analysis.py
+          src/mmm_decision_lab/experiment_calibration.py
+          src/mmm_decision_lab/cli.py
+          tests/test_experiments.py
+          tests/test_experiment_framework.py
+          tests/test_experiment_cli.py
       - name: Unit and pinned Meridian integration tests
         run: pytest -q
+
+  design-planning:
+    name: Historical panel design and power planning (no model fit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Create blocked geo assignment plan
+        run: >
+          mmm-lab experiment-design
+          --data data/raw/geo_all_channels.csv
+          --method blocked
+          --seed 2026
+          --baseline-weeks 8
+          --treatment-weeks 8
+          --min-geos-per-arm 8
+          --channel-group Channel0
+          --output artifacts/experiment-design
+      - name: Estimate design-only MDE and power
+        run: >
+          mmm-lab experiment-power
+          --data data/raw/geo_all_channels.csv
+          --design-manifest artifacts/experiment-design/design_manifest.json
+          --simulations 500
+          --seed 2026
+          --output artifacts/experiment-power
+      - name: Upload design-only evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: experiment-design-power-plan
+          path: artifacts/experiment-design/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload power analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: experiment-power-analysis
+          path: artifacts/experiment-power/
+          if-no-files-found: error
+          retention-days: 30
