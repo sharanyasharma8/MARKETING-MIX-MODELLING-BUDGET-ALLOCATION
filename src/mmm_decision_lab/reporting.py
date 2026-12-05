@@ -444,9 +444,19 @@ def generate_stakeholder_report(
     }
 
     # Model health and convergence
+    convergence_gate = diagnostics.get("convergence_gate", {})
+    convergence_gate = convergence_gate if isinstance(convergence_gate, dict) else {}
+    gate_status = str(convergence_gate.get("status", "NOT_ASSESSED")).upper()
+    gate_checks = convergence_gate.get("checks", {})
+    gate_checks = gate_checks if isinstance(gate_checks, dict) else {}
+    failed_gate_checks = [
+        str(name) for name, passed in gate_checks.items() if passed is not True
+    ]
     health_summary = {
         "Native model-health status": health.get("overall_status", health.get("status", meridian.get("health_status"))),
         "Native health score": health.get("health_score", meridian.get("health_score")),
+        "Strict sampler convergence gate": gate_status,
+        "Failed strict convergence checks": failed_gate_checks if gate_checks else "NOT_ASSESSED",
         "Recorded checks": health.get("checks_status"),
         "Experimental calibration claimed": health.get("experimental_calibration_claimed"),
         "R-hat method": diagnostics.get("rhat_method"),
@@ -460,6 +470,25 @@ def generate_stakeholder_report(
         "Diagnostics interpretation": diagnostics.get("interpretation"),
     }
     model_health_html = _dict_table(health_summary)
+    model_health_html += "<h3>Strict posterior convergence criteria</h3>" + _dict_table(
+        gate_checks,
+        empty="The strict convergence checklist is unavailable; gate status is NOT_ASSESSED.",
+    )
+    if gate_status == "FAIL":
+        model_health_html += _notice(
+            "The strict posterior convergence gate FAILED. Native health does not override the strict "
+            "posterior convergence gate; the ModelReviewer summary is shown separately. Posterior ROI/mROI "
+            "and optimizer outputs are "
+            "retained for diagnostics and portfolio demonstration only, not as approved channel rankings "
+            "or real-campaign budget recommendations.",
+            "warning",
+        )
+    elif gate_status == "NOT_ASSESSED":
+        model_health_html += _notice(
+            "Strict posterior convergence is NOT_ASSESSED because an explicit gate result is unavailable. "
+            "Native model-health status must not be treated as a substitute.",
+            "warning",
+        )
     health_checks = health.get("checks_status", {})
     if isinstance(health_checks, dict) and health_checks:
         model_health_html += "<h3>Native model-health checks</h3>" + _dict_table(health_checks)
@@ -940,6 +969,11 @@ def generate_stakeholder_report(
         empty="No channel-level posterior ROI/mROI interval review is available.",
     )
     uncertainty += _load_table(root, "channel_summary.csv", "Recorded prior/posterior channel summary")
+    uncertainty += _load_table(
+        root,
+        "analyzer_summary_metrics.csv",
+        "Native Meridian posterior ROI/mROI and contribution summary",
+    )
     uncertainty += _load_table(root, "posterior_risk_register.csv", "Posterior risk register")
     uncertainty += _notice(
         "ROI and mROI values are model-dependent estimates with posterior uncertainty. They are not "
@@ -977,6 +1011,56 @@ def generate_stakeholder_report(
         ["Channel", "Historical spend", "Optimized spend", "Spend change (%)", "Historical share", "Optimized share", "Within bounds"],
         allocation_rows,
         empty="No channel allocation comparison is available.",
+    )
+    allocation_return_rows: list[list[Any]] = []
+    for item in allocation_channels if isinstance(allocation_channels, list) else []:
+        if not isinstance(item, dict):
+            continue
+        metrics = item.get("meridian_metrics", {})
+        metrics = metrics if isinstance(metrics, dict) else {}
+        baseline_metrics = metrics.get("nonoptimized", {})
+        baseline_metrics = baseline_metrics if isinstance(baseline_metrics, dict) else {}
+        optimized_metrics = metrics.get("optimized", {})
+        optimized_metrics = optimized_metrics if isinstance(optimized_metrics, dict) else {}
+        posterior = item.get("posterior_summary", {})
+        posterior = posterior if isinstance(posterior, dict) else {}
+        allocation_return_rows.append(
+            [
+                item.get("channel"),
+                baseline_metrics.get("roi"),
+                baseline_metrics.get("mroi"),
+                optimized_metrics.get("roi"),
+                optimized_metrics.get("mroi"),
+                posterior.get("roi_mean"),
+                posterior.get("roi_ci_low"),
+                posterior.get("roi_ci_high"),
+                posterior.get("mroi_mean"),
+                posterior.get("mroi_ci_low"),
+                posterior.get("mroi_ci_high"),
+            ]
+        )
+    allocation_html += _table(
+        [
+            "Channel",
+            "Baseline ROI",
+            "Baseline mROI",
+            "Optimized ROI",
+            "Optimized mROI",
+            "Posterior ROI mean",
+            "ROI 90% CI low",
+            "ROI 90% CI high",
+            "Posterior mROI mean",
+            "mROI 90% CI low",
+            "mROI 90% CI high",
+        ],
+        allocation_return_rows,
+        empty="No channel-level ROI/mROI point estimates and posterior intervals are available in the allocation audit.",
+    )
+    allocation_html += _load_table(
+        root, "budget_nonoptimized.csv", "Meridian baseline budget export"
+    )
+    allocation_html += _load_table(
+        root, "budget_optimized.csv", "Meridian optimized budget export"
     )
     scenarios = allocation.get("scenarios", [])
     scenario_allocation_rows = [

@@ -144,10 +144,30 @@ def _seed_complete_evidence(root) -> None:
             "divergence_count": 0,
             "divergence_rate": 0.0,
             "parameter_count": 12,
+            "convergence_gate": {
+                "status": "PASS",
+                "checks": {
+                    "all_stochastic_parameter_rhat_defined": True,
+                    "maximum_rank_normalized_rhat_at_most_1_01": True,
+                    "zero_divergences": True,
+                },
+            },
         },
     )
     _write_csv(root / "predictive_accuracy.csv", "metric,geo_granularity,evaluation_set,value\nR_Squared,geo,Test,0.7\n")
     _write_csv(root / "channel_summary.csv", "channel,distribution,roi\nSearch,posterior,1.2\n")
+    _write_csv(
+        root / "analyzer_summary_metrics.csv",
+        "channel,metric,distribution,roi,mroi\nSearch,mean,posterior,1.2,0.8\n",
+    )
+    _write_csv(
+        root / "budget_nonoptimized.csv",
+        "channel,spend,roi,mroi\nSearch,100,1.2,0.8\n",
+    )
+    _write_csv(
+        root / "budget_optimized.csv",
+        "channel,spend,roi,mroi\nSearch,110,1.1,0.6\n",
+    )
     _write_json(
         root / "sensitivity_run_manifest.json",
         {
@@ -268,6 +288,18 @@ def _seed_complete_evidence(root) -> None:
                     "historical_share": 0.3,
                     "optimized_share": 0.33,
                     "constraint": {"within_bounds": True},
+                    "meridian_metrics": {
+                        "nonoptimized": {"roi": 1.2, "mroi": 0.8},
+                        "optimized": {"roi": 1.1, "mroi": 0.6},
+                    },
+                    "posterior_summary": {
+                        "roi_mean": 1.2,
+                        "roi_ci_low": 0.5,
+                        "roi_ci_high": 2.0,
+                        "mroi_mean": 0.8,
+                        "mroi_ci_low": 0.2,
+                        "mroi_ci_high": 1.4,
+                    },
                 }
             ],
             "scenarios": [],
@@ -369,6 +401,37 @@ def test_report_renders_complete_recorded_evidence_without_approving_campaign_us
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
     assert "Integrated disposition" in content
     assert "potential_falsification_warning" in content
+
+
+def test_report_keeps_native_health_separate_from_failed_strict_gate_and_shows_roi_budget(
+    tmp_path,
+) -> None:
+    _seed_complete_evidence(tmp_path)
+    diagnostics_path = tmp_path / "posterior_diagnostics.json"
+    diagnostics = json.loads(diagnostics_path.read_text(encoding="utf-8"))
+    diagnostics["convergence_gate"] = {
+        "status": "FAIL",
+        "checks": {
+            "all_stochastic_parameter_rhat_defined": False,
+            "maximum_rank_normalized_rhat_at_most_1_01": False,
+            "zero_divergences": False,
+        },
+    }
+    _write_json(diagnostics_path, diagnostics)
+
+    content = generate_stakeholder_report(tmp_path).read_text(encoding="utf-8")
+
+    assert "Native model-health status" in content
+    assert "Strict sampler convergence gate" in content
+    assert "FAIL" in content
+    assert "maximum_rank_normalized_rhat_at_most_1_01" in content
+    assert "Native health does not override the strict posterior convergence gate" in content
+    assert "Native Meridian posterior ROI/mROI and contribution summary" in content
+    assert "Meridian baseline budget export" in content
+    assert "Meridian optimized budget export" in content
+    assert "Posterior ROI mean" in content
+    assert "Posterior mROI mean" in content
+    assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
 
 
 def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path) -> None:
