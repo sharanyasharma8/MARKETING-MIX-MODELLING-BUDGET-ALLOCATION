@@ -1051,17 +1051,75 @@ def write_power_outputs(
         "",
         "**Status: DESIGN_ONLY.** These calculations use historical simulated panel variation.",
         "",
-        f"- Geographies: {power_result['geographies']}",
+        f"- Available geographies: {power_result['geographies']}",
         f"- Randomization: {power_result['randomization_method']}",
+        f"- Baseline KPI per 1,000 residents: {power_result['baseline_mean_kpi_per_1000']:.2f}",
         f"- Simulations per effect and allocation: {power_result['simulations_per_effect_and_allocation']}",
-        f"- Approximate required geographies at the largest effect: {power_result['approximate_required_geographies']}",
         "- Power curve: power_curve.svg",
         "",
-        "## Warnings",
+        "## Interpolated MDE",
         "",
-        *[f"- {warning}" for warning in power_result["warnings"]],
+        "Effects are linearly interpolated between points on the monotone Monte Carlo power curve.",
         "",
-        "The effect values in the power curve are hypothetical assumptions. No experiment was run.",
+        "| Treatment allocation | Target power | MDE per 1,000 | Relative to baseline | Approximate geographies |",
+        "|---:|---:|---:|---:|---:|",
     ]
+    for ratio_key, estimates in sorted(
+        power_result["mde_detail_by_allocation_ratio"].items(),
+        key=lambda item: float(item[0]),
+    ):
+        required = power_result["approximate_required_geographies_by_allocation_ratio"].get(
+            ratio_key, {}
+        )
+        for target_key, details in sorted(
+            estimates.items(), key=lambda item: float(item[0])
+        ):
+            effect = details["effect_per_1000"]
+            effect_label = f"{effect:.2f}" if effect is not None else "Not reached"
+            lift = details["baseline_relative_lift_percent"]
+            lift_label = f"{lift:.1f}%" if lift is not None else "Not reached"
+            geos = required.get(target_key)
+            geo_label = str(geos) if geos is not None else "Not estimable"
+            lines.append(
+                f"| {float(ratio_key):.0%} | {float(target_key):.0%} | "
+                f"{effect_label} | {lift_label} | {geo_label} |"
+            )
+    lines.extend(
+        [
+            "",
+            "The approximate geography counts use a separate two-sample non-central t calculation. "
+            "It does not include the ANCOVA covariate precision used in the moving-block simulation, "
+            "so treat it as a rough sensitivity estimate rather than the primary MDE result.",
+            "",
+            "## Null rejection rates",
+            "",
+            "| Treatment allocation | Estimated null rejection | Monte Carlo SE | Nominal alpha |",
+            "|---:|---:|---:|---:|",
+        ]
+    )
+    for ratio_key, details in sorted(
+        power_result["type_i_error_by_allocation_ratio"].items(),
+        key=lambda item: float(item[0]),
+    ):
+        lines.append(
+            f"| {float(ratio_key):.0%} | {details['estimated_rejection_rate']:.3f} | "
+            f"{details['monte_carlo_se']:.3f} | {details['nominal_alpha']:.3f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Largest-effect scenario",
+            "",
+            f"The separate analytical calculation for the largest hypothetical grid effect "
+            f"({max(row['effect_per_1000'] for row in power_result['power_curve']):.2f} per 1,000) "
+            "is reported in power_analysis.json. It is not the sample-size estimate for the interpolated MDE.",
+            "",
+            "## Warnings",
+            "",
+            *[f"- {warning}" for warning in power_result["warnings"]],
+            "",
+            "The effect values in the power curve are hypothetical assumptions. No experiment was run.",
+        ]
+    )
     report_path.write_text("\n".join(lines), encoding="utf-8")
     return json_path, csv_path
