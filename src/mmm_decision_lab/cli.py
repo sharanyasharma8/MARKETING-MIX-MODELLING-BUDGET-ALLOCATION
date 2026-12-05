@@ -89,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     power.add_argument("--output", type=Path, default=Path("artifacts/experiment-power"))
     power.add_argument("--effect-grid", type=float, nargs="+")
     power.add_argument("--simulations", type=int, default=500)
+    power.add_argument("--randomization-permutations", type=int, default=199)
     power.add_argument("--seed", type=int, default=2026)
 
     analysis = subparsers.add_parser(
@@ -178,6 +179,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             design_manifest,
             effect_grid=args.effect_grid,
             simulations=args.simulations,
+            randomization_permutations=args.randomization_permutations,
             seed=args.seed,
         )
         write_power_outputs(power_result, args.output)
