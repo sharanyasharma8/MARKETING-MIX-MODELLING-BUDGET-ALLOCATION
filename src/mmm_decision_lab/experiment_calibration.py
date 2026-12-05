@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-import hashlib
-import json
 
 import numpy as np
 import pandas as pd
