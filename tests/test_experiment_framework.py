@@ -220,13 +220,23 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty(tmp_path) -
     assert all(row["monte_carlo_se"] >= 0 for row in first["power_curve"])
     assert first["temporal_resampling"]["geography_unit_preserved"] is True
     assert first["approximate_required_geographies"] is not None
+    assert first["mde_by_allocation_ratio"]["0.5"]["0.8"] is not None
+    assert first["mde_method"].startswith("first crossing")
+    assert first["type_i_error_by_allocation_ratio"]["0.5"]["nominal_alpha"] == 0.05
+    assert first["approximate_required_geographies_by_allocation_ratio"]["0.5"]["0.8"] is not None
+    assert first["approximate_required_geographies_for_largest_effect_scenario"]["0.5"]["0.8"] is not None
+    assert first["baseline_mean_kpi_per_1000"] > 0
 
     output = tmp_path / "power-output"
     write_power_outputs(first, output)
     assert (output / "power_analysis.json").is_file()
     assert (output / "power_curve.csv").is_file()
     assert "<svg" in (output / "power_curve.svg").read_text()
-    assert "DESIGN_ONLY" in (output / "power_report.md").read_text()
+    power_report = (output / "power_report.md").read_text()
+    assert "DESIGN_ONLY" in power_report
+    assert "Interpolated MDE" in power_report
+    assert "Null rejection rates" in power_report
+    assert "does not include the ANCOVA covariate precision" in power_report
 
 
 def test_pre_registered_exclusions_are_removed_from_design_and_power() -> None:
