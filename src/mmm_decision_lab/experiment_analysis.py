@@ -585,7 +585,7 @@ def validate_experiment_data(
         }
 
     return {
-        "status": "DATA_VALID",
+        "status": "DESIGN_ONLY" if synthetic else "DATA_VALID",
         "valid": True,
         "synthetic": synthetic,
         "issues": [],
