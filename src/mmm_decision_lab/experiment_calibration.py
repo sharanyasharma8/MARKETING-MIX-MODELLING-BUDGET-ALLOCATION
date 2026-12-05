@@ -18,6 +18,9 @@ ALIGNMENT_FIELDS = (
     "population_definition",
     "geographies",
     "channel_group",
+    "pre_period_start",
+    "pre_period_end",
+    "baseline_covariates",
     "treatment_definition",
     "treatment_start",
     "treatment_end",
@@ -121,6 +124,14 @@ def compare_experiment_with_mmm_posterior(
     ) != "INDEPENDENTLY_REVIEWED":
         return _not_comparable(
             ["The experiment analysis has not been independently reviewed and registered."]
+        )
+    review = experiment_result.get("independent_review")
+    if not isinstance(review, Mapping) or not all(
+        isinstance(review.get(key), str) and review[key].strip()
+        for key in ("reviewed_by", "review_reference", "reviewed_at")
+    ):
+        return _not_comparable(
+            ["The independent review record is missing reviewer identity, reference or date."]
         )
     provenance = experiment_result.get("provenance", {})
     manifest_hash = hashlib.sha256(
