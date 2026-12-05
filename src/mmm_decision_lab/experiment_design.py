@@ -747,6 +747,8 @@ def simulate_geo_power(
             raise ValueError("effect_grid must contain at least two finite numbers")
         if (effects < 0).any() or not np.all(np.diff(effects) > 0):
             raise ValueError("effect_grid must be increasing and non-negative")
+        if not np.isclose(effects[0], 0.0):
+            effects = np.insert(effects, 0, 0.0)
 
     blocks = {
         str(key): [str(item) for item in values]
