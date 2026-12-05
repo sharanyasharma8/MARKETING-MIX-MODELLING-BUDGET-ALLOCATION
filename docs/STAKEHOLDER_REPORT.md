@@ -221,7 +221,7 @@ See [the independent causal falsification review](../reports/CAUSAL_FALSIFICATIO
 
 ## Current evidence snapshot and report currency: 6 December 2026
 
-The current stakeholder output is generated from the exact merged-main revision and the retained analytical evidence listed below.
+The stakeholder report reflects the reporting implementation merged by PR #67 and the retained analytical evidence listed below; its latest complete saved-evidence build is linked in the verification record, and PR #68 made no changes to report-generation code.
 
 | Evidence area | Source | Result to preserve in the report |
 |---|---|---|
@@ -236,12 +236,12 @@ The current stakeholder output is generated from the exact merged-main revision 
 
 Show two separate statuses.
 
-- Portfolio/software: `COMPLETE` as a release candidate. Documentation, reproducibility and model-health reporting integrations are merged. Exact-main CI #47555677686, packaging #47555677656 and clean-clone review #47555677698 passed on commit `a62985b9939949d98b4582acf6d054735d73b406`. The version tag and GitHub Release have not yet been published.
+- Portfolio/software: `COMPLETE` as a v1.0.0 release candidate. The verified implementation baseline is `37185c71da6e791ada0999d2d97441a966257b9e`; main-commit CI #47557985949 and PR #68 exact-head CI/saved-posterior verification #47557790733 passed. PR #67 packaging #47556926065 and integrated report review #47556926108 passed. The latest report bundle is [artifact #15948840093](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. The independent review, tag and GitHub Release remain pending.
 - Statistical/campaign use: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The strict convergence gate fails, sensitivity has 0/7 eligible scenarios, national predictive performance is weak, the geographic supplement does not establish transportability, and genuine experiment evidence is absent.
 
 ### Current merged-main stakeholder bundle
 
-The latest exact-main clean-clone and saved-evidence run is [#47555677698](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698), with stakeholder bundle [artifact #15948210803](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698/artifacts/15948210803), archive SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7`. The bundle was generated on main commit `a62985b9939949d98b4582acf6d054735d73b406`; its reproducibility manifest reports PASS with no errors.
+The latest full integrated clean-room and saved-evidence review is [PR #67 run #47556926108](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108), with stakeholder bundle [artifact #15948840093](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), archive SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. The report implementation was merged by PR #67; PR #68 changed only workflow labels and the sensitivity workflow trigger guard, not report-generation code.
 
 The current report presents the primary model configuration and provenance, temporal predictive metrics, strict posterior convergence checklist, six deterministic-prior N/A values and stochastic `tau_g[Geo10]` unassessed, all seven sensitivity execution statuses and the separate 0/7 eligibility result, falsification interpretation, all eight supplementary geography rows, ROI/mROI uncertainty, per-channel baseline and optimized ROI/mROI, both budget exports, experiment readiness and governance findings. It explicitly separates software completion from campaign-use approval.
 
