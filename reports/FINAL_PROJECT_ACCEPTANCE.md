@@ -10,7 +10,7 @@
 
 The project demonstrates a reproducible, end-to-end simulated marketing-mix modelling workflow: data validation and provenance, an OLS benchmark, Google Meridian Bayesian MMM, adstock and saturation, posterior diagnostics, temporal and geographic predictive evaluation, contribution/ROI/mROI and response curves, constrained budget allocation, sensitivity analysis, causal falsification, experiment-evidence intake, governance and clean-clone reproducibility.
 
-The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 is open and mergeable on main `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`; its latest exact-head CI #47549109138, release packaging #47549109120 and experiment-calibration validation #47549109149 all passed on head `db572bfa21c4bff50b1b278d772462da4d35cc7d`. PR #61 is open and mergeable on the same main; its exact-head CI #47547421918, release packaging #47547421920 and clean-clone/report bundle #47547421973 all passed on head `c01aea4a1c02c23033a06cbb337921682d218563`. The inspected HTML is evidence-complete; one non-material label on the optional native geographic export remains, as described in Section 9. A release tag has not yet been created.
+The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 is open and mergeable on main `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`; its latest exact-head CI #47549716725, release packaging #47549716848 and experiment-calibration validation #47549716675 all passed on head `107482aa8093af041b0ddceb2b1f0a16498f3349`. PR #61 is open and mergeable on the same main; its exact-head CI #47547421918, release packaging #47547421920 and clean-clone/report bundle #47547421973 all passed on head `c01aea4a1c02c23033a06cbb337921682d218563`. The inspected HTML is evidence-complete; one non-material label on the optional native geographic export remains, as described in Section 9. A release tag has not yet been created.
 
 The current fitted model is **not converged under the strict diagnostic gate**. The sensitivity matrix finished execution but no scenario is decision-evidence eligible. The geographic holdout does not establish transportability. A future-media lead test raises a falsification warning, and no genuine experiment/lift-test evidence exists. Consequently, the separate statistical/campaign-use status remains **`NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`**. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
 
@@ -116,9 +116,9 @@ The future-media lead result is a diagnostic warning compatible with reverse tar
 
 | Check | Evidence | Result |
 |---|---|---|
-| PR #60 exact-head CI | [run #47545120461](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47545120461) | Success on Python 3.11 and 3.12; includes saved AKS restore validation |
-| PR #60 exact-head release packaging | [run #47545120432](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47545120432) | Success on Python 3.11 and 3.12 |
-| PR #60 experiment-calibration validation | [run #47545120457](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47545120457) | Success on Python 3.11 and 3.12 |
+| PR #60 exact-head CI | [run #47549716725](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716725) | Success on Python 3.11 and 3.12; includes saved AKS restore validation on head `107482aa8093af041b0ddceb2b1f0a16498f3349` |
+| PR #60 exact-head release packaging | [run #47549716848](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716848) | Success on Python 3.11 and 3.12 on head `107482aa8093af041b0ddceb2b1f0a16498f3349` |
+| PR #60 experiment-calibration validation | [run #47549716675](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716675) | Success on Python 3.11 and 3.12 on head `107482aa8093af041b0ddceb2b1f0a16498f3349` |
 | PR #61 exact-head CI | [run #47544316012](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544316012) | Success on Python 3.11 and 3.12 |
 | PR #61 exact-head release packaging | [run #47544316013](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544316013) | Success on Python 3.11 and 3.12 |
 | PR #61 clean-clone and saved-evidence review | [run #47547421973](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973), [artifact #15944002339](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973/artifacts/15944002339) | Success on Python 3.11 and 3.12; saved-evidence manifest PASS with no errors; HTML provenance includes primary artifact ID #15935818860 and SHA-256 |
@@ -152,14 +152,14 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 | Geographic transportability | WARNING / NOT ESTABLISHED | Eight individual geographies negative R²; national R² -2.6615 |
 | Causal falsification review | WARNING | Lead p=0.00187; no individual channel survives BH; placebo p=0.6088 |
 | Genuine experiment calibration | NOT AVAILABLE | `NO_EXPERIMENTS_AVAILABLE` |
-| Documentation PR #60 CI | PASS | Exact head `8f30b883...`, run #47549437828, Python 3.11/3.12; saved-AKS verification passed |
-| Documentation PR #60 packaging | PASS | Exact head `8f30b883...`, run #47549437864, Python 3.11/3.12 |
-| Documentation PR #60 calibration validation | PASS | Exact head `8f30b883...`, run #47549437852, Python 3.11/3.12 |
+| Documentation PR #60 CI | PASS | Exact head `107482aa...`, run #47549716725, Python 3.11/3.12; saved-AKS verification passed |
+| Documentation PR #60 packaging | PASS | Exact head `107482aa...`, run #47549716848, Python 3.11/3.12 |
+| Documentation PR #60 calibration validation | PASS | Exact head `107482aa...`, run #47549716675, Python 3.11/3.12 |
 | PR #61 CI | PASS | Exact head `c01aea4...`, run #47547421918 |
 | PR #61 packaging | PASS | Exact head `c01aea4...`, run #47547421920 |
 | PR #61 clean-clone/report bundle | PASS | Exact head `c01aea4...`, run #47547421973 / artifact #15944002339; manifest PASS, errors=[] |
 | Saved-posterior restoration | PASS | PR #65 / run #47542460150 / artifact #15942610117; no MCMC or resampling; strict gate remains FAIL |
-| Documentation PR | READY FOR INTEGRATION | PR #60; rebased onto main `9b7fa5f6...`; exact-head CI #47543495968, packaging #47543495982 and calibration validation #47543496051 passed |
+| Documentation PR | READY FOR INTEGRATION | PR #60; based on main `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`; latest exact-head checks on `107482aa...` all passed: CI #47549716725, packaging #47549716848, calibration validation #47549716675 |
 | Current stakeholder HTML | CONTENT-COMPLETE / MINOR LABEL NOTE | Latest successful bundle #47547421973 / artifact #15944002339 displays current AKS workflow/artifact/digest, 7/7 sensitivity complete / 0/7 eligible, eight geography rows, prior-aware diagnostics and separate release statuses; optional native geo CSV empty-state label is still misleading |
 | Portfolio/software status | `COMPLETE` | Release candidate; engineering, tests, documentation and reproducibility checks have passed; not yet tagged/released |
 | Statistical/campaign-use status | `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` | Strict convergence failure, predictive/geographic limits, no experiment evidence |
@@ -174,10 +174,12 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 No new model fit, MCMC execution, sensitivity run, geographic refit or optimizer change is part of this closeout. The two statuses are separate and must remain separate in every report. Promote portfolio/software to `RELEASED_WITH_DOCUMENTED_LIMITATIONS` only after Account 1 merges the final PR stack and creates the release tag.
 
 
-### Exact PR #60 checks on head `f9e8d49635feeef87ae17a20d8073383cc61f7a6`
+### Latest PR #60 exact-head verification
 
-- [CI #47543987444](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47543987444): success.
-- [Release packaging #47543987447](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47543987447): success.
-- [Experiment-calibration validation #47543987458](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47543987458): success.
+The latest branch head is `107482aa8093af041b0ddceb2b1f0a16498f3349`, based on `main` at `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`. The matching GitHub Actions runs all completed successfully:
 
-These validate PR #60's documentation commit before the current acceptance-status refresh. The next exact-head checks are being triggered by these final edits.
+- [CI #47549716725](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716725): Python 3.11 and 3.12, including saved-AKS restoration.
+- [Release packaging #47549716848](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716848): wheel and source distribution build/install on Python 3.11 and 3.12.
+- [Experiment-calibration validation #47549716675](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716675): Python 3.11 and 3.12.
+
+These checks validate this exact PR #60 head; the earlier runs above are historical snapshots.
