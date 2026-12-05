@@ -18,36 +18,17 @@ NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
 
 ## Evidence freshness and presentation status — 5 December 2026
 
-The stakeholder HTML is a renderer of saved evidence, not a source of new diagnostics. The last
-completed pre-fix sensitivity attempt, [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179),
-recorded all seven scenarios as PARTIAL because scalar ArviZ R-hat export raised a zero-dimensional
-xarray conversion error. That run has been superseded by PR #50's merged scalar-safe diagnostic
-implementation; its missing R-hat values and empty ranking-stability output must not be presented as
-current evidence.
+The stakeholder HTML is a renderer of saved evidence, not a source of new diagnostics. The completed pre-fix attempt [run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179) remains historical: it recorded seven PARTIAL scenarios because scalar ArviZ R-hat export raised a zero-dimensional xarray conversion error. PR #50 merged the scalar-safe exporter correction; the pre-fix missing diagnostics must not be presented as current model results.
 
-The corrected replacement matrix is running as
-[workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621).
-The pinned-panel falsification job succeeded. The first reference scenario completed and produced
-[artifact #15880504526](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621/artifacts/15880504526),
-but is not decision-evidence eligible: max R-hat 1.09012, 330 parameters above 1.01, 97 divergences,
-minimum bulk ESS 31.45, seven zero-variance R-hat values undefined, and Meridian native health
-`Status.FAIL`. Its peak process `VmHWM` was 3.35 GiB; host `MemAvailable` remained at least
-11.37 GiB, while cgroup limits were not exposed. The binomial lag-8 scenario is currently running
-and five remain queued. This is one completed but failed-gate scenario, not a completed sensitivity
-matrix; ranking stability remains withheld.
+The authoritative recovery-triggered standard matrix is [run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), with consolidated evidence [artifact #15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). All seven standard-profile scenario fits and the aggregation job completed: **7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN**. However, **0/7 scenarios are decision-evidence eligible**. All seven fail the R-hat convergence gate and contain non-zero divergent transitions. Max R-hat ranges from 1.0329 to 1.1212; the number of parameters above 1.01 ranges from 326 to 668; divergences range from 22 to 630; minimum bulk ESS ranges from 23.67 to 75.47. Three scenarios have Meridian native health `Status.PASS`, but none passes the independent convergence gate.
 
-The latest available integrated review,
-[run #47372542100](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372542100),
-predates the corrected run and is historical only.
+Because no scenario is eligible, channel-ranking stability is deliberately withheld. The empty ranking-stability CSV is not a claim of stable ranks; it represents unavailable/not-assessable stability evidence. Per-scenario ROI/mROI and allocation exports remain conditional model outputs and must not be represented as decision-grade recommendations.
 
-No authoritative stakeholder HTML has yet been verified from the corrected run. Regenerate the
-integrated review and HTML only after the corrected matrix reaches terminal states, all scenario
-manifests and diagnostics have been inspected, and the exact-run lineage checks pass. Verify that
-the HTML's scenario counts, convergence table, falsification findings, lineage warnings, missing
-evidence and intended-use restrictions agree with the machine-readable manifest and Markdown
-assessment. A successful report-generation workflow is not analytical acceptance or campaign-use
-approval.
+The current falsification result is `potential_falsification_warning`: the future-media lead joint test has p=0.00187, while the circular-shift placebo empirical p=0.6088 (500 requested replications, seed 2026). The primary-run lineage comparison is `warning_primary_hash_unavailable`: the source commit/blob, panel dimensions, geography IDs, dates, holdout and seed match, but the archived primary manifest predates canonical panel SHA-256 recording.
 
+The latest integrated review is [run #47434253362](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362), with review bundle and self-contained stakeholder HTML [artifact #15895710535](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362/artifacts/15895710535). The review workflow completed successfully and the HTML was generated, but its integrated `review_pipeline.json` disposition is **BLOCKED** and governance technical readiness is **NOT_READY**. Specifically, the report retains warnings for sensitivity eligibility, falsification, geographic holdout performance (national R-squared -2.6615), primary temporal holdout performance (national R-squared -4.8752), channel identifiability and budget allocation (`review_required`, ten warnings). Experiment calibration remains `NO_EXPERIMENTS_AVAILABLE`.
+
+A successful scenario job means a model fit and its artifacts were produced. A successful aggregation job means the evidence bundle was assembled. A successful report-generation job means HTML was created. None of these alone establishes statistical adequacy, causal validity, allocation robustness, technical release readiness or campaign-use approval. Keep `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` visible in every report.
 ## Generate the report
 
 From the repository root, install the package and development dependencies:
