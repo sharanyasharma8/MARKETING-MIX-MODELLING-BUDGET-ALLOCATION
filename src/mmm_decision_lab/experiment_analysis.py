@@ -217,13 +217,37 @@ def validate_experiment_data(
             "warnings": ["No genuine randomized experiment data were supplied."],
             "message": "Experimental validation has not been assessed.",
         }
-    if manifest is None or observations is None:
+    if manifest is not None and manifest.get("design_only") is True:
+        if manifest.get("synthetic") is not True:
+            return {
+                "status": "DATA_INVALID",
+                "valid": False,
+                "synthetic": False,
+                "issues": ["A design-only artifact must be explicitly marked synthetic=true."],
+                "warnings": [],
+            }
         return {
-            "status": "DATA_INVALID",
+            "status": "DESIGN_ONLY",
             "valid": False,
-            "synthetic": False,
-            "issues": ["Both an experiment manifest and geo-week observations are required."],
-            "warnings": [],
+            "synthetic": True,
+            "issues": [],
+            "warnings": ["A planning assignment is not an observed randomized experiment."],
+            "message": "Design-only artifacts cannot enter the experiment evidence registry.",
+            "manifest": _json_safe(manifest),
+        }
+    if manifest is None or observations is None:
+        missing_inputs = []
+        if manifest is None:
+            missing_inputs.append("experiment manifest")
+        if observations is None:
+            missing_inputs.append("geo-week observations")
+        return {
+            "status": "NOT_ASSESSED",
+            "valid": False,
+            "synthetic": bool(manifest and manifest.get("synthetic") is True),
+            "issues": [],
+            "warnings": [f"Missing required evidence input(s): {', '.join(missing_inputs)}."],
+            "message": "Experimental validation has not been assessed.",
         }
 
     issues: list[str] = []
@@ -246,15 +270,7 @@ def validate_experiment_data(
         }
     synthetic = manifest["synthetic"]
     if manifest.get("design_only") is True:
-        return {
-            "status": "DESIGN_ONLY",
-            "valid": False,
-            "synthetic": True,
-            "issues": [],
-            "warnings": ["A planning assignment is not an observed randomized experiment."],
-            "message": "Design-only artifacts cannot enter the experiment evidence registry.",
-            "manifest": _json_safe(manifest),
-        }
+        raise ValueError("design-only manifest reached the raw observation validation path")
     if missing or missing_columns:
         return {
             "status": "DATA_INVALID",
