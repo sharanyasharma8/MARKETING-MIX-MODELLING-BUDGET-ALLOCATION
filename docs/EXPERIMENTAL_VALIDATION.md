@@ -198,7 +198,36 @@ The evidence registry is append-only and accepts only analysis results marked EX
 
 The repository's current registry remains empty. No experiment outcomes, experiment IDs, dates, source links or randomized treatment effects have been created for this project.
 
-## 8. Research basis
+An analysis file can be registered only after an independent reviewer supplies their identity, a review reference and a review date. The command also requires the exact manifest and the original observation file to have passed checksum verification:
+
+~~~bash
+mmm-lab experiment-register \\
+  --manifest path/to/experiment_manifest.json \\
+  --analysis artifacts/experiment-analysis/experiment_analysis.json \\
+  --registry evidence/experiment_registry.json \\
+  --reviewed-by "Reviewer identifier" \\
+  --review-reference path/to/independent_review.md \\
+  --reviewed-at 2026-12-05
+~~~
+
+This command records the review in the analysis and registry. It does not create an experiment result or automatically approve model calibration.
+
+## 8. Experiment-to-budget evidence interface
+
+The budget evidence summary displays the experiments that have passed the explicit independent review step. It reports channel coverage, study windows, sample sizes, experimental effects and intervals, randomization p-values, source provenance and any available MMM comparison. Results remain at the experiment level. The framework does not average unrelated experiments or turn an effect from one campaign into a universal channel ROI.
+
+~~~bash
+mmm-lab experiment-budget-evidence \\
+  --registry evidence/experiment_registry.json \\
+  --analysis artifacts/experiment-analysis/experiment_analysis.json \\
+  --calibration artifacts/experiment-calibration-review/mmm_experiment_comparison.json \\
+  --model-channels Channel0 Channel1 Channel2 Channel3 Channel4 \\
+  --output artifacts/experiment-budget-evidence
+~~~
+
+The output files are experiment_budget_evidence.json, experiment_budget_evidence.csv and experiment_budget_evidence.md. The budget optimizer and its constraints are not modified. With no reviewed experiments, the status remains NOT_ASSESSED and channel coverage remains NO_EVIDENCE.
+
+## 9. Research basis
 
 The design and analysis choices are informed by the following sources. They motivate methods; they do not validate this project's model or dataset.
 
@@ -210,7 +239,7 @@ The design and analysis choices are informed by the following sources. They moti
 - Benjamin F. Arnold et al. (2024), "Geographic pair matching in large-scale cluster randomized trials", *Nature Communications*, 15, 1069. DOI: [10.1038/s41467-024-45152-y](https://doi.org/10.1038/s41467-024-45152-y).
 - "Inference in cluster randomized trials with matched pairs" (2024), *Journal of Econometrics*. DOI: [10.1016/j.jeconom.2024.105873](https://doi.org/10.1016/j.jeconom.2024.105873).
 
-## 9. Limitations and current disposition
+## 10. Limitations and current disposition
 
 The panel has 40 simulated geographies. This is a small number of independent clusters for many cluster-randomized designs. The planner can show balance and power sensitivity, but it cannot guarantee that the real campaign has enough independent markets. Shared national campaigns, geo spillovers, cross-market travel, treatment leakage and concurrent interventions require operational measurements that are not in the historical panel.
 
