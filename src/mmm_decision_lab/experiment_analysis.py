@@ -270,7 +270,11 @@ def validate_experiment_data(
         experiment_id = str(manifest["experiment_id"]).strip()
         if not experiment_id:
             raise ValueError("experiment_id is required")
-        if isinstance(manifest["version"], bool) or int(manifest["version"]) < 1:
+        if (
+            isinstance(manifest["version"], bool)
+            or not isinstance(manifest["version"], int)
+            or manifest["version"] < 1
+        ):
             raise ValueError("version must be a positive integer")
         if manifest["randomization_unit"] != "geo":
             raise ValueError("randomization_unit must be geo")
@@ -458,6 +462,8 @@ def validate_experiment_data(
                 "Population changes by more than 5% in at least one geography. "
                 "Review changing market composition and use time-varying population in the KPI rate."
             )
+        if frame["channel"].isna().any():
+            raise ValueError("Channel identifiers must be present for every observation")
         channels = frame["channel"].astype(str).str.strip()
         if channels.eq("").any() or channels.nunique() != 1:
             raise ValueError("A single non-empty channel group must be recorded per experiment")
@@ -495,7 +501,7 @@ def validate_experiment_data(
         if (frame["period_expected"] == "outside").any():
             raise ValueError("Observations must fall inside the declared pre or post window")
         if "period" in frame:
-            supplied_period = frame["period"].astype(str).str.lower()
+            supplied_period = frame["period"].astype(str).str.strip().str.lower()
             if not supplied_period.eq(frame["period_expected"]).all():
                 raise ValueError("period labels do not match manifest date windows")
         else:
