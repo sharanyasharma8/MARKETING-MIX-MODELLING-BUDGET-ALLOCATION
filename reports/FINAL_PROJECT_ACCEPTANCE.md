@@ -1,8 +1,8 @@
 # Final project acceptance and evidence closeout
 
 **Audit date:** 5 December 2026  
-**Repository scope:** documented PR stack rebased onto `main` at `3a5a9fe7ba84c8e75fa9f82794505e6f76cf8cba`  
-**Portfolio/software status:** `RELEASED_WITH_DOCUMENTED_LIMITATIONS`  
+**Repository scope:** documented PR stack rebased onto `main` at `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`  
+**Portfolio/software status:** `COMPLETE` (release candidate; not yet tagged)  
 **Statistical/campaign-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`  
 **Statistical readiness:** `NOT_READY`
 
@@ -10,7 +10,7 @@
 
 The project demonstrates a reproducible, end-to-end simulated marketing-mix modelling workflow: data validation and provenance, an OLS benchmark, Google Meridian Bayesian MMM, adstock and saturation, posterior diagnostics, temporal and geographic predictive evaluation, contribution/ROI/mROI and response curves, constrained budget allocation, sensitivity analysis, causal falsification, experiment-evidence intake, governance and clean-clone reproducibility.
 
-The software/portfolio status is **`RELEASED_WITH_DOCUMENTED_LIMITATIONS`**, not a statement of statistical fitness. Documentation PR #60 is ready for integration: its latest exact-head CI and release packaging checks pass, and experiment-calibration validation is running. PR #61 remains an open Account 1 workstream for reproducibility/report-bundle integration; its current report-wiring branch has a regression under investigation. The generated stakeholder HTML must still be refreshed against the current AKS primary artifact; the existing saved HTML is explicitly stale for that model.
+The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 is open and mergeable on main `9b7fa5f...`; its CI, packaging and calibration validation passed on head `3eaa4bee...`. PR #61 is open on the same main; its CI, packaging and clean-clone checks passed on head `5d3b0025...`, while a newer exact-head report bundle is still running. The latest completed HTML is interim and still needs the sensitivity, PR #62 per-geography and portfolio-status corrections listed in Section 9. A release tag has not yet been created, so do not call this `RELEASED_WITH_DOCUMENTED_LIMITATIONS` yet.
 
 The current fitted model is **not converged under the strict diagnostic gate**. The sensitivity matrix finished execution but no scenario is decision-evidence eligible. The geographic holdout does not establish transportability. A future-media lead test raises a falsification warning, and no genuine experiment/lift-test evidence exists. Consequently, the separate statistical/campaign-use status remains **`NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`**. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
 
@@ -129,9 +129,9 @@ PR #60 (documentation) and PR #61 (clean-clone/review-bundle integration) are op
 
 ## 9. Stakeholder HTML currency
 
-The currently available HTML is contained in clean-clone review bundle [artifact #15936993978](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47530683131/artifacts/15936993978). It was generated successfully, but it still embeds the older primary model run #47153434057, including national holdout R² -4.8752 and the old 749-parameter/62-divergence diagnostic summary. It is therefore **stale for the current AKS primary model** and must not be represented as the final current stakeholder report.
+The earlier HTML in artifact #15936993978 is historical and stale. The newest completed interim HTML is [run #47543158145 / artifact #15942845618](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47543158145/artifacts/15942845618). It correctly uses the current AKS primary model and reports geo-week temporal R² 0.7392 / wMAPE 21.19%, national temporal R² -0.0295 / wMAPE 3.59%, current posterior diagnostics and the campaign-use prohibition. It is not final because it still calls completed sensitivity evidence incomplete, has no per-geography metrics table from PR #62 artifact #15936536943, and does not display portfolio/software status `COMPLETE` or the named unassessed `tau_g[Geo10]`.
 
-The HTML is generated from saved review inputs and is not a tracked HTML file in the repository. Account 1 owns the reporting workflow/integration and must regenerate the existing stakeholder report using the current primary model artifact #15935818860, corrected prior-aware classification from PR #56, sensitivity/falsification artifact #15894617255 and geographic artifact #15936536943. The refreshed HTML must preserve both statuses: portfolio/software `RELEASED_WITH_DOCUMENTED_LIMITATIONS` and campaign-use `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+The HTML is generated from saved review inputs and is not tracked in the repository. Account 1 owns the reporting workflow/integration. The current evidence sources are primary AKS #47525444481 / artifact #15935818860, sensitivity/falsification #47414190377 / artifact #15894617255, merged diagnostic exporter PR #56, merged no-refit restoration PR #65 and supplementary geographic transportability run #47529071237 / artifact #15936536943. The final HTML must distinguish execution completion from decision-evidence eligibility, include the eight individual geography scores and positive bias, identify `tau_g[Geo10]`, and show portfolio/software `COMPLETE` separately from campaign-use `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 ## 10. Acceptance checklist
 
@@ -147,11 +147,14 @@ The HTML is generated from saved review inputs and is not a tracked HTML file in
 | Geographic transportability | WARNING / NOT ESTABLISHED | Eight individual geographies negative R²; national R² -2.6615 |
 | Causal falsification review | WARNING | Lead p=0.00187; no individual channel survives BH; placebo p=0.6088 |
 | Genuine experiment calibration | NOT AVAILABLE | `NO_EXPERIMENTS_AVAILABLE` |
-| CI and package verification | PASS | Runs #47530683195 and #47530683130 |
-| Clean-clone reproducibility | PASS | Run #47530683131; Python 3.11/3.12 manifests complete |
-| Documentation PR | READY FOR INTEGRATION | PR #60; rebased onto main `3a5a9fe7...`; latest CI #47542555754 and packaging #47542555678 passed; calibration validation #47542555789 running; stakeholder HTML refresh remains Account 1's handoff |
+| Documentation PR #60 CI | PASS | Run #47543495968, Python 3.11/3.12 |
+| Documentation PR #60 packaging | PASS | Run #47543495982, Python 3.11/3.12 |
+| Documentation PR #60 calibration validation | PASS | Run #47543496051, Python 3.11/3.12 |
+| Clean-clone reproducibility | PASS | PR #61 run #47543158145, Python 3.11/3.12; report HTML still requires content corrections |
+| Saved-posterior restoration | PASS | PR #65 / run #47542460150 / artifact #15942610117; no MCMC or resampling; strict gate remains FAIL |
+| Documentation PR | READY FOR INTEGRATION | PR #60; rebased onto main `9b7fa5f6...`; exact-head CI #47543495968, packaging #47543495982 and calibration validation #47543496051 passed |
 | Current stakeholder HTML | STALE / REFRESH REQUIRED | Existing artifact #15936993978 references old primary model |
-| Portfolio/software status | `RELEASED_WITH_DOCUMENTED_LIMITATIONS` | Engineering and reproducibility evidence complete; integration/HTML refresh remains |
+| Portfolio/software status | `COMPLETE` | Release candidate; engineering, tests, documentation and reproducibility checks have passed; not yet tagged/released |
 | Statistical/campaign-use status | `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` | Strict convergence failure, predictive/geographic limits, no experiment evidence |
 
 ## 11. Required handoffs and remaining evidence
@@ -161,4 +164,4 @@ The HTML is generated from saved review inputs and is not a tracked HTML file in
 3. Account 1: integrate PR #60 through the normal release process. PR #61 remains separate and must be reconciled/rebased without overwriting the accepted documentation; the generated stakeholder HTML must be refreshed from current saved evidence.
 4. Obtain genuine, documented geo-lift, conversion-lift or randomized incrementality evidence before claiming experimental calibration or using this simulated analysis to support real campaign decisions.
 
-No new model fit, MCMC execution, sensitivity run, geographic refit or optimizer change is part of this closeout. The two release statuses are separate and must remain separate in every report.
+No new model fit, MCMC execution, sensitivity run, geographic refit or optimizer change is part of this closeout. The two statuses are separate and must remain separate in every report. Promote portfolio/software to `RELEASED_WITH_DOCUMENTED_LIMITATIONS` only after Account 1 merges the final PR stack and creates the release tag.
