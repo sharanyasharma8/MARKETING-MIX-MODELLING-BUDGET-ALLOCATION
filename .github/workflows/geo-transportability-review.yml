@@ -3,6 +3,8 @@ name: Geographic transportability and error attribution review
 on:
   push:
     branches: [priority3/geo-transportability-review]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
