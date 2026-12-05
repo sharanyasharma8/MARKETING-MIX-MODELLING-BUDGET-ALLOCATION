@@ -269,8 +269,6 @@ def validate_experiment_data(
             "warnings": warnings,
         }
     synthetic = manifest["synthetic"]
-    if manifest.get("design_only") is True:
-        raise ValueError("design-only manifest reached the raw observation validation path")
     if missing or missing_columns:
         return {
             "status": "DATA_INVALID",
