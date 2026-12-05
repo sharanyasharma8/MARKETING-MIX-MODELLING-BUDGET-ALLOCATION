@@ -155,32 +155,51 @@ def summarize_experiment_budget_evidence(
         if item.get("experiment_id") is not None
     }
     rows = []
+    registry_exclusions = []
     covered: dict[str, int] = {str(channel): 0 for channel in model_channels}
     for record in registry:
         if not isinstance(record, dict):
             raise ValueError("Each evidence registry item must be an object")
         experiment_id = str(record.get("experiment_id", "")).strip()
         analysis = analysis_by_id.get(experiment_id)
-        if (
-            not experiment_id
-            or record.get("status") != "INDEPENDENTLY_REVIEWED"
-            or record.get("synthetic") is not False
-            or analysis is None
-            or analysis.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE"
-            or analysis.get("synthetic") is not False
-            or analysis.get("evidence_eligible") is not True
-            or analysis.get("review_status") != "INDEPENDENTLY_REVIEWED"
-        ):
+        exclusion_reason = None
+        if not experiment_id:
+            exclusion_reason = "EXPERIMENT_ID_MISSING"
+        elif record.get("status") != "INDEPENDENTLY_REVIEWED":
+            exclusion_reason = "REGISTRY_REVIEW_NOT_COMPLETE"
+        elif record.get("synthetic") is not False:
+            exclusion_reason = "SYNTHETIC_REGISTRY_RECORD"
+        elif analysis is None:
+            exclusion_reason = "ANALYSIS_FILE_NOT_SUPPLIED"
+        elif analysis.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
+            exclusion_reason = "EXPERIMENT_ANALYSIS_NOT_COMPLETE"
+        elif analysis.get("synthetic") is not False:
+            exclusion_reason = "SYNTHETIC_ANALYSIS"
+        elif analysis.get("evidence_eligible") is not True or analysis.get(
+            "review_status"
+        ) != "INDEPENDENTLY_REVIEWED":
+            exclusion_reason = "ANALYSIS_NOT_INDEPENDENTLY_REVIEWED"
+        if exclusion_reason is not None:
+            registry_exclusions.append(
+                {"experiment_id": experiment_id or None, "reason": exclusion_reason}
+            )
             continue
+
         analysis_hash = hashlib.sha256(
             json.dumps(analysis, sort_keys=True).encode("utf-8")
         ).hexdigest()
         if analysis_hash != record.get("analysis_file_hash"):
+            registry_exclusions.append(
+                {"experiment_id": experiment_id, "reason": "ANALYSIS_HASH_MISMATCH"}
+            )
             continue
 
         metadata = analysis.get("experiment_metadata", {})
         channel = str(metadata.get("channel_group", "")).strip()
         if not channel:
+            registry_exclusions.append(
+                {"experiment_id": experiment_id, "reason": "CHANNEL_GROUP_MISSING"}
+            )
             continue
         covered[channel] = covered.get(channel, 0) + 1
         primary = analysis.get("primary_effect", {})
@@ -236,7 +255,7 @@ def summarize_experiment_budget_evidence(
                 "age_reference": "treatment_end",
                 "source": record.get("source"),
                 "review": record.get("review"),
-                "reviewed_at": record.get("review", {}).get("reviewed_at"),
+                "reviewed_at": (record.get("review") or {}).get("reviewed_at"),
             }
         )
 
@@ -261,6 +280,9 @@ def summarize_experiment_budget_evidence(
     return {
         "status": status,
         "experiment_count": len(rows),
+        "registry_record_count": len(registry),
+        "excluded_registry_record_count": len(registry_exclusions),
+        "registry_exclusions": registry_exclusions,
         "channel_coverage": channel_coverage,
         "evidence_rows": rows,
         "descriptive_channel_comparisons": descriptive_comparisons,
@@ -272,6 +294,12 @@ def summarize_experiment_budget_evidence(
             "Evidence in one channel or geography does not establish universal channel ROI.",
             "A completed experiment analysis is not automatically a validated MMM calibration.",
             "Descriptive channel comparisons are shown only when the study scope and estimands align. No between-channel significance test is performed.",
+            (
+                f"{len(registry_exclusions)} registry record(s) were excluded from the budget summary. "
+                "Review registry_exclusions for the reason codes."
+                if registry_exclusions
+                else "All registry records passed the budget-summary integrity filters."
+            ),
         ],
         "interpretation": (
             "The report identifies where independent experiment evidence exists and where it is missing. "
