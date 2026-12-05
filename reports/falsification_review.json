@@ -341,7 +341,7 @@
     }
   },
   "supplemental_descriptives": {
-    "design": "pre-specified descriptive exploration of training panel only; no new hypothesis tests, no changes to original predeclared diagnostic",
+    "design": "Training-panel-only descriptive exploration of variation, persistence, cross-channel co-movement, calendar patterns and raw within-geography lead correlations. These summaries have no inferential p-values and do not alter the original diagnostic.",
     "panel": {
       "training_rows": 5720,
       "n_geographies": 40,
@@ -1369,104 +1369,6 @@
         "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
       }
     ],
-    "cluster_reference_sensitivity": [
-      {
-        "test": "All 15 lead restrictions",
-        "restrictions": 15,
-        "clusters": 40,
-        "original_statistic": "Wald chi-square",
-        "original_statistic_value": 35.831286902816295,
-        "original_reference_df": "chi2(15)",
-        "original_p_value": 0.0018695939520699323,
-        "sensitivity_statistic": "F approximation W/15",
-        "sensitivity_statistic_value": 2.388752460187753,
-        "sensitivity_reference_df": "F(15,39)",
-        "sensitivity_p_value": 0.014757118261733275,
-        "multiple_testing_family": "single predeclared omnibus",
-        "sensitivity_bh_q_value": null,
-        "notes": "Finite-cluster reference approximation only; not wild-cluster bootstrap; does not replace original test"
-      },
-      {
-        "test": "Channel0 3-horizon joint",
-        "restrictions": 3,
-        "clusters": 40,
-        "original_statistic": "Wald chi-square",
-        "original_statistic_value": 0.9876668540095375,
-        "original_reference_df": "chi2(3)",
-        "original_p_value": 0.8042361791104339,
-        "sensitivity_statistic": "F approximation W/3",
-        "sensitivity_statistic_value": 0.3292222846698458,
-        "sensitivity_reference_df": "F(3,39)",
-        "sensitivity_p_value": 0.8042246249514253,
-        "multiple_testing_family": "five channel tests",
-        "sensitivity_bh_q_value": 0.8940845081793759,
-        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
-      },
-      {
-        "test": "Channel1 3-horizon joint",
-        "restrictions": 3,
-        "clusters": 40,
-        "original_statistic": "Wald chi-square",
-        "original_statistic_value": 3.418102318325546,
-        "original_reference_df": "chi2(3)",
-        "original_p_value": 0.33154034003952737,
-        "sensitivity_statistic": "F approximation W/3",
-        "sensitivity_statistic_value": 1.1393674394418487,
-        "sensitivity_reference_df": "F(3,39)",
-        "sensitivity_p_value": 0.34517305114933594,
-        "multiple_testing_family": "five channel tests",
-        "sensitivity_bh_q_value": 0.5752884185822266,
-        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
-      },
-      {
-        "test": "Channel2 3-horizon joint",
-        "restrictions": 3,
-        "clusters": 40,
-        "original_statistic": "Wald chi-square",
-        "original_statistic_value": 6.728985957500143,
-        "original_reference_df": "chi2(3)",
-        "original_p_value": 0.08105636536900249,
-        "sensitivity_statistic": "F approximation W/3",
-        "sensitivity_statistic_value": 2.2429953191667145,
-        "sensitivity_reference_df": "F(3,39)",
-        "sensitivity_p_value": 0.09852325942192164,
-        "multiple_testing_family": "five channel tests",
-        "sensitivity_bh_q_value": 0.2463081485548041,
-        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
-      },
-      {
-        "test": "Channel3 3-horizon joint",
-        "restrictions": 3,
-        "clusters": 40,
-        "original_statistic": "Wald chi-square",
-        "original_statistic_value": 9.605172193976681,
-        "original_reference_df": "chi2(3)",
-        "original_p_value": 0.022238429344619944,
-        "sensitivity_statistic": "F approximation W/3",
-        "sensitivity_statistic_value": 3.201724064658894,
-        "sensitivity_reference_df": "F(3,39)",
-        "sensitivity_p_value": 0.03365659963432054,
-        "multiple_testing_family": "five channel tests",
-        "sensitivity_bh_q_value": 0.16828299817160272,
-        "notes": "Descriptive finite-cluster sensitivity; remains unflagged after BH; not wild-cluster bootstrap"
-      },
-      {
-        "test": "Channel4 3-horizon joint",
-        "restrictions": 3,
-        "clusters": 40,
-        "original_statistic": "Wald chi-square",
-        "original_statistic_value": 0.6072840494171836,
-        "original_reference_df": "chi2(3)",
-        "original_p_value": 0.8947628508712213,
-        "sensitivity_statistic": "F approximation W/3",
-        "sensitivity_statistic_value": 0.20242801647239453,
-        "sensitivity_reference_df": "F(3,39)",
-        "sensitivity_p_value": 0.8940845081793759,
-        "multiple_testing_family": "five channel tests",
-        "sensitivity_bh_q_value": 0.8940845081793759,
-        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
-      }
-    ],
     "original_lead_coefficients": [
       {
         "channel": "Channel0",
@@ -1802,5 +1704,122 @@
     "url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/58",
     "branch": "review/causal-falsification-audit-20261205",
     "base_branch": "main"
+  },
+  "exploratory_inference_sensitivity": {
+    "classification": "post_hoc_exploratory_reference_distribution_sensitivity",
+    "predeclared": false,
+    "confirmatory": false,
+    "hypothesis": "The original 15 lead restrictions are jointly zero.",
+    "design": "Retain the original geography-clustered Wald statistic W and compare W/q with F(q, G-1), where q is the restriction count and G=40 geography clusters. Use q=15 for the omnibus test and q=3 for each channel.",
+    "assumptions": [
+      "40 clusters are the appropriate independent sampling units",
+      "Conventional denominator degrees of freedom G-1 are a reasonable sensitivity approximation",
+      "The original cluster-robust covariance estimate and restrictions are held fixed"
+    ],
+    "decision_rule": "Exploratory nominal p<0.05; for the family of five channel tests, apply Benjamini-Hochberg across the five approximate F p-values. This rule is not a confirmatory decision rule.",
+    "results": [
+      {
+        "test": "All 15 lead restrictions",
+        "restrictions": 15,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 35.831286902816295,
+        "original_reference_df": "chi2(15)",
+        "original_p_value": 0.0018695939520699323,
+        "sensitivity_statistic": "F approximation W/15",
+        "sensitivity_statistic_value": 2.388752460187753,
+        "sensitivity_reference_df": "F(15,39)",
+        "sensitivity_p_value": 0.014757118261733275,
+        "multiple_testing_family": "single predeclared omnibus",
+        "sensitivity_bh_q_value": null,
+        "notes": "Finite-cluster reference approximation only; not wild-cluster bootstrap; does not replace original test"
+      },
+      {
+        "test": "Channel0 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 0.9876668540095375,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.8042361791104339,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 0.3292222846698458,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.8042246249514253,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.8940845081793759,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel1 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 3.418102318325546,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.33154034003952737,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 1.1393674394418487,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.34517305114933594,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.5752884185822266,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel2 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 6.728985957500143,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.08105636536900249,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 2.2429953191667145,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.09852325942192164,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.2463081485548041,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel3 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 9.605172193976681,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.022238429344619944,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 3.201724064658894,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.03365659963432054,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.16828299817160272,
+        "notes": "Descriptive finite-cluster sensitivity; remains unflagged after BH; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel4 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 0.6072840494171836,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.8947628508712213,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 0.20242801647239453,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.8940845081793759,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.8940845081793759,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      }
+    ],
+    "limitations": [
+      "Not a wild-cluster bootstrap",
+      "Not predeclared before observing the original lead warning",
+      "Must not replace or downgrade the original asymptotic chi-square warning",
+      "Used only to illustrate reference-distribution sensitivity"
+    ]
   }
 }

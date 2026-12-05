@@ -286,3 +286,8 @@ The current pinned-panel evidence is [run #47414190377](https://github.com/shara
 - Reverse targeting, demand anticipation, omitted geo-time confounding, cross-channel planning and weekly measurement timing remain plausible but not distinguishable with the supplied simulated panel.
 
 **Verdict: WARNING RETAINED — EXPLANATION IMPROVED.** Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+
+
+## Clarification on the finite-cluster reference sensitivity
+
+The `F(q, G-1)` reference calculations reported in `reports/CAUSAL_FALSIFICATION_REVIEW.md` and `reports/cluster_reference_sensitivity.csv` are **post-hoc exploratory sensitivities**, not predeclared confirmatory tests. They retain the original Wald statistic and are shown only to illustrate reference-distribution sensitivity. They do not replace the predeclared chi-square specification or change its warning status. A future confirmatory wild-cluster-bootstrap diagnostic must have its hypothesis, design, assumptions and decision rule registered before examining its results.
