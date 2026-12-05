@@ -554,18 +554,34 @@ def validate_experiment_data(
                 if manifest["randomization_method"] == "matched_pair" and len(group) != 2:
                     raise ValueError("Every matched-pair block must contain exactly two geographies")
 
-        control_post_exposure = frame.loc[
-            (frame["period"] == "post") & (frame["assignment"] == "control"),
+        treatment_window = frame.loc[
+            frame["time"].between(
+                parsed_dates["treatment_start"], parsed_dates["treatment_end"]
+            )
+        ]
+        control_treatment_exposure = treatment_window.loc[
+            treatment_window["assignment"] == "control", "treatment_exposure"
+        ]
+        if (control_treatment_exposure > 0).any():
+            warnings.append(
+                "Treatment exposure is present in control geographies during the declared treatment window."
+            )
+        treated_treatment_exposure = treatment_window.loc[
+            treatment_window["assignment"] == "treatment", "treatment_exposure"
+        ]
+        if (treated_treatment_exposure <= 0).any():
+            warnings.append(
+                "Some assigned treatment observations have no recorded exposure during the declared treatment window."
+            )
+        post_treatment_exposure = frame.loc[
+            (frame["time"] > parsed_dates["treatment_end"])
+            & (frame["period"] == "post"),
             "treatment_exposure",
         ]
-        if (control_post_exposure > 0).any():
-            warnings.append("Treatment exposure is present in control geographies after treatment starts.")
-        treated_post_exposure = frame.loc[
-            (frame["period"] == "post") & (frame["assignment"] == "treatment"),
-            "treatment_exposure",
-        ]
-        if (treated_post_exposure <= 0).any():
-            warnings.append("Some assigned treatment observations have no recorded treatment exposure.")
+        if (post_treatment_exposure > 0).any():
+            warnings.append(
+                "Treatment exposure continues after the declared treatment end date."
+            )
         if "concurrent_intervention" not in frame:
             warnings.append("Concurrent interventions are NOT_ASSESSED because no indicator was supplied.")
         if "geo_migration" not in frame:
