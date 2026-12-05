@@ -48,6 +48,7 @@ jobs:
           import hashlib
           import json
           import os
+          import urllib.error
           import urllib.request
           from pathlib import Path
           import zipfile
@@ -80,10 +81,32 @@ jobs:
 
           url = f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact_id}/zip"
           request = urllib.request.Request(url, headers=api_headers)
+
+          # GitHub returns a short-lived signed storage URL. Do not forward the
+          # GitHub token to that different host: the signed URL authenticates
+          # the download itself and may reject an Authorization header.
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect)
+          try:
+              response = opener.open(request, timeout=120)
+          except urllib.error.HTTPError as error:
+              if error.code not in (301, 302, 303, 307, 308):
+                  raise
+              download_url = error.headers.get("Location")
+          else:
+              with response:
+                  download_url = response.geturl()
+          if not download_url:
+              raise SystemExit("GitHub did not return an artifact download URL")
+
           archive = Path("artifacts/source-model.zip")
           archive.parent.mkdir(parents=True, exist_ok=True)
           digest = hashlib.sha256()
-          with urllib.request.urlopen(request, timeout=120) as response, archive.open("wb") as target:
+          download_request = urllib.request.Request(download_url)
+          with urllib.request.urlopen(download_request, timeout=120) as response, archive.open("wb") as target:
               while block := response.read(1024 * 1024):
                   digest.update(block)
                   target.write(block)
