@@ -765,20 +765,24 @@ def simulate_geo_power(
         np.std(residuals[:, -treatment_weeks:].mean(axis=1), ddof=1)
     )
     reference_effect = float(effects[-1])
-    required_geographies = None
-    required_for_reference = None
-    for n_geo in range(8, 401, 2):
-        if _analytical_power(
-            reference_effect, observed_post_sd, n_geo, 0.5, alpha
-        ) >= max(target_powers):
-            required_geographies = n_geo
-            required_for_reference = {
-                "effect_per_1000": reference_effect,
-                "target_power": max(target_powers),
-                "method": "two-sample noncentral-t approximation at geo level",
-                "variance_source": "historical two-way-demeaned weekly geo rates",
-            }
-            break
+    required_geographies_by_target: dict[str, int | None] = {}
+    for target in target_powers:
+        required_for_target = None
+        for n_geo in range(8, 401, 2):
+            if _analytical_power(
+                reference_effect, observed_post_sd, n_geo, 0.5, alpha
+            ) >= target:
+                required_for_target = n_geo
+                break
+        required_geographies_by_target[str(target)] = required_for_target
+    required_geographies = required_geographies_by_target[str(max(target_powers))]
+    required_for_reference = {
+        "effect_per_1000": reference_effect,
+        "target_power": max(target_powers),
+        "method": "two-sample noncentral-t approximation at geo level",
+        "variance_source": "historical two-way-demeaned weekly geo rates",
+        "allocation_ratio": 0.5,
+    } if required_geographies is not None else None
 
     warnings = [
         "Power estimates use historical simulated panel variation and moving time blocks. They are not evidence from a randomized experiment.",
@@ -830,6 +834,7 @@ def simulate_geo_power(
             "power_curve": power_curve.to_dict(orient="records"),
             "mde_by_allocation_ratio": mde_by_ratio,
             "approximate_required_geographies": required_geographies,
+            "approximate_required_geographies_by_target_power": required_geographies_by_target,
             "required_geographies_assumptions": required_for_reference,
             "warnings": warnings,
             "interpretation": (
