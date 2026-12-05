@@ -221,7 +221,7 @@ See [the independent causal falsification review](../reports/CAUSAL_FALSIFICATIO
 
 ## Current evidence snapshot and report currency: 6 December 2026
 
-The current stakeholder output is generated from the exact merged-main revision and the retained analytical evidence listed below.
+The stakeholder report reflects the reporting implementation merged by PR #67 and the retained analytical evidence listed below; its latest complete saved-evidence build is linked in the verification record, and PR #68 made no changes to report-generation code.
 
 | Evidence area | Source | Result to preserve in the report |
 |---|---|---|
