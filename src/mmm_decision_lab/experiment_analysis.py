@@ -958,6 +958,88 @@ def write_experiment_analysis_outputs(
     return json_path, csv_path
 
 
+def write_experiment_readiness_report(
+    result: dict[str, Any],
+    output_dir: str | Path,
+) -> tuple[Path, Path]:
+    """Write the current experiment readiness state without inventing missing data."""
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    json_path = output / "experiment_readiness.json"
+    markdown_path = output / "experiment_readiness.md"
+    safe_result = _json_safe(result)
+    json_path.write_text(json.dumps(safe_result, indent=2, sort_keys=True), encoding="utf-8")
+
+    status = str(result.get("status", "NOT_ASSESSED"))
+    warnings = result.get("warnings", [])
+    validation = result.get("validation", {})
+    lines = [
+        "# Experimental readiness",
+        "",
+        f"**Status: {status}.**",
+        "",
+        "This report describes the evidence supplied to the experiment analysis command.",
+        "It does not create experiment records or convert planning output into observed evidence.",
+        "",
+    ]
+    if status == "NOT_ASSESSED":
+        lines.extend(
+            [
+                "No genuine randomized experiment manifest or geo-week observations were supplied.",
+                "Experimental effect, experimental confidence intervals and MMM calibration are not assessed.",
+            ]
+        )
+    elif status == "DATA_INVALID":
+        lines.extend(["The supplied manifest or observation data failed validation.", ""])
+        for issue in result.get("issues", validation.get("issues", [])):
+            lines.append(f"- {issue}")
+    elif status == "DESIGN_ONLY":
+        lines.extend(
+            [
+                "The supplied records are a hypothetical design or synthetic test fixture.",
+                "They cannot contribute to the real experiment evidence registry or establish causal lift.",
+            ]
+        )
+    elif status == "DATA_VALID":
+        lines.extend(
+            [
+                "The records passed structural and provenance checks.",
+                "Structural validity does not prove randomization integrity, absence of interference or causal validity.",
+            ]
+        )
+    elif status == "EXPERIMENT_ANALYSIS_COMPLETE":
+        lines.extend(
+            [
+                "Geo-level ITT, ANCOVA, difference-in-differences and randomization-inference outputs were generated.",
+                "Independent review of the original randomization protocol, contamination and measurement is still required.",
+            ]
+        )
+    elif status == "NOT_COMPARABLE":
+        lines.extend(["The supplied experiment and MMM posterior do not represent the same estimand.", ""])
+        for reason in result.get("reasons", []):
+            lines.append(f"- {reason}")
+    elif status in {"CALIBRATION_COMPLETE", "CALIBRATION_FAILED"}:
+        lines.extend(
+            [
+                "An aligned experimental and MMM posterior comparison was calculated.",
+                "This status does not establish calibration across other channels, geographies or time periods.",
+            ]
+        )
+    if warnings:
+        lines.extend(["", "## Warnings", ""])
+        lines.extend(f"- {warning}" for warning in warnings)
+    lines.extend(
+        [
+            "",
+            "No real experiment is inferred from simulated panel data or test fixtures.",
+            "The project decision-use status remains NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.",
+            "",
+        ]
+    )
+    markdown_path.write_text("\\n".join(lines), encoding="utf-8")
+    return json_path, markdown_path
+
+
 def register_experiment_evidence(
     analysis_result: dict[str, Any],
     manifest_source: Mapping[str, Any] | str | Path,
