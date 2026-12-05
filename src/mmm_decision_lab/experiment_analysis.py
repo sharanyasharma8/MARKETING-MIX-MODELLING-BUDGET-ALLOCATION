@@ -510,7 +510,8 @@ def validate_experiment_data(
         date_sets = frame.groupby("geo")["time"].apply(
             lambda values: tuple(sorted(pd.DatetimeIndex(values).unique()))
         )
-        if not date_sets.eq(date_sets.iloc[0]).all():
+        reference_dates = date_sets.iloc[0]
+        if not date_sets.map(lambda values: values == reference_dates).all():
             raise ValueError("Treatment and control geographies must have balanced observation windows")
         observed_dates = pd.DatetimeIndex(sorted(frame["time"].unique()))
         pre_dates = observed_dates[
@@ -537,6 +538,8 @@ def validate_experiment_data(
             raise ValueError("Pre-period observations must cover the full consecutive weekly window")
         if not post_dates.equals(expected_post_dates):
             raise ValueError("Post-period observations must cover the full consecutive weekly window")
+        if parsed_dates["treatment_end"] not in observed_dates:
+            raise ValueError("treatment_end must match an observed weekly date")
 
         pre_exposure = frame.loc[frame["period"] == "pre", "treatment_exposure"]
         if (pre_exposure > 0).any():
