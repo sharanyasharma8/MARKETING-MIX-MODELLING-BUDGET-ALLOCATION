@@ -504,7 +504,7 @@ def _render_markdown_report(report: dict[str, Any], per_geo: pd.DataFrame) -> st
         if not per_geo.empty and "cohort" in per_geo.columns else pd.DataFrame()
     )
     if heldout_rows.empty:
-        lines.append("| unavailable | — | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |")
+        lines.append("| unavailable | N/A | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |")
     else:
         heldout_rows = heldout_rows.sort_values("wmape", ascending=False, na_position="last")
         for row in heldout_rows.to_dict("records"):

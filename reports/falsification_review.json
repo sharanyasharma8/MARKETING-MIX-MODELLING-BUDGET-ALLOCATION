@@ -7,7 +7,7 @@
     "commit": "e165b18c646d65a23840987b76ca20edaf021781"
   },
   "analysis_commit": null,
-  "verdict": "WARNING RETAINED — EXPLANATION IMPROVED",
+  "verdict": "WARNING RETAINED: EXPLANATION IMPROVED",
   "governance": {
     "experiments": "NO_EXPERIMENTS_AVAILABLE",
     "decision_use": "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
@@ -1686,7 +1686,7 @@
     {
       "citation": "Google Meridian. Causal graph.",
       "url": "https://developers.google.com/meridian/docs/causal-inference/causal-graph",
-      "principle": "Control selection should satisfy the backdoor criterion; do not condition on mediators and do account for confounders."
+      "principle": "Control selection should satisfy the backdoor criterion; do not condition on mediators and adjust for confounders."
     }
   ],
   "files": {

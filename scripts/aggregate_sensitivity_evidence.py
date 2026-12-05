@@ -927,7 +927,7 @@ def main() -> int:
         f"- Analysis code commit: {args.analysis_code_commit}",
         f"- Workflow run ID: {os.environ.get('GITHUB_RUN_ID', 'local / unavailable')}",
         f"- Standard scenarios COMPLETE / PARTIAL / FAILED / NOT_RUN: {counts['COMPLETE']} / {counts['PARTIAL']} / {counts['FAILED']} / {counts['NOT_RUN']}",
-        f"- Sensitivity provenance: {cross_sensitivity_status} — {cross_sensitivity_message}",
+        f"- Sensitivity provenance: {cross_sensitivity_status}: {cross_sensitivity_message}",
         f"- Cross-workstream lineage: {cross_lineage.get('status')}",
         f"- Model-health and convergence-eligible scenarios: {len(eligible_ids)} of 7; stability gate: {'OPEN' if all_eligible else 'WITHHELD'}",
         f"- Pinned panel SHA-256: {(provenance or {}).get('canonical_panel_sha256', 'not available')}",
@@ -943,7 +943,7 @@ def main() -> int:
         report_lines.append(
             "| {scenario_id} | {status} | {run_id} | {commit} | {health_status} | {max_rhat} | "
             "{bulk_ess_min} | {divergences} | {decision_evidence_eligible} | {reason} |".format(
-                **{key: str(value if value is not None else "—").replace("|", "/") for key, value in item.items()}
+                **{key: str(value if value is not None else "N/A").replace("|", "/") for key, value in item.items()}
             )
         )
     report_lines.extend(

@@ -1,19 +1,18 @@
 # Final project acceptance and evidence closeout
 
-**Audit date:** 5 December 2026  
-**Repository scope:** PR #60 and PR #61 merged; final `main` is `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`; PR #61 validated head `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675`  
-**Portfolio/software status:** `COMPLETE` (release candidate; not yet tagged)  
+**Audit date:** 6 December 2026  
+**Repository scope:** merged-main revision `a62985b9939949d98b4582acf6d054735d73b406`  
+**Portfolio/software status:** `COMPLETE` as a release candidate; not yet tagged  
 **Statistical/campaign-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`  
 **Statistical readiness:** `NOT_READY`
 
 ## 1. Executive disposition
 
-The project demonstrates a reproducible, end-to-end simulated marketing-mix modelling workflow: data validation and provenance, an OLS benchmark, Google Meridian Bayesian MMM, adstock and saturation, posterior diagnostics, temporal and geographic predictive evaluation, contribution/ROI/mROI and response curves, constrained budget allocation, sensitivity analysis, causal falsification, experiment-evidence intake, governance and clean-clone reproducibility.
+The project demonstrates a reproducible geo-level marketing-mix modelling workflow from pinned data acquisition to governed interpretation. It includes data-quality validation, a transparent chronological OLS benchmark, a standard four-chain Bayesian Meridian model, training-only time-effect knot selection, posterior and predictive diagnostics, channel identifiability, contribution and ROI/mROI analysis, response curves, constrained budget optimization, sensitivity analysis, causal falsification, a separate geographic holdout, experiment-evidence intake and an integrated governance report.
 
-The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56, PR #60 and the no-refit restoration PR #65 are merged. PR #60's merge commit is `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`; PR #61's merge commit is `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`. PR #61 was validated at head `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675`: CI #47552069652, release packaging #47552069667 and clean-clone/report review #47552069664 all passed on Python 3.11 and 3.12. The final stakeholder report is artifact #15946616460 (SHA-256 `708215a30154731fe4bc650ce890078cb56d6c671110892d6309cf01288faa00`). The final main-branch CI #47552851162 and release packaging #47552851110 also passed on `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`. Both PRs are closed and merged; no open PR dependencies remain. A `v1.0.0` tag/GitHub Release has not yet been created, and independent final review is not recorded in the GitHub PR review history.
+The software portfolio is complete as a release candidate. The documentation, clean-clone reproducibility and model-health/ROI-budget reporting integrations are merged. On current main commit `a62985b9939949d98b4582acf6d054735d73b406`, CI [#47555677686](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677686), release packaging [#47555677656](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677656) and clean-clone reproducibility [#47555677698](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698) all passed. The current stakeholder bundle is artifact #15948210803 with SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7`. The version tag and GitHub Release have not yet been published.
 
-The current fitted model is **not converged under the strict diagnostic gate**. The sensitivity matrix finished execution but no scenario is decision-evidence eligible. The geographic holdout does not establish transportability. A future-media lead test raises a falsification warning, and no genuine experiment/lift-test evidence exists. Consequently, the separate statistical/campaign-use status remains **`NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`**. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
-
+Software completion is not statistical approval. The current primary fit fails the strict convergence gate; the seven sensitivity executions are complete but zero are decision-evidence eligible; national temporal predictive performance is weak; the spatial holdout does not establish transportability; a future-media lead test raises a falsification warning; and no genuine experiment/lift-test evidence is available. The statistical and campaign-use status therefore remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
 ## 2. Evidence provenance
 
 The modelling and analysis use Google's public simulated Meridian panel, not advertiser-provided campaign data.
@@ -99,7 +98,7 @@ The held-out geographies show approximately 20.09% positive mean prediction bias
 **Source:** [falsification output within workflow #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; see [docs/FALSIFICATION_TESTS.md](../docs/FALSIFICATION_TESTS.md) and [causal falsification review](CAUSAL_FALSIFICATION_REVIEW.md).
 
 - Future-media lead joint Wald test: **χ² = 35.83**, 15 df, **p ≈ 0.00187**.
-- No individual channel survives Benjamini–Hochberg correction.
+- No individual channel survives Benjamini-Hochberg correction.
 - Circular-shift placebo: empirical **p ≈ 0.6088** over 500 repetitions (seed 2026).
 
 The future-media lead result is a diagnostic warning compatible with reverse targeting, demand anticipation or omitted temporal confounding; it is not proof of reverse causality. The non-significant circular-shift placebo does not establish causal validity or rule out confounding. Both analyses exclude the final 13-week holdout.
@@ -116,59 +115,50 @@ The future-media lead result is a diagnostic warning compatible with reverse tar
 
 | Check | Evidence | Result |
 |---|---|---|
-| PR #60 exact-head CI | [run #47550834531](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47550834531) | Success on Python 3.11 and 3.12 on final PR head `c50240fbad1bd94ada2e0cd475017f69baedc154` |
-| PR #60 exact-head release packaging | [run #47550834399](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47550834399) | Success on Python 3.11 and 3.12 on final PR head `c50240fbad1bd94ada2e0cd475017f69baedc154` |
-| PR #60 experiment-calibration validation | [run #47550834446](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47550834446) | Success on Python 3.11 and 3.12 on final PR head `c50240fbad1bd94ada2e0cd475017f69baedc154` |
-| PR #61 exact-head CI | [run #47552069652](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069652) | Success on Python 3.11 and 3.12 on validated head `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675`; saved-AKS restoration passed |
-| PR #61 exact-head release packaging | [run #47552069667](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069667) | Success on Python 3.11 and 3.12 on validated head `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675` |
-| PR #61 exact-head clean-clone and saved-evidence review | [run #47552069664](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664), [artifact #15946616460](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15946616460) | Success on head `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675`; manifest `PASS`, `errors=[]`; archive SHA-256 `708215a30154731fe4bc650ce890078cb56d6c671110892d6309cf01288faa00` |
-| Saved-posterior restoration | [PR #65 / run #47542460150](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150), [artifact #15942610117](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150/artifacts/15942610117) | Pass; retained posterior restored without MCMC or posterior resampling; strict convergence gate remains FAIL |
+| Current-main CI | [run #47555677686](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677686) | Success on current main commit `a62985b9939949d98b4582acf6d054735d73b406` |
+| Current-main release packaging | [run #47555677656](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677656) | Success on the same commit |
+| Current-main clean-clone and saved-evidence review | [run #47555677698](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698), [artifact #15948210803](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698/artifacts/15948210803) | Success; manifest `reproduction_status=PASS`, `errors=[]`; archive SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7` |
+| Model-health and ROI/budget reporting integration | PR #66 head `bca3e621f900ad2af1b66536a79707d461b5285d`; CI #47555365057, packaging #47555365048, clean-clone #47555365110 | All passed before merge; the merged-main checks above passed after integration |
+| Saved-posterior restoration | [run #47542460150](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150), [artifact #15942610117](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150/artifacts/15942610117) | Pass; retained posterior restored without MCMC or posterior resampling; strict convergence gate remains FAIL |
 
-The post-rebase clean-clone bundle from run #47551439733 / artifact #15945289288 records `reproduction_status=PASS` and `errors=[]`, consumes the current primary AKS run #47525444481 / artifact #15935818860 with its matching digest, and completes integrated JSON/HTML status reconciliation. Both Python 3.11 and 3.12 clean-room jobs passed their deterministic data, OLS and identifiability checks. The review job also completed saved-AKS diagnostic recomputation, evidence aggregation, report generation, provenance verification and artifact upload. These engineering and evidence-processing checks do **not** run new Meridian MCMC or prove convergence.
-
-PR #56 (prior-aware diagnostic exporter), PR #60 (merge `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`), PR #61 (merge `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`) and PR #65 (saved-posterior restoration verification) are merged. Final `main` is `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`. PR #62 and PR #63 remain closed and unmerged; PR #62's saved artifact is supplementary post-fit evidence, not a release dependency. There are no open PR dependencies. The version tag/release is not yet published.
+The current clean-clone bundle downloads and verifies the retained primary model, sensitivity/falsification and geographic evidence, recomputes diagnostics from the saved AKS posterior without a refit, rebuilds the integrated JSON/HTML report, reconciles provenance and validates output consistency. This is an engineering and evidence-processing result. It does not rerun Meridian MCMC or prove convergence.
 
 ## 9. Stakeholder HTML currency
 
-The latest merged-main saved-evidence bundle is [run #47552069664 / artifact #15946616460](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15946616460), archive SHA-256 `708215a30154731fe4bc650ce890078cb56d6c671110892d6309cf01288faa00`. It completed on validated PR #61 head `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675`. Both clean-room Python jobs passed; the integrated review downloaded and verified all retained source evidence, recomputed diagnostics from the saved AKS posterior without a refit, rebuilt the JSON/HTML, reconciled provenance and uploaded the bundle. The integrated manifest reports `reproduction_status=PASS` and `errors=[]`. This is the final current stakeholder bundle.
+The current merged-main saved-evidence bundle is [run #47555677698 / artifact #15948210803](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698/artifacts/15948210803), archive SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7`. It was generated on main commit `a62985b9939949d98b4582acf6d054735d73b406`; its manifest reports `reproduction_status=PASS` and `errors=[]`.
 
-**The final stakeholder HTML (merged-main artifact #15946616460) presents:** primary temporal AKS geo-week R² 0.7392 / wMAPE 21.19% and national R² -0.0295 / wMAPE 3.59%; primary run #47525444481, artifact #15935818860 and its SHA-256; sensitivity execution COMPLETE (7/7) with 0/7 decision-evidence eligible and ranking stability withheld; matched cross-scenario lineage; falsification values; portfolio/software COMPLETE (release candidate; not yet tagged) separately from campaign-use NOT_APPROVED; six deterministic-prior scalar parameters NOT_APPLICABLE and stochastic `tau_g[Geo10]` unassessed; and the supplementary 32/8 post-fit geographic transportability review from run #47529071237 / artifact #15936536943. It renders all eight individual held-out geography rows with negative R² and overprediction, plus the distinct pooled geo-week R² 0.5508 / wMAPE 30.43% and national R² -2.6615 / wMAPE 20.46%. The merged-main clean-clone workflow #47552069664 rebuilt the saved-evidence bundle from the same retained source artifacts. This geographic review remains supplementary and distinct from the 13-week temporal AKS holdout; it does not prove transportability to real markets.
+The final stakeholder HTML presents the primary temporal model and exact provenance; the full strict convergence status and prior-aware parameter counts; completed sensitivity execution separately from decision eligibility; falsification interpretation; the distinct 32/8 spatial and 13-week temporal holdouts; all eight individual held-out geography scores; pooled and national spatial metrics; experiment readiness; and governance disposition. The latest report also retains the model-health checklist, per-channel baseline and optimized ROI/mROI, posterior ROI/mROI intervals and both raw Meridian budget exports.
 
-**One minor presentation note remains:** the renderer still emits an empty-state message for the optional native `geo_level_metrics.csv` export (`missing, empty or unreadable`) while the separate PR #62 post-fit per-geography table contains all eight geographies. The native export was not supplied; the supplementary geography rows are present. The wording should identify the native export as optional rather than imply that the geographic assessment is missing. The HTML is generated from saved evidence and is retained in the workflow artifact, not tracked in the repository. No new Meridian sampling, MCMC or posterior resampling is needed.
+The native optional `geo_level_metrics.csv` export is not supplied. This is distinguished from the supplementary post-fit geographic table, which contains all eight held-out geographies. The HTML no longer implies that those supplementary rows are unavailable. Earlier report bundles are historical and must not be reused as the current stakeholder output.
 
-The earlier HTML in artifact #15936993978 is historical and used the superseded #471534 primary model. The latest merged-main bundle is artifact #15946616460; integrated review remains BLOCKED / governance NOT_READY / campaign-use NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
+The integrated disposition remains BLOCKED, governance readiness remains NOT_READY, and campaign use remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. Report generation and clean-clone reproduction do not alter these outcomes.
 
 ## 10. Acceptance checklist
 
 | Requirement | Status | Evidence / limitation |
 |---|---|---|
-| Data validation and pinned-panel provenance | PASS | Source blob and canonical fingerprint recorded in current standard and sensitivity evidence |
-| OLS benchmark | PASS | Reproduced in current AKS evidence and merged-main clean-clone workflow #47552069664 |
+| Data validation and pinned-panel provenance | PASS | Immutable source revision, source blob and current canonical fingerprint are recorded |
+| OLS benchmark | PASS | Chronological benchmark is included in the current clean-clone workflow |
 | Standard Meridian AKS candidate execution | COMPLETE | Run #47525444481, artifact #15935818860; 62 training-only knots |
-| Standard candidate strict convergence | FAIL | 1 stochastic R-hat unassessed; 252/655 assessed stochastic R-hat >1.01; max 1.0715; 94 divergences |
+| Standard candidate strict convergence | FAIL | One stochastic R-hat unassessed; 252/655 assessed stochastic R-hat values exceed 1.01; maximum 1.0715; 94 divergences |
 | Temporal predictive performance | MIXED / WARNING | Geo-week R² 0.7392; national R² -0.0295 |
 | Seven-scenario sensitivity execution | COMPLETE | 7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN |
 | Sensitivity decision-evidence eligibility | FAIL | 0/7 eligible; ranking stability withheld |
-| Geographic transportability | WARNING / NOT ESTABLISHED | Eight individual geographies negative R²; national R² -2.6615 |
-| Causal falsification review | WARNING | Lead p=0.00187; no individual channel survives BH; placebo p=0.6088 |
+| Geographic transportability | WARNING / NOT ESTABLISHED | Eight individual geographies have negative R²; national R² -2.6615; positive overprediction bias |
+| Causal falsification review | WARNING | Future-media lead p=0.00187; no individual channel survives BH; placebo p=0.6088 |
 | Genuine experiment calibration | NOT AVAILABLE | `NO_EXPERIMENTS_AVAILABLE` |
-| Documentation PR #60 CI | PASS | Final PR head `c50240fb...`, run #47550834531, Python 3.11/3.12; saved-AKS verification passed |
-| Documentation PR #60 packaging | PASS | Final PR head `c50240fb...`, run #47550834399, Python 3.11/3.12 |
-| Documentation PR #60 calibration validation | PASS | Final PR head `c50240fb...`, run #47550834446, Python 3.11/3.12 |
-| PR #61 exact-head CI | PASS | Validated head `cb3995e...`, run #47552069652, Python 3.11/3.12 |
-| PR #61 exact-head packaging | PASS | Validated head `cb3995e...`, run #47552069667, Python 3.11/3.12 |
-| PR #61 exact-head clean-clone/report bundle | PASS | Validated head `cb3995e...`, run #47552069664 / artifact #15946616460; manifest PASS, errors=[] |
-| Saved-posterior restoration | PASS | PR #65 / run #47542460150 / artifact #15942610117; no MCMC or resampling; strict gate remains FAIL |
-| PR #61 integration | MERGED | Merge commit `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`; main-branch checks passed on final SHA |
-| Current stakeholder HTML bundle | GENERATED / MINOR LABEL NOTE | Merged-main bundle #47552069664 / artifact #15946616460; optional native geo CSV empty-state wording remains a presentation-only issue |
-| Portfolio/software status | `COMPLETE` | Release candidate; engineering, tests, documentation and reproducibility checks have passed; not yet tagged/released |
-| Statistical/campaign-use status | `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` | Strict convergence failure, predictive/geographic limits, no experiment evidence |
+| Saved-posterior restoration | PASS | Run #47542460150 / artifact #15942610117; no MCMC or resampling; strict gate remains FAIL |
+| Model-health, ROI and budget reporting | PASS | Strict checklist, posterior intervals, per-channel baseline/optimized summaries and raw budget exports included |
+| Current-main CI | PASS | Run #47555677686 |
+| Current-main release packaging | PASS | Run #47555677656 |
+| Current-main clean-clone/report bundle | PASS | Run #47555677698 / artifact #15948210803; manifest PASS, errors=[] |
+| Portfolio/software status | `COMPLETE` | Complete release candidate; version tag and GitHub Release not yet published |
+| Statistical/campaign-use status | `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` | Strict convergence failure, predictive and geographic limitations, no sensitivity eligibility and no experiment evidence |
 
-## 11. Required handoffs and remaining evidence
+## 11. Remaining release and evidence conditions
 
-1. The optional primary/native `geo_level_metrics.csv` export is not supplied; the report now labels that fact explicitly when the supplementary PR #62 table is present. The eight supplementary geography rows remain separately identified.
-2. Preserve PR #56's distinction between six deterministic-prior N/A values and stochastic `tau_g[Geo10]` unassessed; do not modify model sampling or loosen the strict convergence gate as part of release closeout.
-3. PR #60 and PR #61 are merged. Final main CI #47552851162 and packaging #47552851110 passed on `5a1b726...`. The remaining release blockers are recording independent final review and creating the `v1.0.0` tag/GitHub Release.
-4. Obtain genuine, documented geo-lift, conversion-lift or randomized incrementality evidence before claiming experimental calibration or using this simulated analysis to support real campaign decisions.
+1. Preserve the distinction between the six deterministic-prior N/A values and stochastic `tau_g[Geo10]` unassessed. Do not change the sampled posterior or loosen the strict convergence gate.
+2. Publish a version tag and GitHub Release only after the independent final review is recorded.
+3. Obtain genuine, documented geo-lift, conversion-lift or randomized incrementality evidence before claiming experimental calibration or using this simulated analysis to support real campaign decisions.
 
-No new model fit, MCMC execution, sensitivity run, geographic refit or optimizer change is part of this closeout. The two statuses are separate and must remain separate in every report. Promote portfolio/software to `RELEASED_WITH_DOCUMENTED_LIMITATIONS` only after independent final review is recorded and the `v1.0.0` tag/GitHub Release is actually created. Statistical/campaign-use status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` regardless of software release.
+No new model fit, MCMC execution, sensitivity run, geographic refit or optimizer change is part of this closeout. Software completion and statistical/campaign-use status are separate and must remain separate in every report. `RELEASED_WITH_DOCUMENTED_LIMITATIONS` is appropriate only after the version tag and GitHub Release have actually been published. Statistical/campaign-use status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` regardless of software release.

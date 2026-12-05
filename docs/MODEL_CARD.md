@@ -2,7 +2,7 @@
 
 ## Identity and purpose
 
-- **Name:** MMM Decision Lab — geo-level marketing mix model.
+- **Name:** MMM Decision Lab: geo-level marketing mix model.
 - **Purpose:** educational assessment of marketing-effectiveness and budget-allocation methodology.
 - **Framework:** Google Meridian 2.2.2.
 - **Data:** Google's public simulated geo-level panel; it is not advertiser-provided campaign data.
@@ -63,13 +63,13 @@ The strict convergence gate **FAILS**. Do not describe the model as converged or
 
 The separate 32/8 geographic review reports pooled held-out geo-week R² 0.5508 and wMAPE 30.43%; all eight individual held-out geographies have negative within-geography R² and positive overprediction bias. National aggregation for those geographies has R² -2.6615 and wMAPE 20.46%. This does not establish transportability. See [docs/GEO_VALIDATION.md](GEO_VALIDATION.md).
 
-The completed sensitivity matrix records seven completed scenarios but zero of seven decision-evidence eligible; ranking stability is withheld. The future-media lead joint test is χ²=35.83 (15 df, p≈0.00187); no individual channel survives Benjamini–Hochberg adjustment. The circular-shift placebo p≈0.6088 across 500 repetitions. These are diagnostic signals, not proof of reverse causality or causal validity.
+The completed sensitivity matrix records seven completed scenarios but zero of seven decision-evidence eligible; ranking stability is withheld. The future-media lead joint test is χ²=35.83 (15 df, p≈0.00187); no individual channel survives Benjamini-Hochberg adjustment. The circular-shift placebo p≈0.6088 across 500 repetitions. These are diagnostic signals, not proof of reverse causality or causal validity.
 
 The source panel is simulated. No genuine geo-lift, conversion-lift or randomized experiment records were supplied; experimental calibration remains `NO_EXPERIMENTS_AVAILABLE`.
 
 ## Status
 
-- **Portfolio/software:** `COMPLETE` — release candidate; not yet tagged. PR #60 and PR #61 are merged; final `main` is `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`. Final main CI #47552851162, packaging #47552851110 and PR #61 clean-clone/report review #47552069664 passed. The stakeholder report is [artifact #15946616460](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15946616460). The `v1.0.0` tag and GitHub Release remain uncreated pending recorded independent review and release publication.
+- **Portfolio/software:** `COMPLETE` as a release candidate, not yet tagged. The documentation, reproducibility and model-health reporting integrations are merged. Current `main` is `a62985b9939949d98b4582acf6d054735d73b406`. Exact-main CI #47555677686, packaging #47555677656 and clean-clone/report review #47555677698 passed. The current stakeholder report is artifact #15948210803 with archive SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7`. The `v1.0.0` tag and GitHub Release have not yet been published.
 - **Statistical/campaign use:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 This model card describes the evidence, not an approval decision.

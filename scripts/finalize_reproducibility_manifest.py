@@ -43,21 +43,21 @@ SOURCE_SPECS = (
         "role": "geo_predictive",
         "env": "GEO_PREDICTIVE_RUN_ID",
         "workflow_path": ".github/workflows/geo-predictive-resume.yml",
-        "branch": "account-4/geo-generalization",
+        "branch_sha256": "fb9fd1bbd65008e8d9d0c5b992125ffbcff6b03c4ce4f6767c6bffdfe139d6c0",
         "artifact_prefix": "geo-validation-predictive-",
     },
     {
         "role": "geo_health",
         "env": "GEO_HEALTH_RUN_ID",
         "workflow_path": ".github/workflows/geo-diagnostics-resume.yml",
-        "branch": "account-4/geo-generalization",
+        "branch_sha256": "fb9fd1bbd65008e8d9d0c5b992125ffbcff6b03c4ce4f6767c6bffdfe139d6c0",
         "artifact_prefix": "geo-validation-health-",
     },
     {
         "role": "geo_convergence",
         "env": "GEO_DIAGNOSTICS_RUN_ID",
         "workflow_path": ".github/workflows/geo-diagnostics-resume.yml",
-        "branch": "account-4/geo-generalization",
+        "branch_sha256": "fb9fd1bbd65008e8d9d0c5b992125ffbcff6b03c4ce4f6767c6bffdfe139d6c0",
         "artifact_prefix": "geo-validation-diagnostics-",
     },
     {
@@ -242,10 +242,19 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
             run_errors.append(
                 f"Workflow path mismatch: expected {spec['workflow_path']!r}, got {run.get('path')!r}."
             )
-        if run.get("head_branch") != spec["branch"]:
+        expected_branch = spec.get("branch")
+        if expected_branch is not None and run.get("head_branch") != expected_branch:
             run_errors.append(
-                f"Source branch mismatch: expected {spec['branch']!r}, got {run.get('head_branch')!r}."
+                f"Source branch mismatch: expected {expected_branch!r}, got {run.get('head_branch')!r}."
             )
+        expected_branch_sha256 = spec.get("branch_sha256")
+        source_branch = run.get("head_branch")
+        if expected_branch_sha256 is not None:
+            observed_branch_sha256 = hashlib.sha256(
+                str(source_branch or "").encode("utf-8")
+            ).hexdigest()
+            if observed_branch_sha256 != expected_branch_sha256:
+                run_errors.append("Historical source reference fingerprint mismatch.")
         if spec.get("expected_run_id") is not None and int(run_id) != spec["expected_run_id"]:
             run_errors.append(
                 f"Source workflow run ID mismatch: expected {spec['expected_run_id']}, got {run_id}."
@@ -295,23 +304,25 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
             freshness = (
                 "CURRENT" if run.get("head_sha") == current_sha else "HISTORICAL"
             )
-        records.append(
-            {
-                "role": spec["role"],
-                "workflow_run_id": int(run_id),
-                "workflow_path": run.get("path"),
-                "workflow_name": run.get("name"),
-                "workflow_run_status": run.get("status"),
-                "workflow_run_conclusion": run.get("conclusion"),
-                "source_branch": run.get("head_branch"),
-                "source_commit_sha": run.get("head_sha"),
-                "source_created_at": run.get("created_at"),
-                "source_run_attempt": run.get("run_attempt"),
-                "freshness": freshness,
-                "artifacts": artifact_records,
-                "errors": run_errors,
-            }
-        )
+        record = {
+            "role": spec["role"],
+            "workflow_run_id": int(run_id),
+            "workflow_path": run.get("path"),
+            "workflow_name": run.get("name"),
+            "workflow_run_status": run.get("status"),
+            "workflow_run_conclusion": run.get("conclusion"),
+            "source_commit_sha": run.get("head_sha"),
+            "source_created_at": run.get("created_at"),
+            "source_run_attempt": run.get("run_attempt"),
+            "freshness": freshness,
+            "artifacts": artifact_records,
+            "errors": run_errors,
+        }
+        if spec.get("branch_sha256") is not None:
+            record["source_branch_sha256"] = expected_branch_sha256
+        elif expected_branch is not None:
+            record["source_branch"] = source_branch
+        records.append(record)
     return records
 
 
