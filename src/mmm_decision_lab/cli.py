@@ -66,12 +66,136 @@ def build_parser() -> argparse.ArgumentParser:
             "the default model specification remains unchanged when omitted."
         ),
     )
+
+    design = subparsers.add_parser(
+        "experiment-design",
+        help="Create a design-only randomized geography assignment plan.",
+    )
+    design.add_argument("--data", type=Path, default=Path("data/raw/geo_all_channels.csv"))
+    design.add_argument("--output", type=Path, default=Path("artifacts/experiment-design"))
+    design.add_argument("--method", choices=["simple_random", "matched_pair", "blocked"], default="blocked")
+    design.add_argument("--seed", type=int, default=2026)
+    design.add_argument("--baseline-weeks", type=int, default=8)
+    design.add_argument("--treatment-weeks", type=int, default=8)
+    design.add_argument("--min-geos-per-arm", type=int, default=8)
+    design.add_argument("--channel-group", default="unspecified channel group")
+
+    power = subparsers.add_parser(
+        "experiment-power",
+        help="Estimate design-only geo-cluster MDE and power from historical panel variation.",
+    )
+    power.add_argument("--data", type=Path, default=Path("data/raw/geo_all_channels.csv"))
+    power.add_argument("--design-manifest", type=Path, required=True)
+    power.add_argument("--output", type=Path, default=Path("artifacts/experiment-power"))
+    power.add_argument("--effect-grid", type=float, nargs="+")
+    power.add_argument("--simulations", type=int, default=500)
+    power.add_argument("--seed", type=int, default=2026)
+
+    analysis = subparsers.add_parser(
+        "experiment-analyze",
+        help="Validate and analyse genuine geo-randomized experiment observations.",
+    )
+    analysis.add_argument("--manifest", type=Path)
+    analysis.add_argument("--observations", type=Path)
+    analysis.add_argument("--output", type=Path, default=Path("artifacts/experiment-analysis"))
+    analysis.add_argument("--permutations", type=int, default=4999)
+    analysis.add_argument("--seed", type=int, default=2026)
+
+    calibration = subparsers.add_parser(
+        "experiment-calibrate",
+        help="Compare an experiment with posterior draws for the same experimental estimand.",
+    )
+    calibration.add_argument("--experiment-result", type=Path)
+    calibration.add_argument("--experiment-manifest", type=Path)
+    calibration.add_argument("--mmm-posterior-draws", type=Path)
+    calibration.add_argument("--mmm-metadata", type=Path)
+    calibration.add_argument("--output", type=Path, default=Path("artifacts/experiment-calibration-review"))
+
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     args.output.mkdir(parents=True, exist_ok=True)
+
+    if args.command in {"experiment-design", "experiment-power"}:
+        if not args.data.exists():
+            download_dataset(args.data)
+        planning_panel = load_dataset(args.data)
+        if args.command == "experiment-design":
+            from mmm_decision_lab.experiment_design import plan_geo_experiment
+
+            result = plan_geo_experiment(
+                planning_panel,
+                output_dir=args.output,
+                method=args.method,
+                seed=args.seed,
+                baseline_weeks=args.baseline_weeks,
+                treatment_weeks=args.treatment_weeks,
+                min_geos_per_arm=args.min_geos_per_arm,
+                channel_group=args.channel_group,
+            )
+            print(json.dumps({"status": result["status"], "manifest": result["manifest"]}, indent=2))
+            return 0
+
+        from mmm_decision_lab.experiment_design import (
+            simulate_geo_power,
+            write_power_outputs,
+        )
+
+        design_manifest = json.loads(args.design_manifest.read_text(encoding="utf-8"))
+        power_result = simulate_geo_power(
+            planning_panel,
+            design_manifest,
+            effect_grid=args.effect_grid,
+            simulations=args.simulations,
+            seed=args.seed,
+        )
+        write_power_outputs(power_result, args.output)
+        print(json.dumps(power_result, indent=2, default=str))
+        return 0
+
+    if args.command == "experiment-analyze":
+        from mmm_decision_lab.experiment_analysis import (
+            analyze_randomized_experiment,
+            write_experiment_analysis_outputs,
+        )
+
+        result = analyze_randomized_experiment(
+            args.manifest,
+            args.observations,
+            n_permutations=args.permutations,
+            seed=args.seed,
+        )
+        if result.get("analysis_complete"):
+            write_experiment_analysis_outputs(result, args.output)
+            result = {key: value for key, value in result.items() if not key.startswith("_")}
+        else:
+            _write_json(args.output / "experiment_analysis.json", result)
+        print(json.dumps(result, indent=2, default=str))
+        return 2 if result.get("status") == "DATA_INVALID" else 0
+
+    if args.command == "experiment-calibrate":
+        from mmm_decision_lab.experiment_calibration import (
+            compare_experiment_with_mmm_posterior,
+            write_calibration_comparison,
+        )
+
+        experiment_result = (
+            json.loads(args.experiment_result.read_text(encoding="utf-8"))
+            if args.experiment_result
+            else None
+        )
+        result = compare_experiment_with_mmm_posterior(
+            experiment_result,
+            args.experiment_manifest,
+            args.mmm_posterior_draws,
+            args.mmm_metadata,
+        )
+        write_calibration_comparison(result, args.output)
+        print(json.dumps(result, indent=2, default=str))
+        return 2 if result.get("status") == "DATA_INVALID" else 0
+
     if not args.data.exists() or args.force_data:
         download_dataset(args.data, force=args.force_data)
 
