@@ -940,6 +940,22 @@ def analyze_randomized_experiment(
         "review_status": "NOT_REVIEWED",
         "independent_review_required": True,
         "experiment_id": manifest["experiment_id"],
+        "experiment_metadata": {
+            "version": int(manifest["version"]),
+            "kpi_definition": manifest["kpi_definition"],
+            "kpi_unit": manifest["kpi_unit"],
+            "population_definition": manifest["population_definition"],
+            "channel_group": manifest["channel_group"],
+            "treatment_definition": manifest["treatment_definition"],
+            "treatment_start": manifest["treatment_start"],
+            "treatment_end": manifest["treatment_end"],
+            "post_period_start": manifest["post_period_start"],
+            "post_period_end": manifest["post_period_end"],
+            "exposure_definition": manifest["exposure_definition"],
+            "spend_definition": manifest["spend_definition"],
+            "counterfactual_definition": manifest["counterfactual_definition"],
+            "geographies": manifest["geographies"],
+        },
         "randomization_unit": "geo",
         "randomization_method": manifest["randomization_method"],
         "random_seed_for_randomization_inference": seed,
@@ -1176,7 +1192,12 @@ def register_experiment_evidence(
             "review": review_record,
             "analysis_file_hash": hashlib.sha256(
                 json.dumps(
-                    _json_safe(analysis_result), sort_keys=True
+                    _json_safe({
+                        key: value
+                        for key, value in analysis_result.items()
+                        if not key.startswith("_")
+                    }),
+                    sort_keys=True,
                 ).encode("utf-8")
             ).hexdigest(),
         }
