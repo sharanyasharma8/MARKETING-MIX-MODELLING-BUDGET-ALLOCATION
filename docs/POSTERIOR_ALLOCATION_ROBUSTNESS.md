@@ -20,15 +20,24 @@ The objective is the sum of paid-channel incremental revenue over the training t
 
 Channel ROI is draw-level incremental revenue divided by the candidate's channel spend. The reported `grid_marginal_roi` is the local finite-difference slope of the draw-specific response curve around the candidate spend. It is explicitly a grid approximation, not a separate continuous `Analyzer.marginal_roi` call.
 
-The native optimizer uses a discrete greedy grid search. Its result is the native Meridian solution on the supplied grid; it is not a proof of a continuous global optimum. A `gtol` of 0.001 gives a $1M grid step on this $198.7M-scale budget. The original archived run used a finer $100k grid. The analysis records this coarser-resolution choice and reconciles the reference-constraint mean-grid solution to the archived point allocation within one coarse grid step.
+The native optimizer uses a discrete greedy grid search. Its result is the native Meridian solution on the supplied grid; it is not a proof of a continuous global optimum. A `gtol` of 0.001 gives a $1M grid step. At this precision, Meridian rounds the unrounded historical training-window spend of about $198.727M to a native fixed total of $199M. The historical and archived point-estimate candidate mixes are proportionally rebased to the same $199M total before paired posterior-objective, outperformance and regret comparisons; their channel shares are preserved and the factors are serialized. The archived run used a finer $100k grid. The analysis records this coarser-resolution choice and reconciles the reference-constraint mean-grid solution to the archived point allocation within one coarse grid step.
 
 ## Constraints and reported measures
 
-The total budget is held fixed at the loaded model's historical training-window paid-media spend. The optimizer is run with per-channel relative constraints of ±15%, ±30% and ±50% around the historical allocation. For each constraint case the assessment records posterior distributions for channel spend and budget share, model-conditional incremental revenue, ROI, grid marginal ROI, channel spend rank and marginal-ROI rank, and the frequency with which lower/upper constraints bind.
+The total budget is held fixed at Meridian's native rounded total. The optimizer is run with per-channel relative constraints of ±15%, ±30% and ±50% around historical channel proportions, with native grid rounding applied to each bound. For each constraint case the assessment records posterior means, medians, standard deviations and 50%, 90% and 95% equal-tail intervals for channel spend, budget share, incremental revenue, ROI, grid mROI and contribution share; direction probabilities relative to historical and saved point-estimate mixes; rank probabilities; tie-aware probability of being the largest contributor; and lower/upper constraint-binding probabilities.
 
 Fixed historical and archived point-estimate proposals are evaluated on every posterior draw. The output also records their feasibility against each constraint scenario, probability of outperforming historical mix under the model objective, and regret relative to the draw-specific native optimizer solution where the fixed candidate is feasible. No regret comparison is treated as constraint-comparable when the fixed allocation violates that scenario.
 
-The equal-weight allocation is assessed only where every channel lies inside the native ±50% response-grid support. If not, it is recorded as `NOT_ASSESSED`; the implementation does not fabricate or extrapolate an outcome.
+The equal-weight allocation is assessed only where every channel lies inside the native ±50% response-grid support. If not, it is recorded as `NOT_ASSESSED`; the implementation does not fabricate or extrapolate an outcome. A fixed candidate may be outside a tighter scenario's rounded bound even though it passed the archived finer $100k-grid feasibility check; the result records that scenario-specific infeasibility and withholds regret comparisons there.
+
+
+## Draw concentration and separate geography evidence
+
+The draw-influence output reports top-1% objective concentration, the mean after upper-tail removal, a symmetric 1% trimmed-mean sensitivity and between-chain objective-mean range. This diagnoses whether a small posterior tail dominates the reported objective; it is not a resampling, thinning or exclusion rule. All 4,000 retained posterior draws remain included in every draw-wise optimization and all standard posterior distributions.
+
+The geographic-sampler artifact (workflow run `47314525104`, artifact `15831890320`) is a different experiment with 32 training and 8 held-out geographies. It contains a saved four-chain, 1,000-draw InferenceData checkpoint, but its manifest explicitly records `global_temporal_holdout_combined: false`: the 32 training geographies use all 156 weeks (2021-01-25 through 2024-01-15), including the final 13-week KPI values reserved by the primary temporal model. It is therefore not a like-for-like 143-week training posterior and is recorded as `NOT_USED_INCOMPARABLE_TEMPORAL_BOUNDARY`; it is not pooled with or substituted for the primary model's posterior. A future compatible comparison would require the geographic model to apply the same 13-week temporal KPI holdout within its training geographies.
+
+The per-channel objective-contribution share is each channel's draw-specific incremental revenue divided by the additive paid-channel portfolio objective. This is a model-conditional contribution ratio under Meridian's native channel-additive grid, not an interaction-aware causal attribution. Contribution rank probabilities are tie-aware.
 
 ## Statistical eligibility
 
@@ -74,8 +83,9 @@ python -m mmm_decision_lab.posterior_allocation \
 - `mean_grid_optimized_allocations.csv`: scenario optima from the native posterior-mean grid, separate from draw-wise optimization.
 - `draw_level_portfolio_objectives.csv`: draw-level objective and comparisons against historical and archived fixed allocations.
 - `fixed_candidate_draw_evaluations.csv` and `fixed_candidate_channel_draws.csv`: separate posterior evaluations for fixed allocations.
-- `channel_allocation_summary.csv`: channel spend/share/ROI/mROI distributions, reallocation direction and constraint-binding probabilities.
-- `channel_spend_rank_probabilities.csv`, `channel_roi_rank_probabilities.csv` and `channel_mroi_rank_probabilities.csv`: posterior rank probabilities (rank 1 is largest).
+- `channel_allocation_summary.csv`: channel spend/share/ROI/mROI/contribution-share distributions, reallocation direction and constraint-binding probabilities.
+- `channel_spend_rank_probabilities.csv`, `channel_roi_rank_probabilities.csv`, `channel_mroi_rank_probabilities.csv` and `channel_contribution_rank_probabilities.csv`: posterior rank probabilities (rank 1 is largest; ties split rank mass evenly).
+- `draw_influence_summary.csv`: equal-weight objective concentration, upper-tail sensitivity and between-chain objective-mean diagnostics; no draw is excluded.
 - `constraint_binding_probabilities.csv`: probability each channel is at its lower or upper bound.
 - `constraint_sensitivity_and_regret.csv`: scenario-level fixed-candidate comparisons and regret where feasible.
 - `POSTERIOR_ALLOCATION_ROBUSTNESS_REPORT.md`: generated assessment narrative.

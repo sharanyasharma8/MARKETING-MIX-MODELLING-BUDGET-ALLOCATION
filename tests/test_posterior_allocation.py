@@ -9,9 +9,12 @@ import pytest
 from mmm_decision_lab.posterior_allocation import (
     _grid_outcome_at_optimized_spend,
     _native_bounds,
+    _optimize_single_draw,
     _posterior_gate,
     interpolate_response,
     lower_tail_expected_value,
+    draw_influence_summary,
+    rebalance_candidate_spend,
     rank_probabilities,
     summarize_draws,
 )
@@ -187,6 +190,7 @@ def test_write_report_uses_each_scenario_for_rank_probability_rows(tmp_path) -> 
             "probability_spend_above_historical": 0.5,
             "probability_lower_constraint_binding": 0.1,
             "probability_upper_constraint_binding": 0.2,
+            "probability_largest_incremental_revenue_contributor": 0.5,
         }
         for channel in channels
     ]
@@ -205,7 +209,15 @@ def test_write_report_uses_each_scenario_for_rank_probability_rows(tmp_path) -> 
         "channel_share_summary": channel_rows,
         "channel_roi_summary": channel_rows,
         "channel_grid_mroi_summary": channel_rows,
+        "channel_objective_contribution_share_summary": channel_rows,
         "channel_stability_probabilities": stability_rows,
+        "objective_draw_influence": {
+            "objective_mean": 100.0,
+            "top_tail_share_of_total_objective": 0.02,
+            "top_tail_share_multiple_of_equal_draw_weight": 2.0,
+            "relative_mean_change_without_top_tail": -0.01,
+        },
+        "chain_mean_objective_range": 2.0,
     }
     rank_rows = [
         {"scenario": scenario, "label": channel, "rank_1_probability": 0.5}
@@ -248,6 +260,7 @@ def test_write_report_uses_each_scenario_for_rank_probability_rows(tmp_path) -> 
             "optimized_spend": rank_rows,
             "optimized_roi": rank_rows,
             "grid_marginal_roi": rank_rows,
+            "incremental_revenue_contribution": rank_rows,
         },
         "fixed_candidate_assessments": {
             "equal_weight_assumption": {"status": "NOT_ASSESSED"}
@@ -274,3 +287,130 @@ def test_write_report_uses_each_scenario_for_rank_probability_rows(tmp_path) -> 
     )
     assert report.count("| ±30% | Channel") == 4
     assert "P(rank 1: spend)" in report
+    assert "P(rank 1: incremental revenue contribution)" in report
+    assert "Draw influence and objective concentration" in report
+
+
+def test_draw_influence_summary_reports_concentration_without_filtering_draws() -> None:
+    values = np.array([1.0] * 99 + [100.0])
+    result = draw_influence_summary(values, extreme_fraction=0.01)
+    assert result["draw_count"] == 100
+    assert result["extreme_draw_count_each_tail"] == 1
+    assert result["objective_mean"] == pytest.approx(1.99)
+    assert result["mean_without_top_tail"] == pytest.approx(1.0)
+    assert result["top_tail_share_of_total_objective"] == pytest.approx(100 / 199)
+    assert result["top_tail_share_multiple_of_equal_draw_weight"] == pytest.approx(100 / 1.99)
+    assert "every draw remains" in result["interpretation"]
+
+
+def test_draw_influence_summary_rejects_invalid_fraction_and_empty_values() -> None:
+    with pytest.raises(ValueError, match="extreme_fraction"):
+        draw_influence_summary([1.0, 2.0], extreme_fraction=0.5)
+    with pytest.raises(ValueError, match="at least one finite"):
+        draw_influence_summary([np.nan, np.inf])
+
+
+def test_optimize_single_draw_uses_meridian_grid_optimize_with_draw_specific_values() -> None:
+    from dataclasses import dataclass
+    from types import SimpleNamespace
+
+    class FakeDataset:
+        def __init__(self, values=None):
+            self.values = values
+            self.dims = ("grid_spend_index", "channel")
+            self.attrs = {}
+
+    class FakeGridDataset:
+        def __init__(self, values):
+            self.incremental_outcome_grid = FakeDataset(values)
+
+        def copy(self, deep=False):
+            assert deep is False
+            return FakeGridDataset(self.incremental_outcome_grid.values.copy())
+
+        def __setitem__(self, key, value):
+            assert key == "incremental_outcome_grid"
+            self.incremental_outcome_grid = FakeDataset(value[1])
+
+    calls = []
+
+    @dataclass
+    class FakeGrid:
+        _grid_dataset: FakeGridDataset
+
+        @property
+        def grid_dataset(self):
+            return self._grid_dataset
+
+        @property
+        def incremental_outcome_grid(self):
+            return self._grid_dataset.incremental_outcome_grid
+
+        def optimize(self, scenario, spend_constraint_lower, spend_constraint_upper):
+            calls.append(
+                (
+                    scenario,
+                    spend_constraint_lower,
+                    spend_constraint_upper,
+                    self.grid_dataset.incremental_outcome_grid.values.copy(),
+                )
+            )
+            return {"optimized": SimpleNamespace(values=np.array([60.0, 40.0]))}
+
+    class FakeFixedBudgetScenario:
+        def __init__(self, total_budget=None):
+            self.total_budget = total_budget
+
+    grid = FakeGrid(FakeGridDataset(np.zeros((2, 2))))
+    draw_grid = np.array([[1.0, 2.0], [3.0, 4.0]])
+    result = _optimize_single_draw(
+        grid, SimpleNamespace(FixedBudgetScenario=FakeFixedBudgetScenario), draw_grid, 0.15
+    )
+    np.testing.assert_array_equal(result, [60.0, 40.0])
+    assert grid.grid_dataset.incremental_outcome_grid.values.tolist() == [[0.0, 0.0], [0.0, 0.0]]
+    assert calls[0][0].total_budget is None
+    assert calls[0][1:3] == (0.15, 0.15)
+    np.testing.assert_array_equal(calls[0][3], draw_grid)
+
+
+def test_rebalance_candidate_spend_preserves_channel_mix_and_matches_native_budget() -> None:
+    source = np.array([20.0, 30.0, 50.0])
+    rebalanced, factor = rebalance_candidate_spend(source, 101.0)
+    assert factor == pytest.approx(1.01)
+    assert np.sum(rebalanced) == pytest.approx(101.0)
+    np.testing.assert_allclose(rebalanced / np.sum(rebalanced), source / np.sum(source))
+
+
+def test_rebalance_candidate_spend_rejects_invalid_candidate_or_budget() -> None:
+    with pytest.raises(ValueError, match="finite one-dimensional"):
+        rebalance_candidate_spend([[1.0, 2.0]], 3.0)
+    with pytest.raises(ValueError, match="finite and positive"):
+        rebalance_candidate_spend([1.0, 2.0], 0.0)
+
+
+def test_export_reader_fails_closed_on_missing_expected_channel(tmp_path) -> None:
+    from mmm_decision_lab.posterior_allocation import _load_exported_mean_metrics
+
+    path = tmp_path / "budget.csv"
+    pd.DataFrame(
+        [
+            {"channel": "Channel0", "metric": "mean", "spend": 1, "incremental_outcome": 2, "roi": 2, "mroi": 1},
+            {"channel": "Channel1", "metric": "mean", "spend": 1, "incremental_outcome": 2, "roi": 2, "mroi": 1},
+        ]
+    ).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="channel set does not match"):
+        _load_exported_mean_metrics(path, ["Channel0", "Channel1", "Channel2"])
+
+
+def test_export_reader_fails_closed_on_nonfinite_mean_metrics(tmp_path) -> None:
+    from mmm_decision_lab.posterior_allocation import _load_exported_mean_metrics
+
+    path = tmp_path / "budget.csv"
+    pd.DataFrame(
+        [
+            {"channel": "Channel0", "metric": "mean", "spend": np.nan, "incremental_outcome": 2, "roi": 2, "mroi": 1},
+            {"channel": "Channel1", "metric": "mean", "spend": 1, "incremental_outcome": 2, "roi": 2, "mroi": 1},
+        ]
+    ).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="non-finite spend means"):
+        _load_exported_mean_metrics(path, ["Channel0", "Channel1"])

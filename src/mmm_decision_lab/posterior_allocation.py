@@ -227,6 +227,66 @@ def upper_tail_expected_value(values: Sequence[float] | np.ndarray, tail_probabi
     return float(np.mean(data[-count:]))
 
 
+def draw_influence_summary(values: Sequence[float] | np.ndarray, extreme_fraction: float = 0.01) -> dict[str, Any]:
+    """Measure upper-tail objective concentration without filtering posterior draws."""
+    if not 0.0 < extreme_fraction < 0.5:
+        raise ValueError("extreme_fraction must be in (0, 0.5)")
+    data = np.asarray(values, dtype=float).reshape(-1)
+    data = data[np.isfinite(data)]
+    if data.size == 0:
+        raise ValueError("draw influence analysis requires at least one finite value")
+    ordered = np.sort(data)
+    count = max(1, int(math.ceil(data.size * extreme_fraction)))
+    full_mean = float(np.mean(data))
+    without_top = ordered[:-count]
+    trimmed = ordered[count:-count]
+    top = ordered[-count:]
+    total = float(np.sum(data))
+    top_share = float(np.sum(top) / total) if abs(total) > 1e-12 else None
+    return {
+        "draw_count": int(data.size),
+        "extreme_fraction": float(extreme_fraction),
+        "extreme_draw_count_each_tail": int(count),
+        "objective_mean": full_mean,
+        "objective_median": float(np.median(data)),
+        "objective_min": float(ordered[0]),
+        "objective_max": float(ordered[-1]),
+        "top_tail_mean": float(np.mean(top)),
+        "top_tail_share_of_total_objective": top_share,
+        "top_tail_share_multiple_of_equal_draw_weight": float(top_share / (count / data.size)) if top_share is not None else None,
+        "mean_without_top_tail": float(np.mean(without_top)) if without_top.size else None,
+        "relative_mean_change_without_top_tail": float((np.mean(without_top) - full_mean) / abs(full_mean)) if without_top.size and abs(full_mean) > 1e-12 else None,
+        "symmetric_one_percent_trimmed_mean": float(np.mean(trimmed)) if trimmed.size else None,
+        "relative_trimmed_mean_change": float((np.mean(trimmed) - full_mean) / abs(full_mean)) if trimmed.size and abs(full_mean) > 1e-12 else None,
+        "interpretation": "Sensitivity screen only; every draw remains in all optimizations and posterior summaries.",
+    }
+
+
+def _optimize_single_draw(grid: Any, optimizer_module: Any, draw_response_grid: np.ndarray, constraint: float) -> np.ndarray:
+    """Call Meridian's native optimizer with one saved draw response grid."""
+    dataset = grid.grid_dataset.copy(deep=False)
+    dataset["incremental_outcome_grid"] = (grid.incremental_outcome_grid.dims, np.asarray(draw_response_grid, dtype=np.float64))
+    draw_grid_object = dataclasses.replace(grid, _grid_dataset=dataset)
+    result = draw_grid_object.optimize(
+        optimizer_module.FixedBudgetScenario(total_budget=None),
+        spend_constraint_lower=constraint,
+        spend_constraint_upper=constraint,
+    )
+    return np.asarray(result["optimized"].values, dtype=float)
+
+
+def rebalance_candidate_spend(spend: Sequence[float] | np.ndarray, target_budget: float) -> tuple[np.ndarray, float]:
+    """Proportionally rebase a fixed candidate to Meridian's native rounded budget."""
+    values = np.asarray(spend, dtype=float)
+    if values.ndim != 1 or values.size == 0 or not np.isfinite(values).all():
+        raise ValueError("candidate spend must be a finite one-dimensional vector")
+    current_budget = float(np.sum(values))
+    if not math.isfinite(current_budget) or current_budget <= 0 or not math.isfinite(target_budget) or target_budget <= 0:
+        raise ValueError("candidate and target budgets must be finite and positive")
+    factor = target_budget / current_budget
+    return values * factor, factor
+
+
 def rank_probabilities(values: np.ndarray, labels: Sequence[str]) -> pd.DataFrame:
     """Calculate per-item probabilities for ranks 1..N (1 = largest value)."""
     matrix = np.asarray(values, dtype=float)
@@ -509,13 +569,18 @@ def run_posterior_allocation_assessment(
     )
     channels = list(grid.channels)
     historical = np.asarray(grid.historical_spend, dtype=float)
-    total_budget = float(np.sum(historical))
+    unrounded_historical_budget = float(np.sum(historical))
     native_rounded_budget = float(np.sum(np.round(historical, grid.round_factor)))
+    # Meridian rounds each channel before preserving its fixed total budget.
+    # Rebase fixed candidate mixes to that identical rounded total.
+    total_budget = native_rounded_budget
+    baseline_spend, historical_budget_rebalancing_factor = rebalance_candidate_spend(
+        historical, total_budget
+    )
     existing_spend_raw = np.array([optimized_export[channel] for channel in expected_channels], dtype=float)
-    if not np.isfinite(existing_spend_raw).all() or float(np.sum(existing_spend_raw)) <= 0:
-        raise ValueError("Saved point-estimate optimized allocation has invalid total spend")
-    existing_budget_rebalancing_factor = total_budget / float(np.sum(existing_spend_raw))
-    existing_point_spend = existing_spend_raw * existing_budget_rebalancing_factor
+    existing_point_spend, existing_budget_rebalancing_factor = rebalance_candidate_spend(
+        existing_spend_raw, total_budget
+    )
     spend_grid = np.asarray(grid.spend_grid.values, dtype=float)
     mean_response_grid = np.asarray(grid.incremental_outcome_grid.values, dtype=float)
     if spend_grid.shape != mean_response_grid.shape or spend_grid.shape[1] != len(channels):
@@ -631,26 +696,18 @@ def run_posterior_allocation_assessment(
     optimized_rank_tables: list[pd.DataFrame] = []
     roi_rank_tables: list[pd.DataFrame] = []
     mroi_rank_tables: list[pd.DataFrame] = []
+    contribution_rank_tables: list[pd.DataFrame] = []
     tolerance = max(source_step_size * 1e-6, 1.0)
     for scenario_name, constraint in SCENARIOS.items():
-        lower, upper = _native_bounds(historical, total_budget, constraint, grid.round_factor)
+        lower, upper = _native_bounds(historical, unrounded_historical_budget, constraint, grid.round_factor)
         spend_draws = np.empty((chains, draws, len(channels)), dtype=float)
         outcome_draws = np.empty_like(spend_draws)
         mroi_draws = np.empty_like(spend_draws)
         for chain in range(chains):
             for draw in range(draws):
-                dataset = grid.grid_dataset.copy(deep=False)
-                dataset["incremental_outcome_grid"] = (
-                    grid.incremental_outcome_grid.dims,
-                    draw_grid[chain, draw],
+                spend = _optimize_single_draw(
+                    grid, optimizer_module, draw_grid[chain, draw], constraint
                 )
-                draw_grid_object = dataclasses.replace(grid, _grid_dataset=dataset)
-                result = draw_grid_object.optimize(
-                    optimizer_module.FixedBudgetScenario(total_budget=None),
-                    spend_constraint_lower=constraint,
-                    spend_constraint_upper=constraint,
-                )
-                spend = np.asarray(result["optimized"].values, dtype=float)
                 spend_draws[chain, draw] = spend
                 if abs(float(np.sum(spend)) - native_rounded_budget) > tolerance:
                     raise ValueError("Draw-wise native optimizer did not preserve Meridian's rounded fixed budget")
@@ -720,10 +777,13 @@ def run_posterior_allocation_assessment(
         mroi_rank_tables.append(
             rank_probabilities(mroi_draws.reshape(-1, len(channels)), channels).assign(scenario=scenario_name, rank_basis="grid_marginal_roi")
         )
+        contribution_rank_tables.append(
+            rank_probabilities(outcome_draws.reshape(-1, len(channels)), channels).assign(
+                scenario=scenario_name, rank_basis="incremental_revenue_contribution"
+            )
+        )
 
-    # Evaluate fixed candidates using the same posterior response curves. This is not optimization.
-    # Use exact spend from the loaded model rather than the rounded CSV display values.
-    baseline_spend = historical.copy()
+    # Fixed candidate mixes are evaluated separately after rebasing to the rounded native total.
     existing_spend = existing_point_spend.copy()
     equal_spend = np.repeat(total_budget / len(channels), len(channels))
     fixed_candidates = {
@@ -889,7 +949,7 @@ def run_posterior_allocation_assessment(
         current = scenario_draws[scenario_name]
         best_objective = current["objective"].reshape(-1)
         historical_objective = fixed_objectives.get("historical_allocation")
-        lower, upper = _native_bounds(historical, total_budget, constraint, grid.round_factor)
+        lower, upper = _native_bounds(historical, unrounded_historical_budget, constraint, grid.round_factor)
         for candidate_name, candidate_spend in fixed_candidates.items():
             row: dict[str, Any] = {
                 "scenario": scenario_name,
@@ -952,14 +1012,22 @@ def run_posterior_allocation_assessment(
         shares = spends / total_budget
         mrois = draw_values["mroi"].reshape(-1, len(channels))
         channel_outcomes = draw_values["outcome"].reshape(-1, len(channels))
+        objectives = draw_values["objective"].reshape(-1)
+        contribution_shares = np.divide(
+            channel_outcomes, objectives[:, None],
+            out=np.full_like(channel_outcomes, np.nan),
+            where=np.abs(objectives[:, None]) > 1e-12,
+        )
         rois = channel_outcomes / spends
         historical_objective = fixed_objectives["historical_allocation"].reshape(-1)
+        contribution_rank_one = rank_probabilities(channel_outcomes, channels)["rank_1_probability"].to_numpy(dtype=float)
         for index, channel in enumerate(channels):
             spend_summary = summarize_draws(spends[:, index])
             share_summary = summarize_draws(shares[:, index])
             mroi_summary = summarize_draws(mrois[:, index])
             outcome_summary = summarize_draws(channel_outcomes[:, index])
             roi_summary = summarize_draws(rois[:, index])
+            contribution_summary = summarize_draws(contribution_shares[:, index])
             allocation_summary_rows.append(
                 {
                     "scenario": scenario_name,
@@ -968,20 +1036,22 @@ def run_posterior_allocation_assessment(
                     **{f"spend_{key}": value for key, value in spend_summary.items()},
                     **{f"share_{key}": value for key, value in share_summary.items()},
                     **{f"incremental_revenue_{key}": value for key, value in outcome_summary.items()},
+                    **{f"objective_contribution_share_{key}": value for key, value in contribution_summary.items()},
                     **{f"roi_{key}": value for key, value in roi_summary.items()},
+                    "probability_largest_incremental_revenue_contributor": float(contribution_rank_one[index]),
                     **{f"grid_mroi_{key}": value for key, value in mroi_summary.items()},
                     "probability_spend_above_historical": float(np.mean(spends[:, index] > historical[index])),
                     "probability_spend_below_historical": float(np.mean(spends[:, index] < historical[index])),
                     "probability_spend_equal_historical": float(np.mean(spends[:, index] == historical[index])),
-                    "probability_binding_lower": float(np.mean(np.isclose(spends[:, index], _native_bounds(historical, total_budget, SCENARIOS[scenario_name], grid.round_factor)[0][index], atol=tolerance, rtol=0))),
-                    "probability_binding_upper": float(np.mean(np.isclose(spends[:, index], _native_bounds(historical, total_budget, SCENARIOS[scenario_name], grid.round_factor)[1][index], atol=tolerance, rtol=0))),
+                    "probability_binding_lower": float(np.mean(np.isclose(spends[:, index], _native_bounds(historical, unrounded_historical_budget, SCENARIOS[scenario_name], grid.round_factor)[0][index], atol=tolerance, rtol=0))),
+                    "probability_binding_upper": float(np.mean(np.isclose(spends[:, index], _native_bounds(historical, unrounded_historical_budget, SCENARIOS[scenario_name], grid.round_factor)[1][index], atol=tolerance, rtol=0))),
                     "probability_receiving_more_than_historical": float(np.mean(spends[:, index] > historical[index])),
                     "change_from_historical_summary": summarize_draws(spends[:, index] - historical[index]),
                     "change_from_historical_pct_summary": summarize_draws(spends[:, index] / historical[index] - 1.0),
                     "probability_spend_above_existing_point_estimate": float(np.mean(spends[:, index] > optimized_export[channel])),
                 }
             )
-        lower, upper = _native_bounds(historical, total_budget, SCENARIOS[scenario_name], grid.round_factor)
+        lower, upper = _native_bounds(historical, unrounded_historical_budget, SCENARIOS[scenario_name], grid.round_factor)
         for index, channel in enumerate(channels):
             binding_summary_rows.append(
                 {
@@ -1077,6 +1147,7 @@ def run_posterior_allocation_assessment(
     pd.concat(optimized_rank_tables, ignore_index=True).to_csv(output / "channel_spend_rank_probabilities.csv", index=False)
     pd.concat(roi_rank_tables, ignore_index=True).to_csv(output / "channel_roi_rank_probabilities.csv", index=False)
     pd.concat(mroi_rank_tables, ignore_index=True).to_csv(output / "channel_mroi_rank_probabilities.csv", index=False)
+    pd.concat(contribution_rank_tables, ignore_index=True).to_csv(output / "channel_contribution_rank_probabilities.csv", index=False)
     pd.DataFrame(binding_summary_rows).to_csv(output / "constraint_binding_probabilities.csv", index=False)
     pd.DataFrame(constraint_rows).to_csv(output / "constraint_sensitivity_and_regret.csv", index=False)
 
@@ -1084,7 +1155,7 @@ def run_posterior_allocation_assessment(
     for scenario_name, result in scenario_draws.items():
         objective = result["objective"].reshape(-1)
         spend = result["spend"].reshape(-1, len(channels))
-        lower, upper = _native_bounds(historical, total_budget, SCENARIOS[scenario_name], grid.round_factor)
+        lower, upper = _native_bounds(historical, unrounded_historical_budget, SCENARIOS[scenario_name], grid.round_factor)
         stability = []
         for index, channel in enumerate(channels):
             stability.append(
@@ -1110,6 +1181,9 @@ def run_posterior_allocation_assessment(
             "draw_count": int(chains * draws),
             "objective_incremental_revenue": summarize_draws(objective),
             "objective_lower_5pct_expected_value": lower_tail_expected_value(objective, 0.05),
+            "objective_draw_influence": draw_influence_summary(objective),
+            "chain_mean_objective": np.mean(result["objective"], axis=1).astype(float).tolist(),
+            "chain_mean_objective_range": float(np.ptp(np.mean(result["objective"], axis=1))),
             "probability_outperforms_historical_allocation": float(np.mean(objective > fixed_objectives["historical_allocation"].reshape(-1))),
             "mean_objective_improvement_over_historical": float(
                 np.mean(objective - fixed_objectives["historical_allocation"].reshape(-1))
@@ -1120,6 +1194,13 @@ def run_posterior_allocation_assessment(
             "channel_spend_summary": _summarize_matrix(spend, channels),
             "channel_share_summary": _summarize_matrix(spend / total_budget, channels),
             "channel_incremental_revenue_summary": _summarize_matrix(result["outcome"].reshape(-1, len(channels)), channels),
+            "channel_objective_contribution_share_summary": _summarize_matrix(
+                np.divide(
+                    result["outcome"].reshape(-1, len(channels)), objective[:, None],
+                    out=np.full_like(result["outcome"].reshape(-1, len(channels)), np.nan),
+                    where=np.abs(objective[:, None]) > 1e-12,
+                ), channels
+            ),
             "channel_roi_summary": _summarize_matrix(
                 result["outcome"].reshape(-1, len(channels)) / spend, channels
             ),
@@ -1127,10 +1208,23 @@ def run_posterior_allocation_assessment(
             "channel_stability_probabilities": stability,
         }
 
+    influence_rows = [
+        {
+            "scenario": name,
+            "constraint_fraction": summary["constraint_fraction"],
+            **summary["objective_draw_influence"],
+            "chain_mean_objective": summary["chain_mean_objective"],
+            "chain_mean_objective_range": summary["chain_mean_objective_range"],
+        }
+        for name, summary in scenario_summaries.items()
+    ]
+    pd.DataFrame(influence_rows).to_csv(output / "draw_influence_summary.csv", index=False)
+
     rank_outputs = {
         "optimized_spend": pd.concat(optimized_rank_tables, ignore_index=True).to_dict("records"),
         "optimized_roi": pd.concat(roi_rank_tables, ignore_index=True).to_dict("records"),
         "grid_marginal_roi": pd.concat(mroi_rank_tables, ignore_index=True).to_dict("records"),
+        "incremental_revenue_contribution": pd.concat(contribution_rank_tables, ignore_index=True).to_dict("records"),
     }
 
     output_manifest = {
@@ -1169,7 +1263,10 @@ def run_posterior_allocation_assessment(
             "holdout_weeks": model_manifest.get("holdout_weeks"),
             "holdout_kpi_used": False,
             "total_budget": total_budget,
+            "unrounded_historical_total_budget": unrounded_historical_budget,
             "native_grid_rounded_fixed_budget": native_rounded_budget,
+            "historical_budget_rebalancing_factor": historical_budget_rebalancing_factor,
+            "existing_point_estimate_rebalancing_factor": existing_budget_rebalancing_factor,
             "channels": channels,
             "original_optimizer_constraints": [0.70, 1.30],
             "scenarios": {key: value for key, value in SCENARIOS.items()},
@@ -1188,6 +1285,25 @@ def run_posterior_allocation_assessment(
             "saved_point_allocation_comparison": reference_reconciliation,
         },
         "fixed_candidate_assessments": candidate_assessment,
+        "excluded_geographic_posterior": {
+            "assessment": "geographic_generalisation_holdout",
+            "workflow_run_id": 47314525104,
+            "artifact_id": 15831890320,
+            "artifact_zip_sha256": "37bf22bba9bf888e8bb52b1fbcf2dbb8a1b14a2fd76ec0b79eff78d5891b8deb",
+            "inference_data_sha256": "6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04",
+            "panel_fingerprint_sha256": "3c89719240dfac038d58664285ffd68affbcaadef07f9d4c02c8dc485b007709",
+            "training_geographies": 32,
+            "heldout_geographies": 8,
+            "temporal_holdout_combined": False,
+            "temporal_coverage": "2021-01-25 through 2024-01-15 (all 156 weeks)",
+            "status": "NOT_USED_INCOMPARABLE_TEMPORAL_BOUNDARY",
+            "reason": (
+                "The geographic-only fit uses all 156 weeks for its 32 training geographies; "
+                "the final 13-week KPI values therefore contributed to this posterior. "
+                "It cannot be used for a like-for-like allocation restricted to the primary "
+                "model's 143-week temporal training window without violating the reserved holdout."
+            ),
+        },
         "source_export_reconciliation": export_reconciliation,
         "draw_wise_optimization": scenario_summaries,
         "channel_rank_probabilities": rank_outputs,
@@ -1239,7 +1355,7 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
         "The saved Meridian 2.2.2 model was loaded without refitting. Meridian's native posterior-mean spend grid was built over the training period. `Analyzer.incremental_outcome` was evaluated at each grid point while retaining the chain and draw dimensions; the average response grid was reconciled against Meridian's own optimizer grid. For each posterior draw, the native `OptimizationGrid.optimize` method was then run under ±15%, ±30% and ±50% constraints. These are genuine draw-wise native-grid optimizer outputs, not fixed-allocation evaluations.",
         "Meridian 2.2.2 does not expose a public argument to replace the posterior-mean response grid with one draw's response values. The adapter therefore creates a fresh pinned `OptimizationGrid` dataclass copy with a draw-specific backing xarray grid and calls its native public `optimize` method; no optimizer algorithm or grid-search routine is reimplemented.",
         "",
-        "The response grid uses a coarser $1M spend step (gtol 0.001) to make all 4,000 draw-wise optimizations tractable. The archived point estimate used a finer $100k grid, so the reference-constraint mean-grid solution is reconciled to the archived proposal within one coarse-grid step. Per-channel mROI is a local finite-difference slope on this grid, not a separate continuous `Analyzer.marginal_roi` estimate.",
+        "The response grid uses a coarser $1M spend step (gtol 0.001) to make all 4,000 draw-wise optimizations tractable. At this precision Meridian rounds the $198.727M unrounded historical spend to a $199M fixed budget; the historical and archived point-estimate mixes are proportionally rebased to this same rounded total for paired objective comparisons. The archived point estimate used a finer $100k grid, so the reference-constraint mean-grid solution is reconciled to the archived proposal within one coarse-grid step. Per-channel mROI is a local finite-difference slope on this grid, not a separate continuous `Analyzer.marginal_roi` estimate.",
         "",
         "## Portfolio objective by constraint",
         "",
@@ -1262,8 +1378,8 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
             "",
             "Values below are posterior-draw summaries of actual Meridian-native draw-wise optimizations. Spend intervals are USD; share intervals are percentage points of the fixed budget.",
             "",
-            "| Constraint | Channel | Spend median (90% CrI) | Budget share median (90% CrI) | P(spend > historical) | P(lower bound) | P(upper bound) | ROI median (90% CrI) | Grid mROI median (90% CrI) |",
-            "|---:|---|---:|---:|---:|---:|---:|---:|---:|",
+            "| Constraint | Channel | Spend median (90% CrI) | Share median (90% CrI) | P(spend > historical) | P(lower bound) | P(upper bound) | ROI median (90% CrI) | Grid mROI median (90% CrI) | Contribution share median (90% CrI) | P(largest contribution) |",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for _scenario_name, summary in result["draw_wise_optimization"].items():
@@ -1271,12 +1387,14 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
         share_by_channel = {row["channel"]: row for row in summary["channel_share_summary"]}
         roi_by_channel = {row["channel"]: row for row in summary["channel_roi_summary"]}
         mroi_by_channel = {row["channel"]: row for row in summary["channel_grid_mroi_summary"]}
+        contribution_by_channel = {row["channel"]: row for row in summary["channel_objective_contribution_share_summary"]}
         stability = {row["channel"]: row for row in summary["channel_stability_probabilities"]}
         for channel in opt["channels"]:
             spend_row = spend_by_channel[channel]
             share_row = share_by_channel[channel]
             roi_row = roi_by_channel[channel]
             mroi_row = mroi_by_channel[channel]
+            contribution_row = contribution_by_channel[channel]
             stable_row = stability[channel]
             lines.append(
                 f"| ±{summary['constraint_fraction']:.0%} | {channel} | "
@@ -1286,7 +1404,9 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
                 f"{stable_row['probability_lower_constraint_binding']:.1%} | "
                 f"{stable_row['probability_upper_constraint_binding']:.1%} | "
                 f"{roi_row['median']:.3f} [{roi_row['ci90_low']:.3f}, {roi_row['ci90_high']:.3f}] | "
-                f"{mroi_row['median']:.3f} [{mroi_row['ci90_low']:.3f}, {mroi_row['ci90_high']:.3f}] |"
+                f"{mroi_row['median']:.3f} [{mroi_row['ci90_low']:.3f}, {mroi_row['ci90_high']:.3f}] | "
+                f"{contribution_row['median']:.1%} [{contribution_row['ci90_low']:.1%}, {contribution_row['ci90_high']:.1%}] | "
+                f"{stable_row['probability_largest_incremental_revenue_contributor']:.1%} |"
             )
     lines.extend(
         [
@@ -1295,8 +1415,8 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
             "",
             "Rank 1 denotes the largest draw-level value. Tied values divide rank probability evenly across the tied positions, avoiding channel-order tie breaking. Full rank distributions are in the three rank-probability CSV exports.",
             "",
-            "| Constraint | Channel | P(rank 1: spend) | P(rank 1: ROI) | P(rank 1: grid mROI) |",
-            "|---:|---|---:|---:|---:|",
+            "| Constraint | Channel | P(rank 1: spend) | P(rank 1: ROI) | P(rank 1: grid mROI) | P(rank 1: incremental revenue contribution) |",
+            "|---:|---|---:|---:|---:|---:|",
         ]
     )
     rank_data = result["channel_rank_probabilities"]
@@ -1307,14 +1427,43 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
                 for row in rank_data[basis]
                 if row["scenario"] == _scenario_name
             }
-            for basis in ("optimized_spend", "optimized_roi", "grid_marginal_roi")
+            for basis in ("optimized_spend", "optimized_roi", "grid_marginal_roi", "incremental_revenue_contribution")
         }
         for channel in opt["channels"]:
             values = [rank_tables[basis][channel]["rank_1_probability"] for basis in rank_tables]
             lines.append(
                 f"| ±{summary['constraint_fraction']:.0%} | {channel} | "
-                f"{values[0]:.1%} | {values[1]:.1%} | {values[2]:.1%} |"
+                f"{values[0]:.1%} | {values[1]:.1%} | {values[2]:.1%} | {values[3]:.1%} |"
             )
+    lines.extend(
+        [
+            "",
+            "## Draw influence and objective concentration",
+            "",
+            "The influence screen keeps every saved draw in the posterior analysis. It reports the share of total draw objective contributed by the top 1% of draws, the mean change after removing only that upper tail, and a symmetric 1% trimmed mean as diagnostics of concentration. These calculations do not alter optimizer inputs or exclude any draws from the reported posterior distributions.",
+            "",
+            "| Constraint | Mean objective | Top 1% objective share | Top-tail share / equal-weight share | Mean change after top 1% removal | Chain mean objective range |",
+            "|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for _scenario_name, summary in result["draw_wise_optimization"].items():
+        influence = summary["objective_draw_influence"]
+        top_share = influence["top_tail_share_of_total_objective"]
+        top_multiple = influence["top_tail_share_multiple_of_equal_draw_weight"]
+        mean_shift = influence["relative_mean_change_without_top_tail"]
+        lines.append(
+            f"| ±{summary['constraint_fraction']:.0%} | {chr(36)}{influence['objective_mean']:,.0f} | "
+            f"{(f'{top_share:.1%}' if top_share is not None else '—')} | "
+            f"{(f'{top_multiple:.2f}×' if top_multiple is not None else '—')} | "
+            f"{(f'{mean_shift:+.2%}' if mean_shift is not None else '—')} | "
+            f"{chr(36)}{summary['chain_mean_objective_range']:,.0f} |"
+        )
+    lines.extend(
+        [
+            "",
+            "Channel contribution shares are draw-specific shares of the additive Meridian portfolio objective. They are model-conditional contribution ratios under the native grid's channel-additive objective, not interaction-aware causal attribution.",
+        ]
+    )
     lines.extend(
         [
             "",
@@ -1339,6 +1488,7 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
         [
             "",
             "The historical and archived point-estimate mixes are fixed-allocation evaluations, not optimization distributions. The equal-weight assumption is shown as not assessed when its channel spend falls outside native ±50% response-grid support.",
+            "The separate geographic sampler checkpoint (workflow 47314525104; artifact 15831890320) is not pooled into this posterior: its 32 training geographies use all 156 weeks and no temporal holdout is combined, so final-13-week KPI values have influenced those draws. Its model-conditional allocation would not be comparable to this primary 143-week training-only assessment.",
             "",
             "## Reconciliation to archived allocation exports",
             "",
