@@ -109,6 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     calibration.add_argument("--experiment-manifest", type=Path)
     calibration.add_argument("--mmm-posterior-draws", type=Path)
     calibration.add_argument("--mmm-metadata", type=Path)
+    calibration.add_argument("--registry", type=Path)
     calibration.add_argument("--output", type=Path, default=Path("artifacts/experiment-calibration-review"))
 
     register = subparsers.add_parser(
@@ -220,6 +221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.experiment_manifest,
             args.mmm_posterior_draws,
             args.mmm_metadata,
+            args.registry,
         )
         write_calibration_comparison(result, args.output)
         print(json.dumps(result, indent=2, default=str))
