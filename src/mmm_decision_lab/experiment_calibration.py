@@ -11,7 +11,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-
 ALIGNMENT_FIELDS = (
     "kpi_definition",
     "kpi_unit",
