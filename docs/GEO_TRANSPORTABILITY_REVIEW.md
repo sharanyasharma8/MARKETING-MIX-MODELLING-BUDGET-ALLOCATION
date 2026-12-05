@@ -40,7 +40,26 @@ No posterior predictive intervals are manufactured. The retained InferenceData h
 
 The CLI is `mmm-geo-review`. It is independently executable from retained evidence and the pinned public source panel; it does not install or invoke Meridian sampling. The dedicated [geographic transportability diagnostic workflow](../.github/workflows/geo-transportability-review.yml) retrieves the exact retained artifact, verifies data lineage, runs the 2,000-replicate geography-cluster bootstrap with seed 2026, and uploads the JSON, CSV and generated Markdown evidence.
 
-Detailed measured outputs are retained under `reports/geo_transportability/` and linked from `docs/GEO_VALIDATION.md` once the evidence workflow completes.
+## Measured error-attribution summary
+
+The retained export reproduced these held-out aggregate values: geo-week pooled R-squared **0.550751**, wMAPE **30.43%**, MAE **2,475,752**, RMSE **3,410,663**, and mean bias **+1,634,675 (+20.09%)**. National-weekly R-squared is **-2.661479**, wMAPE **20.46%**, MAE **13,317,259**, RMSE **15,814,785**, and mean bias **+13,077,399 (+20.09%)**.
+
+All eight held-out geographies are overpredicted and have negative within-geography R-squared. The top two geographies account for 46.6% of held-out squared error. The descriptive level-offset component is 23.0% of pooled mean squared error. Temporal tracking is weak: median within-geography actual/predicted temporal correlation is 0.219 and median predicted/actual temporal standard-deviation ratio is 0.378. Median geography-level KPI standard deviation is similar in held-out and training groups (ratio 0.96), so the evidence does not indicate a broad median KPI-volatility shift.
+
+The training-only population-rate comparator is stronger than Meridian on the held-out aggregates (MAE 2,261,559 and wMAPE 27.80%, versus 2,475,752 and 30.43%). This is a same-week cross-sectional benchmark, not a prior-week forecast. Its comparison is descriptive and is not a model-selection step.
+
+| Bootstrap metric | Original estimate | 2.5th percentile | 97.5th percentile |
+|---|---:|---:|---:|
+| Geo pooled R-squared | 0.5508 | 0.0306 | 0.7296 |
+| Geo wMAPE | 30.43% | 26.92% | 35.22% |
+| National weekly R-squared | -2.6615 | -2.6938 | -0.5876 |
+| National weekly wMAPE | 20.46% | 18.52% | 28.33% |
+| Geo MAE | 2,475,752 | 1,575,460 | 3,283,102 |
+| Geo RMSE | 3,410,663 | 2,370,412 | 4,157,767 |
+
+These percentile intervals resample the eight complete geography trajectories 2,000 times (seed 2026). They are descriptive cluster-sensitivity intervals only; with eight clusters they are unstable and do not provide posterior predictive uncertainty or general-market coverage guarantees.
+
+The JSON, all diagnostic CSVs, and generated Markdown report are retained in the [geographic transportability workflow run](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529021862) as its `geo-transportability-review` artifact. The workflow is re-run on each PR update and validates exact input lineage before emitting the artifact.
 
 ## Interpretation boundary
 
