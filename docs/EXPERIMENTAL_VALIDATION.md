@@ -108,19 +108,21 @@ mmm-lab experiment-design \
 
 ## 4. MDE and statistical power
 
-Power simulation uses only the pre-holdout training panel. KPI values are expressed as conversions per 1,000 residents. The historical geo-week rate matrix is residualized for geography and week means. Each Monte Carlo replicate samples a contiguous weekly block of those residuals. The same time block is used across geographies to preserve common calendar alignment, while each geography retains its own within-block time sequence. Treatment is assigned at geography level using the planned simple, blocked or matched-pair mechanism.
+Power simulation uses only the pre-holdout training panel. KPI values are expressed as conversions per 1,000 residents. The historical geo-week rate matrix is residualized for geography and week means. Each Monte Carlo replicate samples one contiguous block whose length is the baseline window plus the treatment window. The first part generates the replicate's baseline covariate, and the next part generates its post-period outcome. The same calendar block is used across geographies, preserving the baseline-to-post temporal link and common time alignment. Treatment is assigned at geography level using the planned simple, blocked or matched-pair mechanism.
 
-The simulated outcome adds an explicitly hypothetical treatment effect to the geography-level baseline. An ANCOVA statistic is calculated from one row per geography with an HC2 standard error. Geo-week rows are not treated as independent clusters.
+The simulated post-period outcome adds an explicitly hypothetical treatment effect to the geography-level baseline and sampled post residual. An ANCOVA statistic uses the replicate-specific baseline KPI and declared population covariate with an HC2 standard error. Geo-week rows are not treated as independent clusters.
 
 The output includes:
 - Power at each hypothetical effect size.
 - Power curves for 50/50, 60/40 and 70/30 treatment/control allocation where the selected randomization design supports them.
 - Monte Carlo standard errors for each estimated power.
-- MDEs at 80% and 90% target power where the tested grid reaches those levels.
-- An approximate required geography count for the largest requested hypothetical effect, using a non-central t approximation based on the historical geography-level variance.
-- Warnings when the required cluster count exceeds the available 40 geographies.
+- MDEs at 80% and 90% target power, interpolated between points on the monotone Monte Carlo power curve.
+- Null rejection rates and Monte Carlo uncertainty at zero assumed effect.
+- Approximate required geography counts for each interpolated MDE and allocation ratio, using a separate non-central t approximation that does not include ANCOVA covariate precision.
+- A separately labelled required-geography scenario for the largest hypothetical effect. It is not the sample-size estimate for the MDE.
+- Warnings when approximate cluster counts exceed the available 40 geographies.
 
-The moving-block simulation is the main power estimate. Required-geography results are labelled as an analytical approximation. Both depend on the simulated panel and chosen window lengths. They are not empirical results from an experiment and do not establish that a future test will have the reported power.
+The paired moving-block simulation is the main power estimate. MDE is linearly interpolated between points on the monotone Monte Carlo curve. Required-geography results are labelled separately as an analytical approximation. This calculation can differ from the ANCOVA simulation because it uses a simpler two-sample variance model without baseline covariates. Both depend on the simulated panel, chosen window lengths and hypothetical effects. They are not empirical results from an experiment and do not establish that a future test will have the reported power.
 
 Example:
 
