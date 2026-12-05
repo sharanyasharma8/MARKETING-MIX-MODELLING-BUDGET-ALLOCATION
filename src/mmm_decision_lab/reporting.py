@@ -476,8 +476,9 @@ def generate_stakeholder_report(
     )
     if gate_status == "FAIL":
         model_health_html += _notice(
-            "The strict posterior convergence gate FAILED. Native ModelReviewer health is a separate "
-            "summary and does not override this result. Posterior ROI/mROI and optimizer outputs are "
+            "The strict posterior convergence gate FAILED. Native health does not override the strict "
+            "posterior convergence gate; the ModelReviewer summary is shown separately. Posterior ROI/mROI "
+            "and optimizer outputs are "
             "retained for diagnostics and portfolio demonstration only, not as approved channel rankings "
             "or real-campaign budget recommendations.",
             "warning",
