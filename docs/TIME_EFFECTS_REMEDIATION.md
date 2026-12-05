@@ -78,3 +78,35 @@ The original national temporal holdout R-squared of approximately -4.875 and per
 The separate geographic holdout's negative R-squared across held-out geographies, weak channel exposure support, overlapping ROI/mROI intervals and absence of genuine experimental calibration remain separate limitations. No code-only change can create missing media variation or randomized lift-test evidence.
 
 The project continues to state `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. This optional alternative does not confer campaign-use approval.
+
+## Full standard-profile candidate result — 5 December 2026
+
+The predeclared training-only AKS candidate completed its standard-profile run in [workflow #47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481). The retained artifact is [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), archive SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It contains `meridian_model.binpb`, the per-parameter ArviZ export, posterior diagnostic JSON, run manifest and native health report. The fit was executed against candidate commit `4164295340a186fa0c4af6457ba5a28c00a9209d`; the later PR correction changes diagnostic classification/reporting only, not the fit, model specification or sampler settings.
+
+The run used Meridian 2.2.2, four chains, 1,000 adaptation steps, 500 burn-in draws, 1,000 retained draws per chain, 500 prior draws and seed 2026. The original 13-week holdout remains 2023-10-23 through 2024-01-15, with KPI excluded from the likelihood. Training-only AKS selected 62 knot locations through 2023-10-16. The run manifest records canonical input-panel SHA-256 `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`.
+
+### Prior-aware diagnostic correction
+
+Meridian 2.2.2 defines the default `slope_m` and `slope_om` priors as `Deterministic(1.0)`. The six corresponding scalar posterior entries are therefore not applicable to stochastic convergence assessment. This classification is based on the configured prior family, not inferred from zero empirical posterior standard deviation. The stochastic `tau_g[Geo10]` parameter has undefined R-hat and remains unassessed; it is not reclassified as deterministic.
+
+The saved per-parameter export was rechecked under the corrected PR #56 classification. The direct ArviZ values and summary cross-checks are unchanged; only the six deterministic rows are removed from stochastic diagnostic denominators.
+
+| Corrected diagnostic | Result |
+|---|---:|
+| Scalar parameters retained | 662 |
+| Deterministic-prior parameters, not applicable | 6 |
+| Stochastic parameters | 656 |
+| Stochastic R-hat assessed / unassessed | 655 / 1 |
+| Maximum / median rank-normalized R-hat | 1.071535 / 1.003661 |
+| R-hat above 1.01 / above 1.05 | 252 / 182 |
+| Bulk ESS minimum / median (656 stochastic parameters) | 57.95 / 1,668.65 |
+| Tail ESS minimum / median (656 stochastic parameters) | 93.34 / 1,918.24 |
+| Mean MCSE maximum / median | 0.04110 / 0.00742 |
+| MCSE / posterior SD maximum / median (655 defined ratios) | 0.12964 / 0.02412 |
+| Direct-ArviZ vs summary mismatches | 0 |
+| Divergent transitions | 94 / 4,000 (2.35%) |
+
+Divergences by chain are 28, 22, 18 and 26. The strict independent convergence gate remains **FAIL**: one stochastic R-hat remains unassessed, 252 stochastic parameters exceed 1.01, maximum R-hat is 1.071535, and 94 divergent transitions remain. Finite positive bulk/tail ESS and consistent summary exports do not offset those failures.
+
+Meridian's native health result is `Status.PASS` (score 99.711), but goodness-of-fit remains `REVIEW`; neither native health nor successful workflow completion overrides the independent convergence failure. This AKS candidate is not an accepted remediation and must not be described as converged or decision-grade. No additional fit was launched for the diagnostic correction.
+
