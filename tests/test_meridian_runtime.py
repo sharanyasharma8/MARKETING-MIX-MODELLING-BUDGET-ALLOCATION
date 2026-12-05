@@ -413,3 +413,34 @@ def test_training_only_aks_is_invariant_to_holdout_kpi_changes(panel) -> None:
     for training_dates in observed_training_dates:
         assert training_dates.max() == pd.Timestamp(training_end)
         assert not (training_dates > pd.Timestamp(training_end)).any()
+
+@pytest.mark.parametrize(
+    ("knots", "message"),
+    [
+        (np.asarray([], dtype=int), "empty knot selection"),
+        (np.asarray([1.0, 2.0]), "one-dimensional integer knot array"),
+        (np.asarray([1, 1], dtype=int), "duplicate knot locations"),
+        (np.asarray([-1, 2], dtype=int), "outside the pre-holdout training period"),
+        (np.asarray([19], dtype=int), "outside the pre-holdout training period"),
+        (np.asarray([[1, 2]], dtype=int), "one-dimensional integer knot array"),
+    ],
+)
+def test_training_only_aks_rejects_invalid_knot_outputs(panel, knots, message) -> None:
+    dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
+    training_end = dates[-14].date().isoformat()
+
+    class InvalidAKS:
+        def __init__(self, input_data) -> None:
+            self.input_data = input_data
+
+        def automatic_knot_selection(self):
+            return SimpleNamespace(knots=knots)
+
+    with pytest.raises(ValueError, match=message):
+        _select_training_only_knots(
+            panel,
+            training_end,
+            _FakeTrainingBuilderModule,
+            InvalidAKS,
+        )
+
