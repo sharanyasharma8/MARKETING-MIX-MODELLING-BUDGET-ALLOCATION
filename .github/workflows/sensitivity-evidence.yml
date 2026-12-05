@@ -2,8 +2,9 @@ name: MMM sensitivity and falsification evidence
 
 on:
   push:
-    # The expensive standard MCMC matrix has one authoritative execution lane.
-    # Workflow-definition changes are included for deliberate scheduling recovery.
+    # The expensive standard MCMC matrix runs only after an explicit code change
+    # to the analysis inputs below. Editing its workflow definition never starts
+    # a new matrix accidentally; deliberate runs use workflow_dispatch.
     branches:
       - main
     paths:
@@ -11,7 +12,6 @@ on:
       - "src/mmm_decision_lab/falsification.py"
       - "src/mmm_decision_lab/provenance.py"
       - "scripts/run_one_sensitivity_scenario.py"
-      - ".github/workflows/sensitivity-evidence.yml"
   workflow_dispatch:
 
 # Version 3 is the recovered shared lane after the stale Run #21 group and
@@ -41,7 +41,7 @@ jobs:
 
   sensitivity:
     needs: validate_ref
-    name: Standard sensitivity: ${{ matrix.scenario }}
+    name: Standard sensitivity - ${{ matrix.scenario }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     continue-on-error: true
