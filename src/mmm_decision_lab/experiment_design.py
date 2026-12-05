@@ -658,8 +658,32 @@ def simulate_geo_power(
         raise ValueError("simulations must be an integer of at least 50")
     if isinstance(alpha, bool) or not 0 < alpha < 1:
         raise ValueError("alpha must be between zero and one")
-    if not target_powers or any(not 0 < value < 1 for value in target_powers):
-        raise ValueError("target_powers must contain values between zero and one")
+    if (
+        not target_powers
+        or any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not np.isfinite(value)
+            or not 0 < value < 1
+            for value in target_powers
+        )
+    ):
+        raise ValueError("target_powers must contain finite values between zero and one")
+    if (
+        not allocation_ratios
+        or any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not np.isfinite(value)
+            or not 0 < value < 1
+            for value in allocation_ratios
+        )
+    ):
+        raise ValueError("allocation_ratios must contain finite values between zero and one")
+    if method == "matched_pair" and any(
+        not np.isclose(value, 0.5) for value in allocation_ratios
+    ):
+        raise ValueError("Matched-pair designs support only 50/50 allocation")
 
     holdout_weeks = int(design_manifest.get("holdout_weeks_excluded", 13))
     excluded_geographies = [
