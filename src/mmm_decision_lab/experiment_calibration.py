@@ -1,0 +1,215 @@
+"""Strict comparison of geo-experiment effects with aligned MMM posterior draws."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+
+ALIGNMENT_FIELDS = (
+    "kpi_definition",
+    "kpi_unit",
+    "population_definition",
+    "channel_group",
+    "treatment_start",
+    "treatment_end",
+    "post_period_start",
+    "post_period_end",
+    "exposure_definition",
+    "spend_definition",
+    "estimand",
+    "counterfactual_definition",
+)
+
+
+def _read_mapping(source: Mapping[str, Any] | str | Path) -> dict[str, Any]:
+    if isinstance(source, Mapping):
+        return dict(source)
+    payload = json.loads(Path(source).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Metadata source must contain a JSON object")
+    return payload
+
+
+def _draw_array(source: Any) -> np.ndarray:
+    if isinstance(source, pd.DataFrame):
+        if "posterior_effect" not in source:
+            raise ValueError("Posterior draw CSV must contain posterior_effect")
+        values = source["posterior_effect"].to_numpy(dtype=float)
+    elif isinstance(source, (str, Path)):
+        frame = pd.read_csv(source)
+        if "posterior_effect" not in frame:
+            raise ValueError("Posterior draw CSV must contain posterior_effect")
+        values = frame["posterior_effect"].to_numpy(dtype=float)
+    else:
+        values = np.asarray(source, dtype=float)
+    values = values.reshape(-1)
+    if len(values) < 100 or not np.isfinite(values).all():
+        raise ValueError("At least 100 finite posterior effect draws are required")
+    return values
+
+
+def _not_comparable(reasons: list[str]) -> dict[str, Any]:
+    return {
+        "status": "NOT_COMPARABLE",
+        "calibration_claimed": False,
+        "reasons": reasons,
+        "interpretation": (
+            "The available experimental and model evidence do not represent the same "
+            "estimand. No calibration comparison was calculated."
+        ),
+    }
+
+
+def compare_experiment_with_mmm_posterior(
+    experiment_result: Mapping[str, Any] | None,
+    experiment_manifest_source: Mapping[str, Any] | str | Path | None,
+    mmm_posterior_draws: Any | None,
+    mmm_metadata_source: Mapping[str, Any] | str | Path | None,
+) -> dict[str, Any]:
+    """Compare posterior draws for an experimental estimand with a genuine experiment.
+
+    Historical ROI summaries, channel means and generic predictive draws are not
+    substitutes for posterior draws of the exact experiment estimand.
+    """
+    if (
+        experiment_result is None
+        or experiment_manifest_source is None
+        or mmm_posterior_draws is None
+        or mmm_metadata_source is None
+    ):
+        return {
+            "status": "NOT_ASSESSED",
+            "calibration_claimed": False,
+            "message": "A genuine experiment and aligned MMM posterior draws were not supplied.",
+        }
+
+    experiment_manifest = _read_mapping(experiment_manifest_source)
+    mmm_metadata = _read_mapping(mmm_metadata_source)
+    if experiment_manifest.get("synthetic") is not False:
+        return _not_comparable(
+            ["Synthetic and design-only assignments cannot be used for calibration."]
+        )
+    if experiment_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
+        return _not_comparable(
+            ["A completed analysis of genuine randomized experiment observations is required."]
+        )
+    if experiment_result.get("synthetic") is not False:
+        return _not_comparable(["The experiment analysis is marked synthetic."])
+
+    posterior_kind = str(mmm_metadata.get("posterior_kind", "")).strip().lower()
+    if posterior_kind != "experimental_estimand_posterior":
+        return _not_comparable(
+            [
+                "The supplied posterior is not identified as draws for the experimental estimand. "
+                "Historical ROI, historical mROI and channel-summary exports are not comparable."
+            ]
+        )
+
+    reasons = []
+    for field in ALIGNMENT_FIELDS:
+        experiment_value = experiment_manifest.get(field)
+        mmm_value = mmm_metadata.get(field)
+        if field == "geographies":
+            experiment_value = sorted(str(value) for value in (experiment_value or []))
+            mmm_value = sorted(str(value) for value in (mmm_value or []))
+        if experiment_value != mmm_value:
+            reasons.append(
+                f"Alignment mismatch for {field}: experiment={experiment_value!r}, "
+                f"MMM posterior={mmm_value!r}."
+            )
+    if reasons:
+        return _not_comparable(reasons)
+
+    try:
+        draws = _draw_array(mmm_posterior_draws)
+    except (TypeError, ValueError) as exc:
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": [str(exc)],
+        }
+
+    primary = experiment_result.get("primary_effect")
+    if not isinstance(primary, Mapping):
+        return _not_comparable(["The experiment analysis does not contain a pre-specified primary effect."])
+    estimate = float(primary["estimate"])
+    exp_low = float(primary["ci_low"])
+    exp_high = float(primary["ci_high"])
+    posterior_low, posterior_median, posterior_high = np.quantile(
+        draws, [0.05, 0.50, 0.95]
+    )
+    posterior_mean = float(np.mean(draws))
+    difference = float(posterior_median - estimate)
+    relative_difference = (
+        float(difference / abs(estimate)) if not np.isclose(estimate, 0.0) else None
+    )
+    direction_probability = (
+        float(np.mean(draws > 0))
+        if estimate > 0
+        else float(np.mean(draws < 0))
+        if estimate < 0
+        else None
+    )
+    calibration_ratio = (
+        float(estimate / posterior_median)
+        if not np.isclose(posterior_median, 0.0)
+        else None
+    )
+    exp_point_in_interval = bool(posterior_low <= estimate <= posterior_high)
+    intervals_overlap = bool(
+        max(exp_low, posterior_low) <= min(exp_high, posterior_high)
+    )
+    status = "CALIBRATION_COMPLETE" if intervals_overlap else "CALIBRATION_FAILED"
+
+    return {
+        "status": status,
+        "calibration_claimed": False,
+        "comparison_complete": True,
+        "experiment_id": experiment_manifest.get("experiment_id"),
+        "estimand": experiment_manifest["estimand"],
+        "effect_scale": experiment_manifest["kpi_unit"],
+        "experimental_effect": estimate,
+        "experimental_95_percent_confidence_interval": [exp_low, exp_high],
+        "mmm_posterior_mean": posterior_mean,
+        "mmm_posterior_median": float(posterior_median),
+        "mmm_90_percent_credible_interval": [
+            float(posterior_low),
+            float(posterior_high),
+        ],
+        "difference_mmm_median_minus_experiment": difference,
+        "relative_difference_vs_experiment": relative_difference,
+        "experimental_estimate_inside_mmm_credible_interval": exp_point_in_interval,
+        "experimental_and_mmm_intervals_overlap": intervals_overlap,
+        "posterior_probability_of_experimental_effect_direction": direction_probability,
+        "calibration_ratio_experiment_over_mmm_median": calibration_ratio,
+        "posterior_draw_count": int(len(draws)),
+        "alignment": {field: experiment_manifest[field] for field in ALIGNMENT_FIELDS},
+        "interpretation": (
+            "CALIBRATION_COMPLETE means the aligned comparison was computed. It does not "
+            "mean the model has been validated or approved. CALIBRATION_FAILED means the "
+            "experimental confidence interval and MMM credible interval do not overlap; "
+            "the underlying study design and posterior estimand still require independent review."
+            if status == "CALIBRATION_FAILED"
+            else
+            "The intervals overlap for this aligned comparison. One experiment is not proof "
+            "of general calibration across channels, geographies or time periods."
+        ),
+    }
+
+
+def write_calibration_comparison(
+    result: dict[str, Any],
+    output_dir: str | Path,
+) -> Path:
+    """Write a machine-readable experiment-to-MMM comparison."""
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    path = output / "mmm_experiment_comparison.json"
+    path.write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
+    return path
