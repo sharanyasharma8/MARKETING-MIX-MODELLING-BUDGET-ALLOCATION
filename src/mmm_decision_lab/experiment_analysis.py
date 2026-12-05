@@ -110,9 +110,11 @@ def _read_observations(source: pd.DataFrame | str | Path | None) -> pd.DataFrame
 
 
 def _date(value: Any, name: str) -> pd.Timestamp:
-    result = pd.to_datetime(value, errors="coerce")
+    if not isinstance(value, str) or re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) is None:
+        raise ValueError(f"{name} must use the ISO YYYY-MM-DD format")
+    result = pd.to_datetime(value, format="%Y-%m-%d", errors="coerce")
     if pd.isna(result):
-        raise ValueError(f"{name} must be a valid ISO date")
+        raise ValueError(f"{name} must be a valid ISO calendar date")
     return pd.Timestamp(result).normalize()
 
 
