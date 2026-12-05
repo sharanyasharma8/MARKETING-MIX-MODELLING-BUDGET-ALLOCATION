@@ -15,11 +15,26 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-DEFAULT_WORKFLOW_RUN_ID = 47153434057
-DEFAULT_ARTIFACT_ID = 15753848694
-DEFAULT_MODEL_COMMIT = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
-DEFAULT_RUN_HEAD_SHA = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
-DEFAULT_ARTIFACT_SHA256 = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+DEFAULT_WORKFLOW_RUN_ID = 47525444481
+DEFAULT_ARTIFACT_ID = 15935818860
+DEFAULT_MODEL_COMMIT = "4164295340a186fa0c4af6457ba5a28c00a9209d"
+DEFAULT_RUN_HEAD_SHA = "f1223c5f1e8fcabb76fb35ee86c92918c8556c49"
+DEFAULT_ARTIFACT_SHA256 = "7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316"
+DEFAULT_ARTIFACT_NAME_PREFIX = "meridian-standard-train-only-aks-"
+PINNED_CANDIDATE = {
+    "workflow_run_id": DEFAULT_WORKFLOW_RUN_ID,
+    "workflow_run_attempt": 1,
+    "candidate_repository": "sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION",
+    "candidate_branch": "priority1/aks-posterior-diagnostics",
+    "candidate_commit": DEFAULT_MODEL_COMMIT,
+    "pull_request": 56,
+    "profile": "standard",
+    "time_effects": "training-only-aks",
+    "meridian_version": "2.2.2",
+    "seed": 2026,
+    "holdout_weeks": 13,
+    "workflow_sha": DEFAULT_RUN_HEAD_SHA,
+}
 
 
 PRIMARY_MANIFEST_EXPECTATIONS = {
@@ -346,14 +361,47 @@ def _baseline_revenue_evidence(
 
 
 def _posterior_risk_register(
-    posterior: pd.DataFrame, diagnostics: dict[str, Any], manifest: dict[str, Any]
+    posterior: pd.DataFrame,
+    diagnostics: dict[str, Any],
+    manifest: dict[str, Any],
+    parameter_diagnostics: pd.DataFrame | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Build a risk register using the serialized ModelSpec's prior classification."""
     required = {"parameter", "mean", "sd", "mcse_mean", "mcse_sd", "ess_bulk", "ess_tail", "r_hat"}
     if not required.issubset(posterior.columns):
         raise ValueError(f"posterior_summary.csv is missing columns: {sorted(required - set(posterior.columns))}")
-    rows: list[dict[str, Any]] = []
-    work = posterior.copy()
+    if parameter_diagnostics is not None:
+        diagnostic_required = {"parameter", "deterministic_prior"}
+        if not diagnostic_required.issubset(parameter_diagnostics.columns):
+            raise ValueError(
+                "rhat_by_parameter.csv is missing prior-aware fields: "
+                f"{sorted(diagnostic_required - set(parameter_diagnostics.columns))}"
+            )
+        if parameter_diagnostics["parameter"].duplicated().any():
+            raise ValueError("rhat_by_parameter.csv contains duplicate parameter names.")
+        prior_flags = parameter_diagnostics[["parameter", "deterministic_prior"]].copy()
+        work = posterior.merge(prior_flags, on="parameter", how="left", validate="one_to_one")
+        if work["deterministic_prior"].isna().any():
+            missing = work.loc[work["deterministic_prior"].isna(), "parameter"].astype(str).tolist()
+            raise ValueError(f"Prior classification is missing for posterior parameters: {missing[:10]}")
+        work["deterministic_prior"] = work["deterministic_prior"].astype(bool)
+    elif "deterministic_prior" in posterior.columns:
+        work = posterior.copy()
+        work["deterministic_prior"] = work["deterministic_prior"].astype(bool)
+    else:
+        # Backwards-compatible synthetic review fixtures do not carry a ModelSpec.
+        # The production AKS workflow always supplies the prior-aware diagnostics CSV.
+        work = posterior.copy()
+        work["deterministic_prior"] = False
     work["family"] = work.parameter.astype(str).str.split("[").str[0]
+    deterministic_mask = work["deterministic_prior"]
+    stochastic = work.loc[~deterministic_mask].copy()
+
+    rows: list[dict[str, Any]] = []
+    chains = int(diagnostics.get("chains", manifest.get("meridian", {}).get("chains", 0)))
+    draws = int(diagnostics.get("kept_draws_per_chain", manifest.get("meridian", {}).get("kept_draws_per_chain", 0)))
+    total_draws = chains * draws
+
     for item in work.to_dict(orient="records"):
         sd = float(item["sd"]) if pd.notna(item["sd"]) else float("nan")
         rhat = float(item["r_hat"]) if pd.notna(item["r_hat"]) else float("nan")
@@ -361,15 +409,27 @@ def _posterior_risk_register(
         tail = float(item["ess_tail"]) if pd.notna(item["ess_tail"]) else float("nan")
         mcse_mean = float(item["mcse_mean"]) if pd.notna(item["mcse_mean"]) else float("nan")
         mcse_to_sd = mcse_mean / sd if math.isfinite(sd) and sd > 0 and math.isfinite(mcse_mean) else float("nan")
-        if not math.isfinite(rhat):
-            severity = "NOT_ASSESSED" if math.isfinite(sd) and sd == 0 and bulk >= 0.95 * diagnostics[
-                "chains"
-            ] * diagnostics["kept_draws_per_chain"] else "BLOCKED"
+        if item["deterministic_prior"]:
+            severity = "NOT_APPLICABLE"
             reason = (
-                "R-hat is undefined for a zero-variance posterior; the full effective draw count is retained. "
-                "This is not evidence of poor mixing, but this scalar cannot be assessed with R-hat."
-                if severity == "NOT_ASSESSED"
-                else "R-hat is undefined despite non-constant posterior variation or incomplete effective draws."
+                "The saved Meridian ModelSpec marks this prior family deterministic. "
+                "R-hat, ESS and MCSE are not applicable; this scalar is excluded from "
+                "stochastic convergence counts."
+            )
+        elif not math.isfinite(rhat):
+            full_draw_count = (
+                math.isfinite(sd)
+                and sd == 0
+                and math.isfinite(bulk)
+                and bulk >= 0.95 * total_draws
+            )
+            severity = "NOT_ASSESSED" if full_draw_count else "BLOCKED"
+            reason = (
+                "R-hat is undefined for a stochastic-prior scalar despite zero posterior "
+                "variation and a full effective draw count. This remains unassessed and "
+                "is not a convergence pass."
+                if full_draw_count
+                else "R-hat is undefined for a stochastic-prior scalar without a full effective draw count."
             )
         elif rhat >= 1.05 or (math.isfinite(bulk) and bulk < 50) or (math.isfinite(tail) and tail < 50):
             severity = "BLOCKED"
@@ -388,6 +448,7 @@ def _posterior_risk_register(
                 "parameter": item["parameter"],
                 "family": item["family"],
                 "risk_type": "posterior_parameter_diagnostic",
+                "deterministic_prior": bool(item["deterministic_prior"]),
                 "severity": severity,
                 "r_hat": rhat,
                 "ess_bulk": bulk,
@@ -400,11 +461,8 @@ def _posterior_risk_register(
             }
         )
 
-    chains = int(diagnostics.get("chains", manifest.get("meridian", {}).get("chains", 0)))
-    draws = int(diagnostics.get("kept_draws_per_chain", manifest.get("meridian", {}).get("kept_draws_per_chain", 0)))
-    divergence_count = int(diagnostics.get("divergence_count", 0))
-    total_draws = chains * draws
-    divergence_rate = divergence_count / total_draws if total_draws else float("nan")
+    divergences = int(diagnostics.get("divergence_count", 0))
+    divergence_rate = divergences / total_draws if total_draws else float("nan")
     divergence_severity = "BLOCKED" if divergence_rate >= 0.05 else "WARNING" if divergence_rate > 0.01 else "PASS"
     rows.append(
         {
@@ -412,6 +470,7 @@ def _posterior_risk_register(
             "parameter": "__sampler__",
             "family": "sampler",
             "risk_type": "divergent_transitions",
+            "deterministic_prior": False,
             "severity": divergence_severity,
             "r_hat": np.nan,
             "ess_bulk": np.nan,
@@ -421,52 +480,78 @@ def _posterior_risk_register(
             "posterior_sd": np.nan,
             "mcse_mean_to_posterior_sd": np.nan,
             "explanation": (
-                f"{divergence_count} divergent transitions among {total_draws} retained draws "
+                f"{divergences} divergent transitions among {total_draws} retained draws "
                 f"({divergence_rate:.2%}); rate above the 1% review threshold."
                 if divergence_severity == "WARNING"
                 else f"Divergence rate {divergence_rate:.2%} meets the {divergence_severity} threshold."
             ),
         }
     )
-    risk = pd.DataFrame(rows)
-    finite_rhat = work.r_hat.dropna()
+
+    finite_rhat = pd.to_numeric(stochastic["r_hat"], errors="coerce").dropna()
+    bulk_values = pd.to_numeric(stochastic["ess_bulk"], errors="coerce")
+    tail_values = pd.to_numeric(stochastic["ess_tail"], errors="coerce")
+    mcse_values = pd.to_numeric(stochastic["mcse_mean"], errors="coerce")
+    sd_values = pd.to_numeric(stochastic["sd"], errors="coerce")
+    mcse_ratio = mcse_values / sd_values.replace(0, np.nan)
     family_rows = []
-    for family, family_data in work.groupby("family", sort=True):
-        family_rhat = family_data.r_hat.dropna()
+    for family, family_data in stochastic.groupby("family", sort=True):
+        family_rhat = pd.to_numeric(family_data.r_hat, errors="coerce").dropna()
+        family_bulk = pd.to_numeric(family_data.ess_bulk, errors="coerce").dropna()
+        family_tail = pd.to_numeric(family_data.ess_tail, errors="coerce").dropna()
         family_rows.append(
             {
                 "family": family,
                 "parameter_count": int(len(family_data)),
-                "r_hat_gt_1_01_count": int((family_data.r_hat > 1.01).sum()),
-                "r_hat_ge_1_05_count": int((family_data.r_hat >= 1.05).sum()),
+                "r_hat_gt_1_01_count": int((family_rhat > 1.01).sum()),
+                "r_hat_ge_1_05_count": int((family_rhat >= 1.05).sum()),
                 "r_hat_max": float(family_rhat.max()) if not family_rhat.empty else None,
-                "ess_bulk_lt_100_count": int((family_data.ess_bulk < 100).sum()),
-                "ess_bulk_lt_400_count": int((family_data.ess_bulk < 400).sum()),
-                "ess_bulk_min": float(family_data.ess_bulk.min()),
-                "ess_bulk_median": float(family_data.ess_bulk.median()),
-                "ess_tail_min": float(family_data.ess_tail.min()),
+                "ess_bulk_lt_100_count": int((family_bulk < 100).sum()),
+                "ess_bulk_lt_400_count": int((family_bulk < 400).sum()),
+                "ess_bulk_min": float(family_bulk.min()) if not family_bulk.empty else None,
+                "ess_bulk_median": float(family_bulk.median()) if not family_bulk.empty else None,
+                "ess_tail_min": float(family_tail.min()) if not family_tail.empty else None,
             }
         )
+
+    undefined_parameters = stochastic.loc[
+        pd.to_numeric(stochastic["r_hat"], errors="coerce").isna(), "parameter"
+    ].astype(str).tolist()
+    defined_bulk = bulk_values.dropna()
+    defined_tail = tail_values.dropna()
+    defined_mcse = mcse_values.dropna()
+    defined_mcse_ratio = mcse_ratio.dropna()
+    deterministic_names = work.loc[deterministic_mask, "parameter"].astype(str).tolist()
     summary = {
         "parameter_count": int(len(work)),
+        "stochastic_parameter_count": int(len(stochastic)),
+        "deterministic_prior_parameter_count": int(deterministic_mask.sum()),
+        "deterministic_prior_parameters": deterministic_names,
         "parameter_family_summary": family_rows,
-        "defined_r_hat_count": int(work.r_hat.notna().sum()),
-        "undefined_r_hat_count": int(work.r_hat.isna().sum()),
-        "r_hat_gt_1_01_count": int((work.r_hat > 1.01).sum()),
-        "r_hat_ge_1_05_count": int((work.r_hat >= 1.05).sum()),
-        "max_defined_r_hat": float(finite_rhat.max()) if not finite_rhat.empty else float("nan"),
-        "median_defined_r_hat": float(finite_rhat.median()) if not finite_rhat.empty else float("nan"),
-        "ess_bulk_lt_100_count": int((work.ess_bulk < 100).sum()),
-        "ess_bulk_lt_400_count": int((work.ess_bulk < 400).sum()),
-        "ess_tail_lt_400_count": int((work.ess_tail < 400).sum()),
-        "min_ess_bulk": float(work.ess_bulk.min()),
-        "median_ess_bulk": float(work.ess_bulk.median()),
-        "min_ess_tail": float(work.ess_tail.min()),
-        "max_mcse_mean": float(work.mcse_mean.max()),
-        "max_mcse_mean_to_posterior_sd": float((work.mcse_mean / work.sd.replace(0, np.nan)).max()),
-        "divergence_count": divergence_count,
+        "defined_r_hat_count": int(len(finite_rhat)),
+        "undefined_r_hat_count": int(len(undefined_parameters)),
+        "undefined_r_hat_parameters": undefined_parameters,
+        "r_hat_gt_1_01_count": int((finite_rhat > 1.01).sum()),
+        "r_hat_ge_1_05_count": int((finite_rhat >= 1.05).sum()),
+        "max_defined_r_hat": float(finite_rhat.max()) if not finite_rhat.empty else None,
+        "median_defined_r_hat": float(finite_rhat.median()) if not finite_rhat.empty else None,
+        "ess_bulk_lt_100_count": int((defined_bulk < 100).sum()),
+        "ess_bulk_lt_400_count": int((defined_bulk < 400).sum()),
+        "ess_tail_lt_400_count": int((defined_tail < 400).sum()),
+        "min_ess_bulk": float(defined_bulk.min()) if not defined_bulk.empty else None,
+        "median_ess_bulk": float(defined_bulk.median()) if not defined_bulk.empty else None,
+        "min_ess_tail": float(defined_tail.min()) if not defined_tail.empty else None,
+        "max_mcse_mean": float(defined_mcse.max()) if not defined_mcse.empty else None,
+        "max_mcse_mean_to_posterior_sd": (
+            float(defined_mcse_ratio.max()) if not defined_mcse_ratio.empty else None
+        ),
+        "median_mcse_mean_to_posterior_sd": (
+            float(defined_mcse_ratio.median()) if not defined_mcse_ratio.empty else None
+        ),
+        "divergence_count": divergences,
         "total_retained_draws": total_draws,
         "divergence_rate": divergence_rate,
+        "divergences_by_chain": diagnostics.get("divergences_by_chain"),
         "divergence_severity": divergence_severity,
         "thresholds": {
             "r_hat_warning": "> 1.01",
@@ -478,7 +563,7 @@ def _posterior_risk_register(
             "divergence_blocked": ">= 5%",
         },
     }
-    return risk, summary
+    return pd.DataFrame(rows), summary
 
 
 def _channel_uncertainty(artifact_dir: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -567,6 +652,18 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
     o = p.get("ols_national_test")
     d = review["posterior_review"]
     c = review["channel_review"]
+    weakest_families = sorted(
+        d.get("parameter_family_summary", []),
+        key=lambda item: (
+            item.get("ess_bulk_min") if item.get("ess_bulk_min") is not None else float("inf"),
+            item.get("r_hat_max") if item.get("r_hat_max") is not None else float("inf"),
+        ),
+    )[:3]
+    weakest_family_text = ", ".join(
+        f"{item['family']} (min bulk ESS {item['ess_bulk_min']:.1f})"
+        for item in weakest_families
+    ) or "not assessed"
+    undefined_parameter_text = ", ".join(d.get("undefined_r_hat_parameters", [])) or "none"
     lines = [
         "# Independent Bayesian model and predictive adequacy review",
         "",
@@ -627,13 +724,14 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
             "## Posterior and sampler diagnostics",
             "",
             f"The native Meridian health card reports `{review['native_health']['overall_status']}` with health score {review['native_health']['health_score']:.2f}; its convergence explanation explicitly uses R-hat < 1.2. This permissive native criterion is not equivalent to a stricter R-hat target of 1.01.",
-            f"- {d['r_hat_gt_1_01_count']}/{d['defined_r_hat_count']} defined scalar R-hat values exceed 1.01; {d['r_hat_ge_1_05_count']} are at or above 1.05; maximum {d['max_defined_r_hat']:.2f}.",
-            f"- {d['undefined_r_hat_count']} R-hat values are undefined. They have zero posterior SD and full effective draw counts; treat them as mathematically undefined for constant parameters, not as convergence passes.",
-            f"- Bulk ESS: {d['ess_bulk_lt_100_count']} parameters below 100 and {d['ess_bulk_lt_400_count']} below 400; minimum {d['min_ess_bulk']:.0f}. Tail ESS minimum {d['min_ess_tail']:.0f}.",
-            f"- MCSE(mean)/posterior SD maximum: {d['max_mcse_mean_to_posterior_sd']:.3f}.",
-            f"- Divergent transitions: {d['divergence_count']}/{d['total_retained_draws']} ({d['divergence_rate']:.2%}).",
+            f"- Deterministic-prior scalars marked not applicable: {d['deterministic_prior_parameter_count']} of {d['parameter_count']}; stochastic scalars: {d['stochastic_parameter_count']}.",
+            f"- {d['r_hat_gt_1_01_count']}/{d['defined_r_hat_count']} assessed stochastic R-hat values exceed 1.01; {d['r_hat_ge_1_05_count']} are at or above 1.05; maximum {d['max_defined_r_hat']:.6f}.",
+            f"- {d['undefined_r_hat_count']} stochastic R-hat values remain unassessed ({undefined_parameter_text}); undefined values are not treated as convergence passes.",
+            f"- Bulk ESS: {d['ess_bulk_lt_100_count']} stochastic parameters below 100 and {d['ess_bulk_lt_400_count']} below 400; minimum {d['min_ess_bulk']:.2f}. Tail ESS minimum {d['min_ess_tail']:.2f}.",
+            f"- MCSE(mean)/posterior SD maximum: {d['max_mcse_mean_to_posterior_sd']:.5f}.",
+            f"- Divergent transitions: {d['divergence_count']}/{d['total_retained_draws']} ({d['divergence_rate']:.2%}); chain counts: {d.get('divergences_by_chain')}.",
             "",
-            "The R-hat and ESS weakness is concentrated in `knot_values` and `mu_t`: both have 143/156 values above R-hat 1.01, median bulk ESS 74 and minimum 66. This implicates time-trend/changepoint structure more than the channel/media coefficient families, whose bulk ESS values are substantially higher. `gamma_c` and `tau_g` also have some bulk ESS below 400. The 62 divergences are an independent sampler-risk signal. Native PASS does not erase these stricter concerns.",
+            f"The lowest stochastic-family bulk ESS summaries are: {weakest_family_text}. This family-level view is descriptive and does not replace the scalar convergence gate. Deterministic-prior values are excluded from stochastic diagnostics; {d['undefined_r_hat_count']} stochastic R-hat value(s) remain unassessed. The strict convergence gate remains failed where any stochastic R-hat is undefined, exceeds 1.01, or divergent transitions are present. Native PASS does not erase these stricter concerns.",
             "",
             "## Channel uncertainty and interpretation",
             "",
@@ -714,6 +812,35 @@ def run_review(
         raise ValueError(f"Artifact is missing required review inputs: {missing}")
 
     manifest = _read_json(source / "run_manifest.json")
+    candidate_source_path = source / "candidate_source.json"
+    candidate_source = (
+        _read_json(candidate_source_path) if candidate_source_path.is_file() else {}
+    )
+    candidate_mismatches = {
+        key: {"expected": expected, "actual": candidate_source.get(key)}
+        for key, expected in PINNED_CANDIDATE.items()
+        if candidate_source.get(key) != expected
+    }
+    if candidate_source.get("workflow_ref") != "refs/heads/main":
+        candidate_mismatches["workflow_ref"] = {
+            "expected": "refs/heads/main",
+            "actual": candidate_source.get("workflow_ref"),
+        }
+    if original_model_commit != candidate_source.get("candidate_commit"):
+        candidate_mismatches["supplied_model_commit"] = {
+            "expected": candidate_source.get("candidate_commit"),
+            "actual": original_model_commit,
+        }
+    if workflow_head_sha != candidate_source.get("workflow_sha"):
+        candidate_mismatches["supplied_workflow_head_sha"] = {
+            "expected": candidate_source.get("workflow_sha"),
+            "actual": workflow_head_sha,
+        }
+    if workflow_run_id != candidate_source.get("workflow_run_id"):
+        candidate_mismatches["supplied_workflow_run_id"] = {
+            "expected": candidate_source.get("workflow_run_id"),
+            "actual": workflow_run_id,
+        }
     health = _read_json(source / "model_health.json")
     diagnostics = _read_json(source / "posterior_diagnostics.json")
     accuracy = _load_accuracy_exports(source)
@@ -805,7 +932,10 @@ def run_review(
 
     posterior = pd.read_csv(source / "posterior_summary.csv")
     _validate_posterior_exports(source, posterior, diagnostics)
-    risk_register, posterior_summary = _posterior_risk_register(posterior, diagnostics, manifest)
+    parameter_diagnostics = pd.read_csv(source / "rhat_by_parameter.csv")
+    risk_register, posterior_summary = _posterior_risk_register(
+        posterior, diagnostics, manifest, parameter_diagnostics
+    )
     risk_register.to_csv(target / "posterior_risk_register.csv", index=False, float_format="%.10g")
     channels, channel_summary = _channel_uncertainty(source)
 
@@ -877,6 +1007,8 @@ def run_review(
         and original_model_commit == DEFAULT_MODEL_COMMIT
         and workflow_head_sha == DEFAULT_RUN_HEAD_SHA
         and artifact_sha256 == DEFAULT_ARTIFACT_SHA256
+        and candidate_source.get("candidate_commit") == DEFAULT_MODEL_COMMIT
+        and candidate_source.get("workflow_sha") == DEFAULT_RUN_HEAD_SHA
         and not manifest_mismatches
     )
     artifact_association_status = "PASS" if artifact_association_matches else "WARNING"
@@ -905,28 +1037,38 @@ def run_review(
             ),
 
             "artifact_id": artifact_id,
-            "artifact_name": f"meridian-model-{workflow_run_id}",
+            "artifact_name": (
+                f"{DEFAULT_ARTIFACT_NAME_PREFIX}{workflow_run_id}-attempt-{candidate_source['workflow_run_attempt']}"
+                if candidate_source.get("workflow_run_attempt") is not None
+                else None
+            ),
             "downloaded_archive_sha256": artifact_sha256,
             "run_artifact_listing_run_id": DEFAULT_WORKFLOW_RUN_ID,
             "run_artifact_listing_id": DEFAULT_ARTIFACT_ID,
-            "run_artifact_listing_sha256": DEFAULT_ARTIFACT_SHA256,
+            "run_artifact_listing_sha256": f"sha256:{DEFAULT_ARTIFACT_SHA256}",
             "artifact_run_association_status": artifact_association_status,
             "artifact_run_association_note": (
-                f"GitHub's run-scoped artifact listing confirms artifact {DEFAULT_ARTIFACT_ID} "
-                f"({DEFAULT_ARTIFACT_SHA256}) under workflow run {DEFAULT_WORKFLOW_RUN_ID}; "
-                "the supplied run/artifact/commit/checksum tuple and embedded model manifest "
-                "match the canonical standard-run reference."
+                f"GitHub's run-scoped artifact listing confirms standard AKS artifact {DEFAULT_ARTIFACT_ID} "
+                f"(sha256:{DEFAULT_ARTIFACT_SHA256}) under workflow run {DEFAULT_WORKFLOW_RUN_ID}. "
+                f"The artifact embeds candidate commit {DEFAULT_MODEL_COMMIT} (PR #56), workflow head "
+                f"{DEFAULT_RUN_HEAD_SHA}, standard Meridian 2.2.2 settings, and training-only AKS provenance."
                 if artifact_association_matches
                 else (
-                    f"The supplied run/artifact/commit/checksum identity or embedded standard-run "
-                    f"manifest does not match the verified reference ({DEFAULT_WORKFLOW_RUN_ID}, "
+                    f"The supplied run/artifact/commit/checksum identity or embedded AKS candidate "
+                    f"metadata does not match the verified reference ({DEFAULT_WORKFLOW_RUN_ID}, "
                     f"{DEFAULT_ARTIFACT_ID}, {DEFAULT_MODEL_COMMIT}, {DEFAULT_ARTIFACT_SHA256}). "
-                    f"Manifest fields that differ: {manifest_mismatches}. Treat this association as unverified."
+                    f"Candidate mismatches: {candidate_mismatches}. Manifest fields that differ: "
+                    f"{manifest_mismatches}. Treat this association as unverified."
                 )
             ),
             "manifest_identity_mismatches": manifest_mismatches,
             "original_model_commit": original_model_commit,
             "workflow_head_sha": workflow_head_sha,
+            "candidate_repository": candidate_source.get("candidate_repository"),
+            "candidate_branch": candidate_source.get("candidate_branch"),
+            "candidate_pull_request": candidate_source.get("pull_request"),
+            "candidate_workflow_attempt": candidate_source.get("workflow_run_attempt"),
+            "candidate_time_effects": candidate_source.get("time_effects"),
             "dataset_url": manifest.get("dataset_url"),
             "dataset_source_commit": manifest.get("dataset_source_commit"),
             "dataset_git_blob_sha1": manifest.get("dataset_git_blob_sha1"),
@@ -975,7 +1117,8 @@ def run_review(
     review["metric_reconciliation"] = meridian_accuracy
     review["posterior_review"]["native_health_status"] = health.get("overall_status")
     review["posterior_review"]["native_convergence_explanation"] = (
-        "The model has likely converged, as all parameters have R-hat values < 1.2."
+        "The native Meridian health card uses a permissive R-hat criterion below 1.2; "
+        "it does not establish the stricter independent R-hat <= 1.01 convergence gate."
     )
 
     json_text = json.dumps(_serializable(review), indent=2, sort_keys=True, allow_nan=False) + "\n"

@@ -243,6 +243,7 @@ def generate_stakeholder_report(
     target.parent.mkdir(parents=True, exist_ok=True)
 
     manifest = _read_json(root / "run_manifest.json")
+    candidate_source = _read_json(root / "candidate_source.json")
     profile = _read_json(root / "data_profile.json")
     quality = _read_json(root / "data_quality.json")
     baseline = _read_json(root / "baseline_metrics.json")
@@ -293,6 +294,11 @@ def generate_stakeholder_report(
         _cards(
             [
                 ("Integrated review", disposition, "Derived from recorded review stages"),
+                (
+                    "Portfolio/software status",
+                    "COMPLETE (release candidate; not yet tagged)",
+                    "Engineering and reproducibility completion is separate from campaign-use approval; final PR integration and release tagging remain pending",
+                ),
                 ("Technical readiness", governance_readiness, "Evidence review, not use approval"),
                 ("Decision-use status", decision_use, "Real campaign decisions remain unapproved"),
                 ("Evidence stages", len(stage_values), "Recorded stages in review_pipeline.json"),
@@ -314,6 +320,15 @@ def generate_stakeholder_report(
         ("Observation start", profile.get("start_date")),
         ("Observation end", profile.get("end_date")),
     ]
+    primary_model_run_id = candidate_source.get(
+        "workflow_run_id", manifest.get("workflow_run_id")
+    )
+    primary_model_provenance = model_diagnostics.get("provenance", {})
+    primary_model_provenance = (
+        primary_model_provenance
+        if isinstance(primary_model_provenance, dict)
+        else {}
+    )
     provenance_rows = {
         "Dataset URL": manifest.get("dataset_url"),
         "Source commit": manifest.get("dataset_source_commit"),
@@ -323,7 +338,15 @@ def generate_stakeholder_report(
             sensitivity.get("canonical_panel_sha256", sensitivity.get("panel_sha256")),
         ),
         "Panel fingerprint status": panel_stage.get("status", "NOT_ASSESSED"),
-        "Primary model workflow run ID": manifest.get("workflow_run_id"),
+        "Primary model workflow run ID": (
+            str(primary_model_run_id) if primary_model_run_id is not None else None
+        ),
+        "Primary model artifact ID": (
+            str(primary_model_provenance.get("artifact_id"))
+            if primary_model_provenance.get("artifact_id") is not None
+            else None
+        ),
+        "Primary model artifact SHA-256": primary_model_provenance.get("downloaded_archive_sha256"),
         "Package version": manifest.get("package_version"),
     }
     dataset_html = (
@@ -442,6 +465,47 @@ def generate_stakeholder_report(
         model_health_html += "<h3>Native model-health checks</h3>" + _dict_table(health_checks)
     if rhat_unavailable:
         model_health_html += "<h3>Unavailable R-hat evidence</h3>" + _dict_table(rhat_unavailable)
+    parameter_headers, parameter_rows, _ = _read_csv(
+        root / "rhat_by_parameter.csv", limit=2000
+    )
+    if "parameter" in parameter_headers and "rhat_status" in parameter_headers:
+        parameter_index = parameter_headers.index("parameter")
+        status_index = parameter_headers.index("rhat_status")
+        deterministic_parameters = [
+            row[parameter_index]
+            for row in parameter_rows
+            if len(row) > max(parameter_index, status_index)
+            and row[status_index] == "not_applicable_deterministic_prior"
+        ]
+        unassessed_parameters = [
+            row[parameter_index]
+            for row in parameter_rows
+            if len(row) > max(parameter_index, status_index)
+            and row[status_index] == "undefined"
+        ]
+        prior_aware_message = (
+            "Prior-aware R-hat classification: "
+            + f"{len(deterministic_parameters)} deterministic-prior scalar parameters are "
+            + "NOT_APPLICABLE, not stochastic convergence failures. "
+        )
+        if unassessed_parameters:
+            prior_aware_message += (
+                "Unassessed stochastic parameter(s): "
+                + ", ".join(unassessed_parameters)
+                + ". These remain convergence-gate failures."
+            )
+        else:
+            prior_aware_message += "No unassessed stochastic R-hat parameters are recorded."
+        model_health_html += _notice(
+            prior_aware_message,
+            "warning" if unassessed_parameters else "note",
+        )
+    else:
+        model_health_html += _notice(
+            "Prior-aware per-parameter R-hat classification is NOT_ASSESSED because the "
+            "parameter-level diagnostic export or its status columns are unavailable.",
+            "warning",
+        )
     model_health_html += _load_table(root, "rhat_by_parameter.csv", "R-hat by parameter")
     model_health_html += _load_table(root, "posterior_summary.csv", "Posterior summary")
     model_health_html += _notice(
@@ -503,6 +567,91 @@ def generate_stakeholder_report(
         )
     else:
         geo_html += _dict_table(geo_metrics if isinstance(geo_metrics, dict) else {})
+    transportability = geography.get("transportability_review", {})
+    if isinstance(transportability, dict) and transportability.get("status") == "completed":
+        geo_html += "<h3>Independent post-fit geographic transportability review</h3>"
+        geo_html += _dict_table(
+            {
+                "Saved evidence status": transportability.get("status"),
+                "Source workflow / artifact": (
+                    f"{transportability.get('source_workflow_run_id')} / "
+                    f"{transportability.get('source_artifact_id')}"
+                ),
+                "Source artifact SHA-256": transportability.get("source_artifact_sha256"),
+                "Canonical panel SHA-256": transportability.get("panel_sha256"),
+                "Original split preserved": (
+                    f"seed {transportability.get('split_seed')}; "
+                    f"{transportability.get('training_geography_count')} train / "
+                    f"{transportability.get('heldout_geography_count')} held out"
+                ),
+                "Held-out geographies with negative R-squared": (
+                    f"{transportability.get('negative_per_geo_r_squared_count')} / "
+                    f"{transportability.get('heldout_geography_count')}"
+                ),
+                "Per-geography R-squared range": (
+                    f"{_value(transportability.get('per_geo_r_squared_min'))} to "
+                    f"{_value(transportability.get('per_geo_r_squared_max'))}"
+                ),
+                "Pooled held-out geo-week R-squared": transportability.get("heldout_geo_pooled", {}).get("r_squared"),
+                "Pooled held-out geo-week wMAPE": transportability.get("heldout_geo_pooled", {}).get("wmape"),
+                "National weekly R-squared": transportability.get("heldout_national_weekly", {}).get("r_squared"),
+                "National weekly wMAPE": transportability.get("heldout_national_weekly", {}).get("wmape"),
+                "Held-out mean prediction bias": transportability.get("level_bias", {}).get("percentage_bias"),
+                "Training-only same-week naïve baseline wMAPE": transportability.get("naive_same_week_population_rate_baseline", {}).get("wmape"),
+                "Descriptive covariate support flags": transportability.get("covariate_support", {}).get("flagged_feature_count"),
+                "Posterior predictive intervals": transportability.get("posterior_predictive_intervals"),
+                "Decision-use status": transportability.get("decision_use_status"),
+            }
+        )
+        bootstrap = transportability.get("geography_cluster_bootstrap", {})
+        bootstrap_rows = []
+        for metric_name in ("geo_r_squared", "geo_wmape", "national_r_squared", "national_wmape"):
+            interval = bootstrap.get(metric_name, {}) if isinstance(bootstrap, dict) else {}
+            if isinstance(interval, dict):
+                bootstrap_rows.append(
+                    [
+                        metric_name,
+                        interval.get("estimate_from_original_eight_geographies"),
+                        interval.get("lower_2_5_pct"),
+                        interval.get("upper_97_5_pct"),
+                    ]
+                )
+        per_geography_rows = [
+            [
+                row.get("geo"),
+                row.get("r_squared"),
+                row.get("wmape"),
+                row.get("percentage_bias"),
+                row.get("bias_direction"),
+            ]
+            for row in transportability.get("per_geography", [])
+            if isinstance(row, dict)
+        ]
+        geo_html += _table(
+            ["Held-out geography", "R-squared", "wMAPE", "Mean bias (%)", "Bias direction"],
+            per_geography_rows,
+            empty="Individual held-out geography diagnostics are NOT_ASSESSED.",
+        )
+        geo_html += _notice(
+            "This is a separate seed-2026 spatial holdout (32 training / 8 held out over 156 weeks). "
+            "It does not replace or alter the model's final 13-week chronological temporal holdout.",
+            "note",
+        )
+        geo_html += _table(
+            ["Geography-cluster bootstrap metric", "Original estimate", "2.5th percentile", "97.5th percentile"],
+            bootstrap_rows,
+            empty="No geography-cluster bootstrap intervals supplied.",
+        )
+        geo_html += _notice(
+            transportability.get("interpretation_boundary", ""),
+            "note",
+        )
+    elif isinstance(transportability, dict) and transportability.get("status") == "NOT_ASSESSED":
+        geo_html += _notice(
+            "Independent post-fit geographic transportability review: NOT_ASSESSED. "
+            + str(transportability.get("reason", "Saved evidence was not supplied.")),
+            "note",
+        )
     geo_html += _load_table(root, "geo_level_metrics.csv", "Per-geography predictive metrics")
     geo_html += _table(
         ["Recorded limitation"],
@@ -660,11 +809,43 @@ def generate_stakeholder_report(
             "scenarios, matched cross-run lineage and a non-empty ranking-stability export.",
             "warning",
         )
-        sensitivity_html += _notice(
-            "The standard seven-scenario matrix is incomplete, ineligible, provenance-unmatched or "
-            "missing its stability export. Do not interpret missing scenario results as zero effects.",
-            "warning",
+        eligible_count = sum(
+            row.get("decision_evidence_eligible") is True
+            for row in scenario_rows
+            if isinstance(row, dict)
         )
+        if scenario_matrix_complete and not scenario_matrix_eligible:
+            execution_message = (
+                f"Scenario execution is COMPLETE: {len(scenario_rows)}/7 scenarios completed; "
+                f"{eligible_count}/7 are decision-evidence eligible. Ranking stability is withheld "
+                "because the strict evidence-eligibility gate was not met. This is not an incomplete "
+                "execution and must not be interpreted as zero effects."
+            )
+        elif not scenario_matrix_complete:
+            completed_count = sum(
+                str(row.get("status", "NOT_RUN")).upper() == "COMPLETE"
+                for row in scenario_rows
+                if isinstance(row, dict)
+            )
+            partial_count = sum(
+                str(row.get("status", "NOT_RUN")).upper() == "PARTIAL"
+                for row in scenario_rows
+                if isinstance(row, dict)
+            )
+            execution_message = (
+                f"Scenario execution is incomplete: {completed_count}/7 scenarios are COMPLETE; "
+                f"{partial_count} are PARTIAL. Do not interpret missing or partial scenario results as zero effects."
+            )
+        elif not scenario_lineage_matched:
+            execution_message = (
+                "All seven scenario executions are recorded COMPLETE, but cross-workstream lineage "
+                "is not matched. Ranking stability remains withheld; do not infer decision eligibility."
+            )
+        else:
+            execution_message = (
+                "Ranking-stability output is unavailable. Missing scenario results are not interpreted as zero effects."
+            )
+        sensitivity_html += _notice(execution_message, "warning")
 
     # Causal falsification
     lead = falsification.get("future_media_lead_test", {})

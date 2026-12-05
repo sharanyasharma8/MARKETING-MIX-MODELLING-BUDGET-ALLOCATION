@@ -1,7 +1,7 @@
 # Final project acceptance and evidence closeout
 
 **Audit date:** 5 December 2026  
-**Repository scope:** documented PR stack rebased onto `main` at `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`  
+**Repository scope:** PR #60 merged; PR #61 rebase candidate based on `main` at `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`  
 **Portfolio/software status:** `COMPLETE` (release candidate; not yet tagged)  
 **Statistical/campaign-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`  
 **Statistical readiness:** `NOT_READY`
@@ -10,7 +10,7 @@
 
 The project demonstrates a reproducible, end-to-end simulated marketing-mix modelling workflow: data validation and provenance, an OLS benchmark, Google Meridian Bayesian MMM, adstock and saturation, posterior diagnostics, temporal and geographic predictive evaluation, contribution/ROI/mROI and response curves, constrained budget allocation, sensitivity analysis, causal falsification, experiment-evidence intake, governance and clean-clone reproducibility.
 
-The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 is open and mergeable on main `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`; its latest exact-head CI #47549716725, release packaging #47549716848 and experiment-calibration validation #47549716675 all passed on head `107482aa8093af041b0ddceb2b1f0a16498f3349`. PR #61 is open and mergeable on the same main; its exact-head CI #47547421918, release packaging #47547421920 and clean-clone/report bundle #47547421973 all passed on head `c01aea4a1c02c23033a06cbb337921682d218563`. The inspected HTML is evidence-complete; one non-material label on the optional native geographic export remains, as described in Section 9. A release tag has not yet been created.
+The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 was merged into `main` at `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`. PR #61 is being rebased onto that new main revision; its prior exact-head CI #47547421918, packaging #47547421920 and clean-clone/report bundle #47547421973 passed on the pre-rebase head `c01aea4a1c02c23033a06cbb337921682d218563`, but must be rerun after the rebase before it is accepted for release. The saved-evidence HTML bundle #15944002339 remains useful evidence content, but the final post-rebase run must generate a new bundle tied to the rebased source revision. A release tag has not yet been created.
 
 The current fitted model is **not converged under the strict diagnostic gate**. The sensitivity matrix finished execution but no scenario is decision-evidence eligible. The geographic holdout does not establish transportability. A future-media lead test raises a falsification warning, and no genuine experiment/lift-test evidence exists. Consequently, the separate statistical/campaign-use status remains **`NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`**. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
 
@@ -121,12 +121,12 @@ The future-media lead result is a diagnostic warning compatible with reverse tar
 | PR #60 experiment-calibration validation | [run #47549716675](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47549716675) | Success on Python 3.11 and 3.12 on head `107482aa8093af041b0ddceb2b1f0a16498f3349` |
 | PR #61 exact-head CI | [run #47544316012](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544316012) | Success on Python 3.11 and 3.12 |
 | PR #61 exact-head release packaging | [run #47544316013](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544316013) | Success on Python 3.11 and 3.12 |
-| PR #61 clean-clone and saved-evidence review | [run #47547421973](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973), [artifact #15944002339](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973/artifacts/15944002339) | Success on Python 3.11 and 3.12; saved-evidence manifest PASS with no errors; HTML provenance includes primary artifact ID #15935818860 and SHA-256 |
+| PR #61 pre-rebase clean-clone and saved-evidence review | [run #47547421973](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973), [artifact #15944002339](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973/artifacts/15944002339) | Passed on prior head `c01aea4`; manifest PASS and errors=[]; rerun required after rebase to produce final post-merge bundle |
 | Saved-posterior restoration | [PR #65 / run #47542460150](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150), [artifact #15942610117](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150/artifacts/15942610117) | Pass; retained posterior restored without MCMC or posterior resampling; strict convergence gate remains FAIL |
 
 The latest clean-clone bundle manifest records `reproduction_status=PASS`, `errors=[]`, the current primary AKS run #47525444481 / artifact #15935818860 and matching artifact digest, and successful integrated JSON/HTML status reconciliation. Both Python matrix jobs completed the deterministic data, OLS and identifiability checks. These engineering and evidence-processing checks do **not** re-run Meridian MCMC or prove convergence.
 
-PR #56 (prior-aware diagnostic exporter) and PR #65 (saved-posterior restoration verification) are merged. Main is `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`. PR #60 (documentation) and PR #61 (clean-clone/report bundle) are open and unmerged. PR #62 (geographic transportability review) and PR #63 are closed but unmerged; PR #62's saved artifact is supplementary post-fit evidence. Account 1 owns final integration and release tagging.
+PR #56 (prior-aware diagnostic exporter), PR #60 (documentation closeout; merge commit `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`) and PR #65 (saved-posterior restoration verification) are merged. Main is `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`. PR #61 (clean-clone/report bundle) remains open for rebase, exact-head verification and final merge. PR #62 (geographic transportability review) and PR #63 are closed but unmerged; PR #62's saved artifact is supplementary post-fit evidence. Account 1 owns final integration and release tagging.
 
 ## 9. Stakeholder HTML currency
 
@@ -168,7 +168,7 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 
 1. Account 1: optionally relabel/suppress the empty-state warning for the absent native `geo_level_metrics.csv` because the supplementary PR #62 per-geography table is populated; no additional report generation is needed for the substantive evidence.
 2. Account 1: retain merged PR #56's distinction between six deterministic-prior N/A values and stochastic `tau_g[Geo10]` unassessed; do not modify model sampling or loosen the strict convergence gate as part of documentation closeout.
-3. Account 1: integrate PR #60 through the normal release process. PR #61 remains separate and must be reconciled/rebased without overwriting the accepted documentation; the generated stakeholder HTML must be refreshed from current saved evidence.
+3. Account 1: PR #60 is merged. Rebase PR #61 onto `93b690b...`, preserve the accepted README/acceptance documentation, run exact-head CI, packaging and clean-clone/report checks, and verify the newly generated stakeholder bundle before release.
 4. Obtain genuine, documented geo-lift, conversion-lift or randomized incrementality evidence before claiming experimental calibration or using this simulated analysis to support real campaign decisions.
 
 No new model fit, MCMC execution, sensitivity run, geographic refit or optimizer change is part of this closeout. The two statuses are separate and must remain separate in every report. Promote portfolio/software to `RELEASED_WITH_DOCUMENTED_LIMITATIONS` only after Account 1 merges the final PR stack and creates the release tag.

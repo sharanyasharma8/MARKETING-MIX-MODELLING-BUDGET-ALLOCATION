@@ -9,7 +9,7 @@ A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** pr
 
 ## Current project and decision-use status
 
-**Portfolio/software status: `COMPLETE` (release candidate; not yet tagged).** Core CI, cross-version packaging, clean-clone reproducibility and saved-posterior restoration checks have passed on the current PR stack. PR #60 documentation and PR #61 report-bundle integration remain open; a release tag has not yet been created, so this is not labelled `RELEASED_WITH_DOCUMENTED_LIMITATIONS` yet.
+**Portfolio/software status: `COMPLETE` (release candidate; not yet tagged).** Core CI, cross-version packaging and saved-posterior restoration are verified. PR #60 documentation closeout is merged at `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`; PR #61 clean-clone/report integration is being rebased and must pass its post-rebase checks before the v1.0.0 tag. The software release label will become `RELEASED_WITH_DOCUMENTED_LIMITATIONS` only after that integration and tag.
 
 **Statistical/campaign-use status: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.** The current standard AKS fit fails its strict convergence gate, national temporal predictive fit remains weak, held-out geography results do not establish transportability, sensitivity has 0/7 decision-evidence-eligible scenarios, and no genuine advertiser experiment data are available. Successful code execution, model-health summaries, packaging or report generation do not override these limitations.
 
@@ -194,6 +194,31 @@ Predictive accuracy, association, model-estimated incremental contribution and c
 Observational MMM relies on assumptions about conditional exchangeability, unmeasured confounding, media allocation endogeneity, timing, mediators, geographic interference, functional form and sufficient independent media variation. These assumptions cannot be proved from this simulated dataset. No randomized lift-test evidence is supplied, so experimental calibration is not claimed. Collinear or low-spend channels may be weakly identified; posterior intervals, prior/posterior movement and sensitivity must be reviewed before interpreting ROI or budget allocation.
 
 This is an educational implementation, not a production decision system or formal model-validation opinion. See [causal assumptions](docs/CAUSAL_ASSUMPTIONS.md).
+
+## Clean-clone deterministic reproduction
+
+For a reproducible software/data check without Bayesian sampling, install the declared core and development dependencies:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+python -m pip check
+ruff check .
+pytest -q
+make reproduce-clean-room
+```
+
+The clean-room command forces retrieval of the immutable Google Meridian CSV into a temporary directory, verifies its Git blob SHA-1 and canonical panel fingerprint, rebuilds the data-quality and profile outputs, regenerates the chronological OLS benchmark and training-period identifiability assessment, and records command exit codes, dependency versions, logs and file SHA-256 hashes under `artifacts/clean-room-reproduction/`. It rejects a dirty checkout, a commit mismatch in CI, an unsupported Python version, missing outputs or panel-provenance mismatch.
+
+GitHub Actions repeats this exercise from fresh checkouts on Python 3.11 and 3.12. It then assembles the retained saved-model and independent-evidence artifacts and regenerates the integrated JSON/HTML review. That saved-evidence stage does not run Meridian MCMC. The separate Bayesian workflow remains an explicit, expensive model-fit operation and is not part of deterministic reproduction.
+
+The `.[dev]` extra is sufficient for the deterministic pipeline and saved-evidence review. Install `.[mmm,dev]` only when deliberately running the optional Google Meridian model runtime. A technically successful reproduction does not imply statistical model acceptance or campaign-use approval; the governance status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+
+See [the reproducible runbook](docs/REPRODUCIBLE_RUNBOOK.md) for the retained workflow run IDs, artifact digests, evidence freshness handling and complete end-to-end procedure.
+
 
 ## Tests and CI
 

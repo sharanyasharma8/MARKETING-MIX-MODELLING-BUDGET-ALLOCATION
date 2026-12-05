@@ -228,6 +228,10 @@ def _seed_complete_evidence(root) -> None:
     _write_json(
         root / "model_diagnostics_review.json",
         {
+            "provenance": {
+                "artifact_id": 15935818860,
+                "downloaded_archive_sha256": "7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316",
+            },
             "channel_review": {
                 "channels": [
                     {
@@ -315,6 +319,18 @@ def _seed_complete_evidence(root) -> None:
     )
 
 
+def test_report_reads_primary_workflow_run_id_from_candidate_source(tmp_path) -> None:
+    _write_json(
+        tmp_path / "candidate_source.json",
+        {"workflow_run_id": 47525444481},
+    )
+
+    target = generate_stakeholder_report(tmp_path)
+    content = target.read_text(encoding="utf-8")
+
+    assert "Primary model workflow run ID</td><td>47525444481</td>" in content
+
+
 def test_report_with_missing_artifacts_is_self_contained_and_explicit(tmp_path) -> None:
     target = generate_stakeholder_report(tmp_path)
     content = target.read_text(encoding="utf-8")
@@ -338,6 +354,8 @@ def test_report_renders_complete_recorded_evidence_without_approving_campaign_us
     assert all(section in content for section in SECTIONS)
     assert "Search" in content
     assert "COMPLETE" in content
+    assert "Primary model artifact ID</td><td>15935818860</td>" in content
+    assert "Primary model artifact SHA-256</td><td>7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316" in content
     assert "1.003" in content
     assert "0.03" in content
     assert "0.55" in content
@@ -369,7 +387,7 @@ def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path)
 
     assert "PARTIAL" in content
     assert "Final manifest not uploaded." in content
-    assert "standard seven-scenario matrix is incomplete" in content
+    assert "Scenario execution is incomplete: 6/7 scenarios are COMPLETE; 1 are PARTIAL." in content
     assert "blocked_incomplete" in content
     assert "Channel ranking stability is withheld" in content
     assert "rank_frequency" not in content
@@ -532,3 +550,77 @@ def test_report_is_self_contained_with_embedded_css_only(tmp_path) -> None:
     assert "fonts.googleapis" not in content.lower()
     assert 'src="https://' not in content
     assert 'href="https://' not in content
+
+
+
+def test_report_distinguishes_completed_but_ineligible_sensitivity_execution(tmp_path) -> None:
+    _seed_complete_evidence(tmp_path)
+    manifest_path = tmp_path / "sensitivity_run_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for scenario in manifest["scenario_statuses"]:
+        scenario["decision_evidence_eligible"] = False
+    manifest["decision_evidence_eligible_scenarios"] = 0
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    content = generate_stakeholder_report(tmp_path).read_text(encoding="utf-8")
+
+    assert "Scenario execution is COMPLETE: 7/7 scenarios completed; 0/7 are decision-evidence eligible." in content
+    assert "This is not an incomplete execution" in content
+    assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
+
+
+def test_report_renders_per_geography_scores_and_prior_aware_unassessed_parameter(tmp_path) -> None:
+    _seed_complete_evidence(tmp_path)
+    geography_path = tmp_path / "geographic_validation_report.json"
+    geography = json.loads(geography_path.read_text(encoding="utf-8"))
+    geography["transportability_review"] = {
+        "status": "completed",
+        "source_workflow_run_id": 47529071237,
+        "source_artifact_id": 15936536943,
+        "source_artifact_sha256": "sha256:87ea3ff8a0d6012ce58cd32d0d23163b44c2a0b086bc7073ae3fb8bc2c039dfc",
+        "panel_sha256": "3c89719240dfac038d58664285ffd68affbcaadef07f9d4c02c8dc485b007709",
+        "split_seed": 2026,
+        "training_geography_count": 32,
+        "heldout_geography_count": 8,
+        "per_geo_r_squared_min": -0.750522,
+        "per_geo_r_squared_max": -0.025585,
+        "per_geography": [
+            {"geo": "Geo0", "r_squared": -0.376028, "wmape": 0.334001, "percentage_bias": 26.1843, "bias_direction": "overprediction"},
+            {"geo": "Geo11", "r_squared": -0.698766, "wmape": 0.317087, "percentage_bias": 25.3903, "bias_direction": "overprediction"},
+            {"geo": "Geo14", "r_squared": -0.025585, "wmape": 0.293291, "percentage_bias": 17.5819, "bias_direction": "overprediction"},
+            {"geo": "Geo20", "r_squared": -0.392165, "wmape": 0.278013, "percentage_bias": 14.1045, "bias_direction": "overprediction"},
+            {"geo": "Geo21", "r_squared": -0.750522, "wmape": 0.416194, "percentage_bias": 34.9825, "bias_direction": "overprediction"},
+            {"geo": "Geo24", "r_squared": -0.267574, "wmape": 0.275579, "percentage_bias": 13.1006, "bias_direction": "overprediction"},
+            {"geo": "Geo3", "r_squared": -0.535210, "wmape": 0.308081, "percentage_bias": 14.6341, "bias_direction": "overprediction"},
+            {"geo": "Geo34", "r_squared": -0.260598, "wmape": 0.240605, "percentage_bias": 13.9095, "bias_direction": "overprediction"},
+        ],
+        "heldout_geo_pooled": {"r_squared": 0.550751, "wmape": 0.304305},
+        "heldout_national_weekly": {"r_squared": -2.661479, "wmape": 0.204610},
+        "level_bias": {"percentage_bias": 20.0925},
+        "naive_same_week_population_rate_baseline": {"wmape": 0.277978},
+        "covariate_support": {"flagged_feature_count": 31},
+        "posterior_predictive_intervals": "NOT_ASSESSED",
+        "geography_cluster_bootstrap": {},
+        "interpretation_boundary": "Supplementary post-fit simulated-panel evidence only.",
+        "decision_use_status": "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
+    }
+    _write_json(geography_path, geography)
+    rhat_rows = [
+        *(f"slope_m[{index}],not_applicable_deterministic_prior,True" for index in range(5)),
+        "slope_om[0],not_applicable_deterministic_prior,True",
+        "tau_g[Geo10],undefined,False",
+    ]
+    _write_csv(
+        tmp_path / "rhat_by_parameter.csv",
+        "parameter,rhat_status,deterministic_prior\n" + "\n".join(rhat_rows) + "\n",
+    )
+
+    content = generate_stakeholder_report(tmp_path).read_text(encoding="utf-8")
+
+    assert "Geo0" in content and "Geo34" in content
+    assert "Held-out geography" in content
+    assert "32 training / 8 held out over 156 weeks" in content
+    assert "6 deterministic-prior scalar parameters are NOT_APPLICABLE" in content
+    assert "tau_g[Geo10]" in content
+    assert "Portfolio/software status" in content
+    assert "COMPLETE (release candidate; not yet tagged)" in content

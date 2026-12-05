@@ -1,0 +1,193 @@
+name: Clean-clone reproducibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "Makefile"
+      - "pyproject.toml"
+      - "docs/REPRODUCIBLE_RUNBOOK.md"
+      - "docs/REPRODUCIBILITY_AUDIT.md"
+      - "scripts/run_clean_room_reproduction.py"
+      - "scripts/finalize_reproducibility_manifest.py"
+      - "scripts/recompute_saved_aks_diagnostics.py"
+      - "src/mmm_decision_lab/predictive_diagnostics.py"
+      - ".github/workflows/clean-room-reproducibility.yml"
+      - ".github/workflows/mmm-review-bundle.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "Makefile"
+      - "pyproject.toml"
+      - "docs/REPRODUCIBLE_RUNBOOK.md"
+      - "docs/REPRODUCIBILITY_AUDIT.md"
+      - "scripts/run_clean_room_reproduction.py"
+      - "scripts/finalize_reproducibility_manifest.py"
+      - "tests/test_clean_room_reproduction.py"
+      - "tests/test_reproducibility_manifest.py"
+      - ".github/workflows/clean-room-reproducibility.yml"
+      - ".github/workflows/mmm-review-bundle.yml"
+  workflow_dispatch:
+    inputs:
+      model_run_id:
+        description: Retained primary standard Meridian model workflow run
+        required: true
+        default: "47525444481"
+      sensitivity_run_id:
+        description: Completed seven-scenario sensitivity and falsification workflow run
+        required: true
+        default: "47414190377"
+      geo_predictive_run_id:
+        description: Geographic predictive evidence workflow run
+        required: true
+        default: "47321619817"
+      geo_health_run_id:
+        description: Geographic health and convergence evidence workflow run
+        required: true
+        default: "47320126129"
+      identifiability_run_id:
+        description: Training-period identifiability workflow run
+        required: true
+        default: "47328402592"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-room-reproducibility-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deterministic:
+    name: Clean-room deterministic reproduction (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Fresh repository checkout
+        uses: actions/checkout@v4
+        with:
+          clean: true
+          fetch-depth: 1
+
+      - name: Set up isolated Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Create a fresh virtual environment
+        run: |
+          python -m venv .venv
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$GITHUB_WORKSPACE/.venv" >> "$GITHUB_ENV"
+
+      - name: Install declared core and development dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Verify dependency integrity
+        run: python -m pip check
+
+      - name: Lint and test from the installed checkout
+        run: |
+          ruff check .
+          pytest -q
+
+      - name: Execute clean-room panel, benchmark and identifiability reproduction
+        id: reproduction
+        run: python scripts/run_clean_room_reproduction.py --output artifacts/clean-room-reproduction
+
+
+      - name: Record setup, test and clean-room command exit codes
+        if: always() && steps.reproduction.outcome != 'skipped'
+        env:
+          MATRIX_PYTHON_VERSION: ${{ matrix.python-version }}
+          REPRODUCTION_OUTCOME: ${{ steps.reproduction.outcome }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("artifacts/clean-room-reproduction/reproduction_manifest.json")
+          if not path.is_file():
+              raise SystemExit("Clean-room runner did not produce its manifest.")
+          manifest = json.loads(path.read_text(encoding="utf-8"))
+          prior = [
+              {
+                  "name": "fresh_virtual_environment",
+                  "command": ["python", "-m", "venv", ".venv"],
+                  "exit_code": 0,
+                  "evidence": "The fresh virtual environment setup step completed successfully.",
+              },
+              {
+                  "name": "dependency_installation",
+                  "command": ["python", "-m", "pip", "install", "-e", ".[dev]"],
+                  "exit_code": 0,
+                  "evidence": "This step completed successfully; later steps were therefore permitted to run.",
+              },
+              {
+                  "name": "workflow_dependency_integrity_check",
+                  "command": ["python", "-m", "pip", "check"],
+                  "exit_code": 0,
+                  "evidence": "The dedicated GitHub Actions dependency-check step completed successfully.",
+              },
+              {
+                  "name": "ruff",
+                  "command": ["ruff", "check", "."],
+                  "exit_code": 0,
+                  "evidence": "The combined lint/test step completed successfully.",
+              },
+              {
+                  "name": "pytest",
+                  "command": ["pytest", "-q"],
+                  "exit_code": 0,
+                  "evidence": "The combined lint/test step completed successfully.",
+              },
+              {
+                  "name": "clean_room_runner",
+                  "command": ["python", "scripts/run_clean_room_reproduction.py", "--output", "artifacts/clean-room-reproduction"],
+                  "exit_code": 0 if __import__("os").environ["REPRODUCTION_OUTCOME"] == "success" else 1,
+                  "evidence": "Outcome reported by the GitHub Actions reproduction step.",
+              },
+          ]
+          manifest["commands"] = prior + manifest.get("commands", [])
+          manifest["workflow_matrix"] = {
+              "python_version": __import__("os").environ["MATRIX_PYTHON_VERSION"],
+              "checkout_commit_sha": __import__("os").environ["GITHUB_SHA"],
+              "fresh_checkout": True,
+              "virtual_environment": ".venv",
+              "dependency_installation_command": "python -m pip install -e \".[dev]\"",
+          }
+          path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + chr(10), encoding="utf-8")
+          PY
+
+      - name: Upload reproduction manifest and logs
+        if: always() && steps.reproduction.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmm-clean-room-py${{ matrix.python-version }}
+          path: artifacts/clean-room-reproduction/
+          if-no-files-found: error
+          retention-days: 30
+
+  integrated-review:
+    name: Rebuild saved-evidence review and stakeholder report
+    needs: deterministic
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/mmm-review-bundle.yml
+    with:
+      model_run_id: ${{ inputs.model_run_id || '47525444481' }}
+      sensitivity_run_id: ${{ inputs.sensitivity_run_id || '47414190377' }}
+      falsification_run_id: ${{ inputs.sensitivity_run_id || '47414190377' }}
+      geo_predictive_run_id: ${{ inputs.geo_predictive_run_id || '47321619817' }}
+      geo_health_run_id: ${{ inputs.geo_health_run_id || '47320126129' }}
+      geo_diagnostics_run_id: ${{ inputs.geo_health_run_id || '47320126129' }}
+      identifiability_run_id: ${{ inputs.identifiability_run_id || '47328402592' }}
+      require_clean_room: true

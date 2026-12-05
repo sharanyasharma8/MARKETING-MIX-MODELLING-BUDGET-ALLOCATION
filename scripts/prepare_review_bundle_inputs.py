@@ -51,9 +51,195 @@ def _geo_contract(manifest: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+TRANSPORTABILITY_RUN_ID = 47529071237
+TRANSPORTABILITY_ARTIFACT_ID = 15936536943
+TRANSPORTABILITY_ARTIFACT_SHA256 = (
+    "sha256:87ea3ff8a0d6012ce58cd32d0d23163b44c2a0b086bc7073ae3fb8bc2c039dfc"
+)
+TRANSPORTABILITY_PREDICTIVE_RUN_ID = 47321619817
+TRANSPORTABILITY_PREDICTIVE_ARTIFACT_ID = 15834061297
+TRANSPORTABILITY_PANEL_SHA256 = (
+    "3c89719240dfac038d58664285ffd68affbcaadef07f9d4c02c8dc485b007709"
+)
+TRANSPORTABILITY_HELDOUT_GEOS = [
+    "Geo0", "Geo11", "Geo14", "Geo20", "Geo21", "Geo24", "Geo3", "Geo34"
+]
+
+
 def _copy_file(source: Path, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
+
+
+def _transportability_summary(
+    findings: dict[str, Any],
+    *,
+    expected_training_geo_ids: list[str],
+    expected_heldout_geo_ids: list[str],
+) -> dict[str, Any]:
+    """Validate and summarize the retained independent geographic review."""
+    if findings.get("analysis_id") != "geo-transportability-review-v1":
+        raise ValueError("Transportability artifact has an unexpected analysis_id.")
+    if findings.get("status") != "completed":
+        raise ValueError("Transportability artifact is not marked completed.")
+
+    integrity = findings.get("holdout_integrity", {})
+    if not isinstance(integrity, dict):
+        raise ValueError("Transportability artifact is missing holdout_integrity.")
+    actual_training = sorted(integrity.get("training_geo_ids", []))
+    actual_heldout = sorted(integrity.get("heldout_geo_ids", []))
+    if (
+        integrity.get("seed") != 2026
+        or integrity.get("training_geography_count") != 32
+        or integrity.get("heldout_geography_count") != 8
+        or integrity.get("input_week_count") != 156
+        or actual_training != sorted(expected_training_geo_ids)
+        or actual_heldout != sorted(expected_heldout_geo_ids)
+        or actual_heldout != TRANSPORTABILITY_HELDOUT_GEOS
+    ):
+        raise ValueError("Transportability artifact does not match the retained seed-2026 32/8 split.")
+    if (
+        integrity.get("original_split_and_dates_changed") is not False
+        or integrity.get("heldout_outcomes_used_for_fit_or_baseline") is not False
+        or integrity.get("primary_chronological_13_week_holdout_modified") is not False
+        or integrity.get("meridian_refit_performed") is not False
+    ):
+        raise ValueError("Transportability artifact violates the immutable post-fit validation boundary.")
+
+    provenance = findings.get("provenance", {})
+    panel = provenance.get("panel_lineage", {}) if isinstance(provenance, dict) else {}
+    if (
+        provenance.get("predictive_workflow_run_id") != TRANSPORTABILITY_PREDICTIVE_RUN_ID
+        or provenance.get("predictive_artifact_id") != TRANSPORTABILITY_PREDICTIVE_ARTIFACT_ID
+        or panel.get("source_repository") != "google/meridian"
+        or panel.get("source_commit") != "4229a279581b11ee09ad6f616324f90778480a25"
+        or panel.get("actual_git_blob_sha1") != "855e25fe5f76cc895d458f456f7a1d45ba5d87b8"
+        or panel.get("raw_blob_verified") is not True
+        or panel.get("canonical_panel_sha256") != TRANSPORTABILITY_PANEL_SHA256
+        or panel.get("canonical_panel_fingerprint_matches_manifest") is not True
+        or panel.get("row_count") != 6240
+        or panel.get("geography_count") != 40
+        or panel.get("week_count") != 156
+    ):
+        raise ValueError("Transportability artifact panel/predictive provenance does not match the retained geographic evidence.")
+
+    metrics = findings.get("metrics", {})
+    geo = metrics.get("heldout_geo_pooled", {})
+    national = metrics.get("heldout_national_weekly", {})
+    baseline = geo.get("baseline", {})
+    error = findings.get("error_attribution", {})
+    bias = error.get("systematic_level_bias", {})
+    temporal = error.get("temporal_variation_or_trend", {})
+    support = error.get("covariate_support", {})
+    concentration = error.get("error_concentration", {})
+    per_geo = metrics.get("per_geography", [])
+    if not isinstance(per_geo, list) or len(per_geo) != 8:
+        raise ValueError("Transportability artifact must contain exactly eight held-out geography records.")
+    per_geo_ids = sorted(str(item.get("geo")) for item in per_geo if isinstance(item, dict))
+    if per_geo_ids != actual_heldout:
+        raise ValueError("Transportability per-geography rows do not match the pinned held-out IDs.")
+    negative_r2 = [
+        float(item["r_squared"])
+        for item in per_geo
+        if isinstance(item, dict) and item.get("r_squared") is not None and float(item["r_squared"]) < 0
+    ]
+    if len(negative_r2) != 8:
+        raise ValueError("The saved transportability evidence no longer supports its eight negative per-geo R-squared finding.")
+
+    intervals = findings.get("uncertainty", {}).get("metric_intervals", [])
+    interval_by_metric = {
+        item.get("metric"): item
+        for item in intervals
+        if isinstance(item, dict)
+    } if isinstance(intervals, list) else {}
+
+    return {
+        "status": "completed",
+        "analysis_id": findings["analysis_id"],
+        "analysis_type": findings.get("analysis_type"),
+        "source_workflow_run_id": TRANSPORTABILITY_RUN_ID,
+        "source_artifact_id": TRANSPORTABILITY_ARTIFACT_ID,
+        "source_artifact_sha256": TRANSPORTABILITY_ARTIFACT_SHA256,
+        "predictive_workflow_run_id": provenance["predictive_workflow_run_id"],
+        "predictive_artifact_id": provenance["predictive_artifact_id"],
+        "predictive_export_sha256": provenance.get("predictive_export_sha256"),
+        "panel_sha256": panel.get("canonical_panel_sha256"),
+        "split_seed": integrity.get("seed"),
+        "training_geography_count": integrity.get("training_geography_count"),
+        "heldout_geography_count": integrity.get("heldout_geography_count"),
+        "heldout_geo_ids": actual_heldout,
+        "input_week_count": integrity.get("input_week_count"),
+        "heldout_geo_pooled": {
+            "r_squared": geo.get("r_squared"),
+            "wmape": geo.get("wmape"),
+            "mae": geo.get("mae"),
+            "rmse": geo.get("rmse"),
+        },
+        "heldout_national_weekly": {
+            "r_squared": national.get("r_squared"),
+            "wmape": national.get("wmape"),
+            "mae": national.get("mae"),
+            "rmse": national.get("rmse"),
+        },
+        "all_heldout_geographies_negative_r_squared": True,
+        "negative_per_geo_r_squared_count": len(negative_r2),
+        "per_geo_r_squared_min": min(negative_r2),
+        "per_geo_r_squared_max": max(negative_r2),
+        "per_geography": [
+            {
+                "geo": str(item["geo"]),
+                "r_squared": float(item["r_squared"]),
+                "wmape": item.get("wmape"),
+                "percentage_bias": item.get("percentage_bias"),
+                "bias_direction": item.get("bias_direction"),
+            }
+            for item in sorted(
+                per_geo,
+                key=lambda item: actual_heldout.index(str(item["geo"])),
+            )
+        ],
+        "level_bias": {
+            "direction": bias.get("bias_direction"),
+            "percentage_bias": bias.get("percentage_bias"),
+            "squared_mean_bias_share": bias.get("squared_error_share_from_squared_mean_bias"),
+        },
+        "naive_same_week_population_rate_baseline": {
+            "definition": findings.get("naive_baseline_definition"),
+            "mae": baseline.get("mae"),
+            "wmape": baseline.get("wmape"),
+        },
+        "temporal_tracking": {
+            "median_within_geo_temporal_correlation": temporal.get("median_within_geo_temporal_correlation"),
+            "median_predicted_to_actual_temporal_std_ratio": temporal.get("median_predicted_to_actual_within_geo_temporal_std_ratio"),
+        },
+        "covariate_support": {
+            "status": support.get("status"),
+            "flagged_feature_count": support.get("flagged_feature_count"),
+            "interpretation": support.get("interpretation"),
+        },
+        "error_concentration": {
+            "top_two_squared_error_share": concentration.get("top_two_squared_error_share"),
+        },
+        "geography_cluster_bootstrap": {
+            "replications": findings.get("uncertainty", {}).get("replications"),
+            "seed": findings.get("uncertainty", {}).get("seed"),
+            "cluster_count": findings.get("uncertainty", {}).get("cluster_count"),
+            "geo_r_squared": interval_by_metric.get("geo_r_squared"),
+            "geo_wmape": interval_by_metric.get("geo_wmape"),
+            "national_r_squared": interval_by_metric.get("national_r_squared"),
+            "national_wmape": interval_by_metric.get("national_wmape"),
+        },
+        "posterior_predictive_intervals": "NOT_ASSESSED",
+        "limitations": findings.get("uncertainty", {}).get("limitations", []),
+        "decision_use_status": "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
+        "interpretation_boundary": (
+            "Post-fit error attribution on Google's simulated panel. The contemporaneous "
+            "training-population-rate comparator is not a time-series forecast. Covariate "
+            "associations and support flags are descriptive, not causal. Geography-cluster "
+            "bootstrap intervals are sensitivity ranges based on eight clusters, not "
+            "posterior predictive intervals."
+        ),
+    }
 
 
 def prepare_review_inputs(
@@ -65,6 +251,7 @@ def prepare_review_inputs(
     identifiability_source: str | Path,
     falsification_source: str | Path,
     output_root: str | Path,
+    geo_transportability_source: str | Path | None = None,
 ) -> dict[str, str]:
     """Prepare model, geo, identifiability, falsification and calibration folders."""
     sources = {
@@ -75,6 +262,8 @@ def prepare_review_inputs(
         "identifiability": Path(identifiability_source).resolve(),
         "falsification": Path(falsification_source).resolve(),
     }
+    if geo_transportability_source is not None:
+        sources["geo_transportability"] = Path(geo_transportability_source).resolve()
     for name, path in sources.items():
         if not path.is_dir():
             if name == "falsification" and not path.exists():
@@ -197,6 +386,22 @@ def prepare_review_inputs(
         "diagnostics_analysis_revision": diagnostics_manifest.get("analysis_code_revision"),
         "shared_posterior_sha256": predictive_sampler.get("inference_data_sha256"),
     }
+    if "geo_transportability" in sources:
+        transportability_findings = _read_json(
+            _find_file(sources["geo_transportability"], "geo_diagnostic_findings.json")
+        )
+        report["transportability_review"] = _transportability_summary(
+            transportability_findings,
+            expected_training_geo_ids=sorted(training),
+            expected_heldout_geo_ids=sorted(heldout),
+        )
+        transportability_output = geo_output / "transportability_review"
+        _copy_directory(sources["geo_transportability"], transportability_output)
+    else:
+        report["transportability_review"] = {
+            "status": "NOT_ASSESSED",
+            "reason": "The independent saved geographic transportability artifact was not supplied.",
+        }
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     identifiability_file = _find_file(
@@ -268,6 +473,7 @@ def main() -> None:
         "output-root",
     ):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--geo-transportability-source", type=Path)
     args = parser.parse_args()
     result = prepare_review_inputs(
         model_source=args.model_source,
@@ -277,6 +483,7 @@ def main() -> None:
         identifiability_source=args.identifiability_source,
         falsification_source=args.falsification_source,
         output_root=args.output_root,
+        geo_transportability_source=args.geo_transportability_source,
     )
     print(json.dumps(result, indent=2))
 
