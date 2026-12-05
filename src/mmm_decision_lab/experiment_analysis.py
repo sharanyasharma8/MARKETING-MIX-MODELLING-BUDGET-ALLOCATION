@@ -1122,7 +1122,7 @@ def write_experiment_readiness_report(
             "",
         ]
     )
-    markdown_path.write_text("\\n".join(lines), encoding="utf-8")
+    markdown_path.write_text("\n".join(lines), encoding="utf-8")
     return json_path, markdown_path
 
 
