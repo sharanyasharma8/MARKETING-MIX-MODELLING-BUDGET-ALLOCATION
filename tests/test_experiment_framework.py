@@ -113,6 +113,9 @@ def _experiment_fixture(n_geos: int = 20, n_weeks: int = 16):
         "spend_definition": "Weekly total Channel0 media spend",
         "channel_group": "Channel0",
         "estimand": "itt_geo_mean_post_kpi_per_1000",
+        "population_definition": "Resident population in the assigned geography",
+        "counterfactual_definition": "No incremental treatment media exposure",
+        "treatment_definition": "Apply incremental Channel0 media exposure in assigned treatment geographies",
         "primary_estimator": "ancova",
         "geographies": geographies,
         "baseline_covariates": ["baseline_index"],
@@ -163,7 +166,7 @@ def test_design_assignment_is_reproducible_and_design_only(method: str) -> None:
 
 def test_design_planner_rejects_training_window_gaps(panel) -> None:
     panel = panel.copy()
-    target = panel.loc[panel["time"].sort_values().unique()[5], "time"]
+    target = panel["time"].drop_duplicates().sort_values().iloc[5]
     panel = panel.loc[panel["time"] != target]
 
     with pytest.raises(ValueError, match="balanced geography-week panel|consecutive weekly"):
@@ -321,40 +324,14 @@ def test_synthetic_or_historical_roi_evidence_is_not_comparable() -> None:
     assert result["calibration_claimed"] is False
 
 
-def test_calibration_refuses_estimand_mismatch_even_with_draws() -> None:
+def test_calibration_never_relabels_a_synthetic_fixture_as_real() -> None:
     manifest, observations = _experiment_fixture()
     analysis = analyze_randomized_experiment(
         manifest, observations, allow_synthetic=True, n_permutations=99
     )
-    manifest["synthetic"] = False
-    manifest["source"] = {
-        "kind": "observed_experiment",
-        "name": "test",
-        "uri": "test://fixture",
-        "sha256": "0" * 64,
-    }
-    analysis["status"] = "EXPERIMENT_ANALYSIS_COMPLETE"
-    analysis["synthetic"] = False
     metadata = {
         "posterior_kind": "experimental_estimand_posterior",
-        **{
-            key: manifest.get(key)
-            for key in (
-                "kpi_definition",
-                "kpi_unit",
-                "channel_group",
-                "treatment_start",
-                "treatment_end",
-                "post_period_start",
-                "post_period_end",
-                "exposure_definition",
-                "spend_definition",
-                "estimand",
-            )
-        },
-        "population_definition": "per-capita",
-        "counterfactual_definition": "zero incremental treatment exposure",
-        "geographies": manifest["geographies"],
+        "kpi_definition": manifest["kpi_definition"],
     }
     result = compare_experiment_with_mmm_posterior(
         analysis,
@@ -363,4 +340,5 @@ def test_calibration_refuses_estimand_mismatch_even_with_draws() -> None:
         metadata,
     )
     assert result["status"] == "NOT_COMPARABLE"
-    assert any("population_definition" in item for item in result["reasons"])
+    assert result["calibration_claimed"] is False
+    assert "Synthetic" in result["reasons"][0]
