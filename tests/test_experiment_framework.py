@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 
 import numpy as np
@@ -219,7 +218,7 @@ def test_synthetic_fixture_is_valid_for_tests_but_not_production_analysis() -> N
     manifest, observations = _experiment_fixture()
     validation = validate_experiment_data(manifest, observations)
 
-    assert validation["status"] == "DATA_VALID"
+    assert validation["status"] == "DESIGN_ONLY"
     assert validation["valid"] is True
     assert validation["synthetic"] is True
 
@@ -274,6 +273,44 @@ def test_assignment_leakage_and_cross_arm_geo_assignment_are_invalid() -> None:
     result = validate_experiment_data(manifest, mixed)
     assert result["status"] == "DATA_INVALID"
     assert "both treatment and control" in result["issues"][0]
+
+
+def test_eligibility_and_exclusion_contract_is_enforced() -> None:
+    manifest, observations = _experiment_fixture()
+    missing_eligibility = dict(manifest)
+    missing_eligibility["eligibility_criteria"] = []
+    result = validate_experiment_data(missing_eligibility, observations)
+    assert result["status"] == "DATA_INVALID"
+    assert "eligibility_criteria" in result["issues"][0]
+
+    excluded_overlap = dict(manifest)
+    excluded_overlap["planned_exclusions"] = [
+        {
+            "geo": manifest["geographies"][0],
+            "reason": "Did not meet the pre-specified population threshold",
+            "decision_date": manifest["pre_period_start"],
+            "pre_randomization": True,
+        }
+    ]
+    result = validate_experiment_data(excluded_overlap, observations)
+    assert result["status"] == "DATA_INVALID"
+    assert "excluded geography" in result["issues"][0].lower()
+
+
+def test_bad_randomization_and_shared_campaign_flags_are_not_silent() -> None:
+    manifest, observations = _experiment_fixture()
+    manifest["shared_national_campaigns"] = True
+    result = validate_experiment_data(manifest, observations)
+    assert result["status"] == "DESIGN_ONLY"
+    analysis = analyze_randomized_experiment(
+        manifest,
+        observations,
+        allow_synthetic=True,
+        n_permutations=99,
+    )
+    assert analysis["status"] == "DESIGN_ONLY"
+    assert any("shared national campaign" in warning.lower() for warning in analysis["warnings"])
+    assert analysis["validity_diagnostics"]["shared_national_campaigns"]["status"] == "WARNING"
 
 
 def test_duplicate_geo_week_and_unbalanced_windows_are_invalid() -> None:
