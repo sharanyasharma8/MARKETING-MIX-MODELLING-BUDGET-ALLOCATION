@@ -1,0 +1,739 @@
+"""Geographic experiment design and cluster-level power planning.
+
+All assignments and power simulations produced here are design-planning outputs.
+They are never registered as observed experiment evidence.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy.stats import nct, t
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, pd.Timestamp):
+        return value.date().isoformat()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    return value
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(_json_safe(payload), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+
+
+def _training_panel(
+    panel: pd.DataFrame,
+    *,
+    holdout_weeks: int,
+) -> tuple[pd.DataFrame, pd.DatetimeIndex, str]:
+    required = {"geo", "time", "conversions", "population"}
+    missing = sorted(required - set(panel.columns))
+    if missing:
+        raise ValueError(f"Planning panel is missing required columns: {missing}")
+    if (
+        isinstance(holdout_weeks, bool)
+        or not isinstance(holdout_weeks, int)
+        or holdout_weeks < 1
+    ):
+        raise ValueError("holdout_weeks must be a positive integer")
+
+    data = panel.loc[:, ["geo", "time", "conversions", "population"]].copy()
+    data["geo"] = data["geo"].astype(str).str.strip()
+    data["time"] = pd.to_datetime(data["time"], errors="coerce")
+    data["conversions"] = pd.to_numeric(data["conversions"], errors="coerce")
+    data["population"] = pd.to_numeric(data["population"], errors="coerce")
+    if (
+        data[["geo", "time", "conversions", "population"]].isna().any().any()
+        or (data["geo"] == "").any()
+        or not np.isfinite(data["conversions"]).all()
+        or not np.isfinite(data["population"]).all()
+        or (data["population"] <= 0).any()
+        or (data["conversions"] < 0).any()
+    ):
+        raise ValueError("Planning panel contains missing or invalid geo-week values")
+    if data.duplicated(["geo", "time"]).any():
+        raise ValueError("Planning panel contains duplicate geography-week rows")
+
+    dates = pd.DatetimeIndex(sorted(data["time"].unique()))
+    if len(dates) <= holdout_weeks + 8:
+        raise ValueError("Not enough weekly observations for training and design windows")
+    expected = pd.date_range(dates[0], dates[-1], freq="7D")
+    if not dates.equals(pd.DatetimeIndex(expected)):
+        raise ValueError("Planning panel must contain consecutive weekly dates")
+    geo_counts = data.groupby("geo")["time"].nunique()
+    if not geo_counts.eq(len(dates)).all():
+        raise ValueError("Planning panel must be a balanced geography-week panel")
+    population_counts = data.groupby("geo")["population"].nunique()
+    if not population_counts.eq(1).all():
+        raise ValueError("Population must be constant within each geography")
+
+    training_end = dates[-holdout_weeks - 1]
+    training = data.loc[data["time"] <= training_end].copy()
+    training_dates = pd.DatetimeIndex(sorted(training["time"].unique()))
+    return training, training_dates, training_end.date().isoformat()
+
+
+def _baseline_features(
+    training: pd.DataFrame,
+    dates: pd.DatetimeIndex,
+    *,
+    baseline_weeks: int,
+    treatment_weeks: int,
+) -> pd.DataFrame:
+    if baseline_weeks < 4 or treatment_weeks < 2:
+        raise ValueError("Use at least four baseline weeks and two treatment weeks")
+    if len(dates) < baseline_weeks + treatment_weeks:
+        raise ValueError("Training period is too short for the requested design windows")
+    pre_dates = dates[-(baseline_weeks + treatment_weeks) : -treatment_weeks]
+    post_dates = dates[-treatment_weeks:]
+    pre = training.loc[training["time"].isin(pre_dates)].copy()
+    post = training.loc[training["time"].isin(post_dates)].copy()
+    pre["kpi_per_1000"] = pre["conversions"] / pre["population"] * 1000.0
+    post["kpi_per_1000"] = post["conversions"] / post["population"] * 1000.0
+    features = (
+        pre.groupby("geo", as_index=False)
+        .agg(
+            pre_kpi_per_1000=("kpi_per_1000", "mean"),
+            population=("population", "first"),
+            pre_kpi_sd=("kpi_per_1000", "std"),
+        )
+    )
+    features["log_population"] = np.log(features["population"])
+    features["pre_kpi_sd"] = features["pre_kpi_sd"].fillna(0.0)
+    features["historical_post_kpi_per_1000"] = post.groupby("geo")[
+        "kpi_per_1000"
+    ].mean().reindex(features["geo"]).to_numpy()
+    return features.sort_values("geo").reset_index(drop=True)
+
+
+def _standardize(values: np.ndarray) -> np.ndarray:
+    scale = np.std(values, axis=0, ddof=1)
+    scale = np.where(scale > 1e-12, scale, 1.0)
+    return (values - np.mean(values, axis=0)) / scale
+
+
+def _matched_pairs(features: pd.DataFrame, rng: np.random.Generator) -> list[list[int]]:
+    if len(features) % 2:
+        raise ValueError("Matched-pair assignment requires an even number of geographies")
+    values = _standardize(
+        features[["pre_kpi_per_1000", "log_population"]].to_numpy(dtype=float)
+    )
+    remaining = list(rng.permutation(len(features)))
+    pairs: list[list[int]] = []
+    while remaining:
+        first = remaining.pop(0)
+        distances = np.linalg.norm(values[remaining] - values[first], axis=1)
+        second_position = int(np.argmin(distances))
+        second = remaining.pop(second_position)
+        pairs.append([first, second])
+    return pairs
+
+
+def _assign(
+    geographies: list[str],
+    method: str,
+    rng: np.random.Generator,
+    *,
+    ratio: float = 0.5,
+    blocks: dict[str, list[str]] | None = None,
+) -> tuple[np.ndarray, list[str]]:
+    n = len(geographies)
+    treatment = np.zeros(n, dtype=int)
+    block_labels = [""] * n
+    positions = {geo: index for index, geo in enumerate(geographies)}
+
+    if method == "simple_random":
+        count = min(max(int(round(n * ratio)), 1), n - 1)
+        chosen = rng.choice(n, size=count, replace=False)
+        treatment[chosen] = 1
+    elif method == "matched_pair":
+        if not np.isclose(ratio, 0.5):
+            raise ValueError("Matched-pair designs require a 50/50 allocation")
+        if not blocks:
+            raise ValueError("Matched-pair assignments require matched-pair blocks")
+        for block_name, members in sorted(blocks.items()):
+            if len(members) != 2:
+                raise ValueError("Every matched-pair block must contain exactly two geographies")
+            chosen = int(rng.integers(0, 2))
+            treatment[positions[members[chosen]]] = 1
+            for geo in members:
+                block_labels[positions[geo]] = block_name
+    elif method == "blocked":
+        if not blocks:
+            raise ValueError("Blocked assignments require block membership")
+        for block_name, members in sorted(blocks.items()):
+            count = min(max(int(round(len(members) * ratio)), 1), len(members) - 1)
+            chosen = rng.choice(
+                [positions[geo] for geo in members], size=count, replace=False
+            )
+            treatment[chosen] = 1
+            for geo in members:
+                block_labels[positions[geo]] = block_name
+    else:
+        raise ValueError("method must be simple_random, matched_pair, or blocked")
+    return treatment, block_labels
+
+
+def _make_blocks(
+    features: pd.DataFrame,
+    method: str,
+    rng: np.random.Generator,
+    *,
+    block_count: int,
+) -> dict[str, list[str]]:
+    geographies = features["geo"].astype(str).tolist()
+    if method == "simple_random":
+        return {}
+    if method == "matched_pair":
+        pairs = _matched_pairs(features, rng)
+        return {
+            f"PAIR-{index + 1:02d}": [geographies[item] for item in pair]
+            for index, pair in enumerate(pairs)
+        }
+    if method != "blocked":
+        raise ValueError("method must be simple_random, matched_pair, or blocked")
+    count = min(max(block_count, 2), max(len(geographies) // 2, 2))
+    ordered = features.sort_values(
+        ["pre_kpi_per_1000", "log_population", "geo"]
+    )["geo"].astype(str).tolist()
+    chunks = np.array_split(np.asarray(ordered, dtype=object), count)
+    return {
+        f"BLOCK-{index + 1:02d}": [str(geo) for geo in chunk.tolist()]
+        for index, chunk in enumerate(chunks)
+    }
+
+
+def _preregistration(
+    *,
+    channel_group: str,
+    baseline_weeks: int,
+    treatment_weeks: int,
+    n_geographies: int,
+    n_treatment: int,
+    n_control: int,
+    alpha: float,
+    target_power: float,
+) -> str:
+    return f"""# Pre-registration template: geographic incrementality study
+
+## Objective
+Estimate the intention-to-treat effect of a pre-specified media intervention on the
+weekly KPI across randomized geographies.
+
+## Hypothesis
+The mean post-period KPI rate per 1,000 residents differs between geographies assigned
+to the treatment and control conditions. The default test is two-sided.
+
+## Primary estimand
+The average geography-level intention-to-treat difference in post-period KPI per 1,000
+residents, comparing assigned treatment with assigned control. Assignment, not received
+exposure, defines treatment status.
+
+## Assignment mechanism
+Geo-level {n_geographies}-cluster design with {n_treatment} treatment and {n_control}
+control geographies. The randomization method and seed are recorded in
+design_manifest.json. The assignment file is a planning output only.
+
+## Treatment and control definitions
+Treatment: apply the pre-specified intervention to {channel_group} in assigned
+treatment geographies during the treatment window.
+Control: maintain the documented business-as-usual media condition. Record any
+incremental treatment exposure separately from total channel spend.
+
+## KPI and measurement window
+Primary KPI: conversions per 1,000 residents, unless a different pre-specified KPI is
+documented before the study starts. The retrospective planning window uses
+{baseline_weeks} baseline weeks and {treatment_weeks} treatment weeks.
+
+## Planned exclusions
+Define exclusions before randomization. Record any excluded geography, reason, date and
+whether the exclusion was decided before assignment. Do not remove geographies because
+their observed outcome is inconvenient.
+
+## Statistical analysis
+Primary estimator: unadjusted geo-level ITT difference in post-period KPI rate.
+Precision estimator: baseline-adjusted ANCOVA with pre-period KPI rate and declared
+pre-treatment covariates. Difference-in-differences is secondary and requires a
+defensible parallel-trends assumption. Randomization inference must reproduce the
+assignment mechanism. Geographies, not geo-week rows, are the inference units.
+
+## Sample size and power assumptions
+Two-sided significance level: {alpha:.3f}. Target power: {target_power:.2%}.
+The sample contains {n_geographies} geographies. Power and MDE estimates use
+historical simulated panel variation and are planning calculations, not experimental
+results.
+
+## Interference and validity risks
+Assess cross-geo media spillovers, shared national campaigns, treatment leakage,
+control exposure, differential delivery, concurrent interventions, missing KPI data,
+non-compliance and changes in geography composition. Unmeasured risks remain
+NOT_ASSESSED; randomization does not remove interference or measurement problems.
+"""
+
+
+def plan_geo_experiment(
+    panel: pd.DataFrame,
+    *,
+    output_dir: str | Path | None = None,
+    method: str = "blocked",
+    seed: int = 2026,
+    holdout_weeks: int = 13,
+    baseline_weeks: int = 8,
+    treatment_weeks: int = 8,
+    min_geos_per_arm: int = 8,
+    block_count: int = 4,
+    channel_group: str = "unspecified channel group",
+    alpha: float = 0.05,
+    target_power: float = 0.80,
+) -> dict[str, Any]:
+    """Create a reproducible, non-evidence geo assignment plan from historical data."""
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    if not 0 < alpha < 1 or not 0 < target_power < 1:
+        raise ValueError("alpha and target_power must be between zero and one")
+    if min_geos_per_arm < 2:
+        raise ValueError("min_geos_per_arm must be at least two")
+
+    training, dates, training_end = _training_panel(panel, holdout_weeks=holdout_weeks)
+    features = _baseline_features(
+        training,
+        dates,
+        baseline_weeks=baseline_weeks,
+        treatment_weeks=treatment_weeks,
+    )
+    n = len(features)
+    if n < 4:
+        raise ValueError("At least four geographies are required for a two-arm design")
+    if method == "matched_pair" and n % 2:
+        raise ValueError("Matched-pair design requires an even geography count")
+
+    rng = np.random.default_rng(seed)
+    blocks = _make_blocks(features, method, rng, block_count=block_count)
+    treatment, block_labels = _assign(
+        features["geo"].astype(str).tolist(),
+        method,
+        rng,
+        blocks=blocks or None,
+    )
+    assignment = features[["geo", "pre_kpi_per_1000", "population"]].copy()
+    assignment["assignment"] = np.where(treatment == 1, "treatment", "control")
+    assignment["randomization_block"] = block_labels
+    counts = assignment["assignment"].value_counts().to_dict()
+    n_treatment = int(counts.get("treatment", 0))
+    n_control = int(counts.get("control", 0))
+    warnings: list[str] = []
+    if min(n_treatment, n_control) < min_geos_per_arm:
+        warnings.append(
+            f"Only {min(n_treatment, n_control)} geographies are assigned to the smaller "
+            f"arm. The requested minimum is {min_geos_per_arm}."
+        )
+    if n < 20:
+        warnings.append(
+            "The available cluster count is small. Conventional cluster-level inference "
+            "and power estimates may be unstable."
+        )
+    if n < 40:
+        warnings.append(
+            f"The panel contains {n} geographies, fewer than the 40 geographies in the "
+            "pinned project dataset."
+        )
+
+    pre_dates = dates[-(baseline_weeks + treatment_weeks) : -treatment_weeks]
+    post_dates = dates[-treatment_weeks:]
+    manifest = {
+        "schema_version": "geo-experiment-design.v1",
+        "status": "DESIGN_ONLY",
+        "design_only": True,
+        "synthetic": True,
+        "evidence_eligible": False,
+        "experiment_id": None,
+        "randomization_unit": "geo",
+        "randomization_method": method,
+        "randomization_seed": seed,
+        "assignment_mechanism": (
+            "One geography is randomly assigned within each matched pair."
+            if method == "matched_pair"
+            else "Treatment is randomly allocated within the pre-defined blocks."
+            if method == "blocked"
+            else "Treatment geographies are selected uniformly without replacement."
+        ),
+        "n_geographies": n,
+        "n_treatment": n_treatment,
+        "n_control": n_control,
+        "min_geos_per_arm": min_geos_per_arm,
+        "channel_group": channel_group,
+        "kpi_definition": "Weekly conversions per 1,000 residents",
+        "estimand": "itt_geo_mean_post_kpi_per_1000",
+        "baseline_weeks": baseline_weeks,
+        "treatment_weeks": treatment_weeks,
+        "pre_period_start": pre_dates[0].date().isoformat(),
+        "pre_period_end": pre_dates[-1].date().isoformat(),
+        "treatment_start": post_dates[0].date().isoformat(),
+        "treatment_end": post_dates[-1].date().isoformat(),
+        "post_period_start": post_dates[0].date().isoformat(),
+        "post_period_end": post_dates[-1].date().isoformat(),
+        "training_end": training_end,
+        "holdout_weeks_excluded": holdout_weeks,
+        "historical_planning_data_only": True,
+        "planned_exclusions": [],
+        "alpha": alpha,
+        "target_power": target_power,
+        "warnings": warnings,
+        "known_interference_risks": [
+            "Cross-geo media spillovers",
+            "Shared national campaigns",
+            "Control-group exposure",
+            "Differential treatment delivery",
+            "Concurrent interventions",
+            "Geography migration or composition changes",
+        ],
+        "pre_analysis_plan_reference": None,
+        "source": {
+            "kind": "simulated_historical_panel_for_design_planning",
+            "description": (
+                "The panel is used only to measure historical variation and build a "
+                "hypothetical assignment plan. No randomized experiment was run."
+            ),
+        },
+        "assignment": assignment.to_dict(orient="records"),
+        "randomization_blocks": blocks,
+    }
+    preregistration = _preregistration(
+        channel_group=channel_group,
+        baseline_weeks=baseline_weeks,
+        treatment_weeks=treatment_weeks,
+        n_geographies=n,
+        n_treatment=n_treatment,
+        n_control=n_control,
+        alpha=alpha,
+        target_power=target_power,
+    )
+    result = {
+        "status": "DESIGN_ONLY",
+        "manifest": _json_safe(manifest),
+        "assignment": assignment,
+        "pre_analysis_plan": preregistration,
+    }
+    if output_dir is not None:
+        destination = Path(output_dir)
+        destination.mkdir(parents=True, exist_ok=True)
+        assignment.to_csv(destination / "design_assignment.csv", index=False)
+        _write_json(destination / "design_manifest.json", manifest)
+        (destination / "pre_analysis_plan.md").write_text(
+            preregistration, encoding="utf-8"
+        )
+    return result
+
+
+def _fit_cluster_level_effect(
+    outcome: np.ndarray,
+    treatment: np.ndarray,
+    baseline: np.ndarray,
+    log_population: np.ndarray,
+) -> tuple[float, float, float]:
+    """Return a geo-level ANCOVA coefficient, HC2 SE and two-sided p-value."""
+    n = len(outcome)
+    x = np.column_stack(
+        [np.ones(n), treatment.astype(float), baseline.astype(float), log_population]
+    )
+    if n <= x.shape[1] + 1:
+        return float("nan"), float("nan"), float("nan")
+    xtx_inv = np.linalg.pinv(x.T @ x)
+    beta = xtx_inv @ x.T @ outcome
+    residual = outcome - x @ beta
+    leverage = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
+    adjustment = np.maximum(1.0 - leverage, 1e-8)
+    weighted_x = x * (residual**2 / adjustment)[:, None]
+    covariance = xtx_inv @ (x.T @ weighted_x) @ xtx_inv
+    se = float(np.sqrt(max(covariance[1, 1], 0.0)))
+    df = n - x.shape[1]
+    if se <= 0 or not np.isfinite(se):
+        return float(beta[1]), se, float("nan")
+    statistic = float(beta[1] / se)
+    p_value = float(2.0 * t.sf(abs(statistic), df))
+    return float(beta[1]), se, p_value
+
+
+def _analytical_power(
+    effect: float,
+    sd: float,
+    n_geo: int,
+    ratio: float,
+    alpha: float,
+) -> float:
+    n_treat = max(int(round(n_geo * ratio)), 1)
+    n_control = n_geo - n_treat
+    if n_control < 2 or n_treat < 2 or sd <= 0:
+        return 0.0
+    se = sd * np.sqrt(1.0 / n_treat + 1.0 / n_control)
+    df = n_geo - 4
+    if df <= 0:
+        return 0.0
+    critical = float(t.ppf(1.0 - alpha / 2.0, df))
+    noncentrality = abs(effect) / se
+    power = nct.sf(critical, df, noncentrality) + nct.cdf(-critical, df, noncentrality)
+    return float(np.clip(power, 0.0, 1.0))
+
+
+def simulate_geo_power(
+    panel: pd.DataFrame,
+    design_manifest: dict[str, Any],
+    *,
+    effect_grid: list[float] | tuple[float, ...] | None = None,
+    alpha: float = 0.05,
+    target_powers: tuple[float, ...] = (0.80, 0.90),
+    simulations: int = 500,
+    seed: int = 2026,
+    allocation_ratios: tuple[float, ...] = (0.50, 0.60, 0.70),
+) -> dict[str, Any]:
+    """Estimate MDE and power with geo-cluster moving-block residual simulation.
+
+    Every replicate assigns whole geographies. Contiguous weekly residual blocks are
+    resampled, preserving within-geography temporal dependence and common time alignment.
+    Simulated effects are assumptions for design planning, not observed treatment effects.
+    """
+    if design_manifest.get("status") != "DESIGN_ONLY" or not design_manifest.get(
+        "synthetic", False
+    ):
+        raise ValueError("Power planning requires a DESIGN_ONLY manifest")
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must be between zero and one")
+    if simulations < 50:
+        raise ValueError("simulations must be at least 50")
+    if not target_powers or any(not 0 < value < 1 for value in target_powers):
+        raise ValueError("target_powers must contain values between zero and one")
+
+    holdout_weeks = int(design_manifest.get("holdout_weeks_excluded", 13))
+    training, dates, _ = _training_panel(panel, holdout_weeks=holdout_weeks)
+    geographies = sorted(training["geo"].astype(str).unique().tolist())
+    expected_geos = int(design_manifest.get("n_geographies", 0))
+    if len(geographies) != expected_geos:
+        raise ValueError("Design manifest geography count does not match the planning panel")
+    treatment_weeks = int(design_manifest["treatment_weeks"])
+    baseline_weeks = int(design_manifest["baseline_weeks"])
+    features = _baseline_features(
+        training,
+        dates,
+        baseline_weeks=baseline_weeks,
+        treatment_weeks=treatment_weeks,
+    ).set_index("geo").loc[geographies]
+    matrix_frame = training.assign(
+        kpi_per_1000=training["conversions"] / training["population"] * 1000.0
+    ).pivot(index="geo", columns="time", values="kpi_per_1000")
+    matrix = matrix_frame.loc[geographies].to_numpy(dtype=float)
+    geo_means = matrix.mean(axis=1, keepdims=True)
+    week_means = matrix.mean(axis=0, keepdims=True)
+    residuals = matrix - geo_means - week_means + float(matrix.mean())
+    residual_sd = float(np.std(residuals, ddof=1))
+    if not np.isfinite(residual_sd) or residual_sd <= 0:
+        raise ValueError("Historical panel does not contain usable within-geo variation")
+
+    base = features["pre_kpi_per_1000"].to_numpy(dtype=float)
+    log_population = features["log_population"].to_numpy(dtype=float)
+    post_starts = len(dates) - treatment_weeks + 1
+    if post_starts < 1:
+        raise ValueError("Not enough training weeks for the treatment window")
+
+    if effect_grid is None:
+        maximum = max(3.0 * residual_sd / np.sqrt(treatment_weeks), 0.05)
+        effects = np.linspace(0.0, maximum, 11)
+    else:
+        effects = np.asarray(effect_grid, dtype=float)
+        if effects.ndim != 1 or len(effects) < 2 or not np.isfinite(effects).all():
+            raise ValueError("effect_grid must contain at least two finite numbers")
+        if (effects < 0).any() or not np.all(np.diff(effects) > 0):
+            raise ValueError("effect_grid must be increasing and non-negative")
+
+    method = str(design_manifest["randomization_method"])
+    blocks = {
+        str(key): [str(item) for item in values]
+        for key, values in design_manifest.get("randomization_blocks", {}).items()
+    }
+    rng = np.random.default_rng(seed)
+    rows: list[dict[str, Any]] = []
+    for ratio in allocation_ratios:
+        if not 0 < ratio < 1:
+            raise ValueError("allocation_ratios must be between zero and one")
+        if method == "matched_pair" and not np.isclose(ratio, 0.5):
+            continue
+        for effect in effects:
+            significant = 0
+            for _ in range(simulations):
+                start = int(rng.integers(0, post_starts))
+                error_block = residuals[:, start : start + treatment_weeks].mean(axis=1)
+                if len(error_block) != len(geographies):
+                    raise RuntimeError("Residual block selection returned an incomplete window")
+                assignment, _ = _assign(
+                    geographies,
+                    method,
+                    rng,
+                    ratio=float(ratio),
+                    blocks=blocks or None,
+                )
+                outcome = base + error_block + float(effect) * assignment
+                _, _, p_value = _fit_cluster_level_effect(
+                    outcome, assignment, base, log_population
+                )
+                if np.isfinite(p_value) and p_value < alpha:
+                    significant += 1
+            power = significant / simulations
+            mcse = float(np.sqrt(power * (1.0 - power) / simulations))
+            rows.append(
+                {
+                    "allocation_ratio": float(ratio),
+                    "effect_per_1000": float(effect),
+                    "power": float(power),
+                    "monte_carlo_se": mcse,
+                    "simulations": simulations,
+                    "alpha": alpha,
+                }
+            )
+
+    power_curve = pd.DataFrame(rows)
+    mde_by_ratio: dict[str, Any] = {}
+    for ratio, group in power_curve.groupby("allocation_ratio"):
+        group = group.sort_values("effect_per_1000")
+        result_for_ratio = {}
+        for target in target_powers:
+            candidates = group.loc[group["power"] >= target, "effect_per_1000"]
+            result_for_ratio[str(target)] = (
+                float(candidates.iloc[0]) if not candidates.empty else None
+            )
+        mde_by_ratio[str(ratio)] = result_for_ratio
+
+    observed_post_sd = float(
+        np.std(residuals[:, -treatment_weeks:].mean(axis=1), ddof=1)
+    )
+    reference_effect = float(effects[-1])
+    required_geographies = None
+    required_for_reference = None
+    for n_geo in range(8, 401, 2):
+        if _analytical_power(
+            reference_effect, observed_post_sd, n_geo, 0.5, alpha
+        ) >= max(target_powers):
+            required_geographies = n_geo
+            required_for_reference = {
+                "effect_per_1000": reference_effect,
+                "target_power": max(target_powers),
+                "method": "two-sample noncentral-t approximation at geo level",
+                "variance_source": "historical two-way-demeaned weekly geo rates",
+            }
+            break
+
+    warnings = [
+        "Power estimates use historical simulated panel variation and moving time blocks. They are not evidence from a randomized experiment.",
+        "The simulation unit and inference unit are geographies. Geo-week rows are not treated as independent clusters.",
+        "With only 40 available geographies, power is sensitive to cluster count and treatment-control balance.",
+    ]
+    if required_geographies is None or required_geographies > len(geographies):
+        warnings.append(
+            "The approximate geography requirement for the largest requested hypothetical effect "
+            "exceeds the available cluster count or could not be estimated within 400 geographies."
+        )
+    if method == "matched_pair" and len(allocation_ratios) > 1:
+        warnings.append(
+            "Unequal allocation ratios are not simulated for matched-pair randomization."
+        )
+
+    return _json_safe(
+        {
+            "status": "DESIGN_ONLY",
+            "synthetic": True,
+            "evidence_eligible": False,
+            "method": "geo-cluster moving-block residual simulation with HC2 geography-level inference",
+            "randomization_method": method,
+            "geographies": len(geographies),
+            "treatment_weeks": treatment_weeks,
+            "baseline_weeks": baseline_weeks,
+            "temporal_resampling": {
+                "method": "common contiguous weekly blocks sampled with replacement",
+                "block_length_weeks": treatment_weeks,
+                "two_way_demeaning": True,
+                "geography_unit_preserved": True,
+            },
+            "historical_variation": {
+                "within_geo_week_residual_sd_per_1000": residual_sd,
+                "post_window_residual_sd_per_1000": observed_post_sd,
+                "source": "training-only simulated historical panel",
+            },
+            "assumptions": {
+                "significance_level": alpha,
+                "target_powers": list(target_powers),
+                "treatment_effects_per_1000": effects.tolist(),
+                "treatment_effect_is_assumed": True,
+                "treatment_effect_is_not_observed": True,
+                "post_window_length": treatment_weeks,
+                "covariates": ["pre_period_kpi_per_1000", "log_population"],
+            },
+            "simulations_per_effect_and_allocation": simulations,
+            "random_seed": seed,
+            "power_curve": power_curve.to_dict(orient="records"),
+            "mde_by_allocation_ratio": mde_by_ratio,
+            "approximate_required_geographies": required_geographies,
+            "required_geographies_assumptions": required_for_reference,
+            "warnings": warnings,
+            "interpretation": (
+                "Design planning only. Historical simulated variation and hypothetical effects "
+                "cannot be represented as randomization results or model validation."
+            ),
+        }
+    )
+
+
+def write_power_outputs(
+    power_result: dict[str, Any],
+    output_dir: str | Path,
+) -> tuple[Path, Path]:
+    """Write the design-only power report and its power-curve CSV."""
+    if (
+        power_result.get("status") != "DESIGN_ONLY"
+        or power_result.get("synthetic") is not True
+    ):
+        raise ValueError("Only DESIGN_ONLY power results may be written by this function")
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    json_path = output / "power_analysis.json"
+    csv_path = output / "power_curve.csv"
+    report_path = output / "power_report.md"
+    _write_json(json_path, power_result)
+    pd.DataFrame(power_result["power_curve"]).to_csv(csv_path, index=False)
+    lines = [
+        "# Geographic experiment power analysis",
+        "",
+        "**Status: DESIGN_ONLY.** These calculations use historical simulated panel variation.",
+        "",
+        f"- Geographies: {power_result['geographies']}",
+        f"- Randomization: {power_result['randomization_method']}",
+        f"- Simulations per effect and allocation: {power_result['simulations_per_effect_and_allocation']}",
+        f"- Approximate required geographies at the largest effect: {power_result['approximate_required_geographies']}",
+        "",
+        "## Warnings",
+        "",
+        *[f"- {warning}" for warning in power_result["warnings"]],
+        "",
+        "The effect values in the power curve are hypothetical assumptions. No experiment was run.",
+    ]
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+    return json_path, csv_path
