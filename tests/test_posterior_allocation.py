@@ -11,11 +11,11 @@ from mmm_decision_lab.posterior_allocation import (
     _native_bounds,
     _optimize_single_draw,
     _posterior_gate,
+    draw_influence_summary,
     interpolate_response,
     lower_tail_expected_value,
-    draw_influence_summary,
-    rebalance_candidate_spend,
     rank_probabilities,
+    rebalance_candidate_spend,
     summarize_draws,
 )
 

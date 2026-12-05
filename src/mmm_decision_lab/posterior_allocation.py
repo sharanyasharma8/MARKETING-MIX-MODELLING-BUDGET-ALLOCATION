@@ -1048,7 +1048,7 @@ def run_posterior_allocation_assessment(
                     "probability_receiving_more_than_historical": float(np.mean(spends[:, index] > historical[index])),
                     "change_from_historical_summary": summarize_draws(spends[:, index] - historical[index]),
                     "change_from_historical_pct_summary": summarize_draws(spends[:, index] / historical[index] - 1.0),
-                    "probability_spend_above_existing_point_estimate": float(np.mean(spends[:, index] > optimized_export[channel])),
+                    "probability_spend_above_existing_point_estimate": float(np.mean(spends[:, index] > existing_point_spend[index])),
                 }
             )
         lower, upper = _native_bounds(historical, unrounded_historical_budget, SCENARIOS[scenario_name], grid.round_factor)
@@ -1165,7 +1165,7 @@ def run_posterior_allocation_assessment(
                     "probability_spend_below_historical": float(np.mean(spend[:, index] < historical[index])),
                     "probability_spend_equal_historical": float(np.mean(spend[:, index] == historical[index])),
                     "probability_spend_above_existing_point_estimate": float(
-                        np.mean(spend[:, index] > optimized_export[channel])
+                        np.mean(spend[:, index] > existing_point_spend[index])
                     ),
                     "probability_lower_constraint_binding": float(
                         np.mean(np.isclose(spend[:, index], lower[index], atol=tolerance, rtol=0))
