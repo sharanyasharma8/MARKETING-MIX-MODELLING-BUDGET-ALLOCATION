@@ -119,6 +119,20 @@ def _is_sha256(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{64}", value) is not None
 
 
+def _flag(value: Any) -> bool | None:
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)) and value in {0, 1}:
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "yes", "1"}:
+            return True
+        if normalized in {"false", "no", "0"}:
+            return False
+    return None
+
+
 def _hc2(
     outcome: np.ndarray,
     design: np.ndarray,
@@ -196,7 +210,17 @@ def validate_experiment_data(
         issues.append(f"Experiment manifest is missing fields: {missing}")
     if missing_columns:
         issues.append(f"Experiment observations are missing columns: {missing_columns}")
-    synthetic = manifest.get("synthetic") is True
+    if not isinstance(manifest.get("synthetic"), bool) or not isinstance(
+        manifest.get("design_only"), bool
+    ):
+        return {
+            "status": "DATA_INVALID",
+            "valid": False,
+            "synthetic": False,
+            "issues": ["synthetic and design_only must be explicit boolean values."],
+            "warnings": warnings,
+        }
+    synthetic = manifest["synthetic"]
     if manifest.get("design_only") is True:
         return {
             "status": "DESIGN_ONLY",
@@ -303,6 +327,8 @@ def validate_experiment_data(
                     raise ValueError("Experiment observations do not match the declared source SHA-256")
 
         frame = observations.copy()
+        if frame.empty:
+            raise ValueError("Experiment observations contain no geo-week rows")
         frame["experiment_id"] = frame["experiment_id"].astype(str).str.strip()
         frame["geo"] = frame["geo"].astype(str).str.strip()
         frame["assignment"] = frame["assignment"].astype(str).str.strip().str.lower()
@@ -342,6 +368,23 @@ def validate_experiment_data(
             raise ValueError("Exposure and media spend cannot be negative")
         if (frame["population"] <= 0).any():
             raise ValueError("Population must be positive")
+        for flag_column in ("concurrent_intervention", "geo_migration"):
+            if flag_column in frame:
+                normalized_flags = frame[flag_column].map(_flag)
+                if normalized_flags.isna().any():
+                    raise ValueError(f"{flag_column} must contain boolean values")
+                frame[flag_column] = normalized_flags.astype(bool)
+        if "neighbor_treatment_share" in frame:
+            frame["neighbor_treatment_share"] = pd.to_numeric(
+                frame["neighbor_treatment_share"], errors="coerce"
+            )
+            if (
+                frame["neighbor_treatment_share"].isna().any()
+                or not np.isfinite(frame["neighbor_treatment_share"]).all()
+                or (frame["neighbor_treatment_share"] < 0).any()
+                or (frame["neighbor_treatment_share"] > 1).any()
+            ):
+                raise ValueError("neighbor_treatment_share must be finite and in [0, 1]")
         if frame.duplicated(["geo", "time"]).any():
             raise ValueError("Duplicate geography-week observations are not allowed")
 
@@ -351,6 +394,9 @@ def validate_experiment_data(
         observed_geos = sorted(frame["geo"].unique().tolist())
         if sorted(declared_geos) != observed_geos:
             raise ValueError("Observed geographies do not match the manifest geography list")
+        arm_counts = frame.groupby("geo")["assignment"].first().value_counts()
+        if arm_counts.get("treatment", 0) < 2 or arm_counts.get("control", 0) < 2:
+            raise ValueError("At least two geographies are required in each assignment arm")
         population_cv = (
             frame.groupby("geo")["population"].agg(["mean", "std"])
             .assign(cv=lambda values: values["std"].fillna(0.0) / values["mean"])
