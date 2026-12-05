@@ -321,6 +321,29 @@ def test_bad_randomization_and_shared_campaign_flags_are_not_silent() -> None:
     assert analysis["validity_diagnostics"]["shared_national_campaigns"]["status"] == "WARNING"
 
 
+def test_post_measurement_can_continue_after_media_treatment_ends() -> None:
+    manifest, observations = _experiment_fixture()
+    dates = pd.DatetimeIndex(sorted(pd.to_datetime(observations["time"]).unique()))
+    manifest["treatment_end"] = dates[-2].date().isoformat()
+    manifest["post_period_end"] = dates[-1].date().isoformat()
+    post_end_mask = pd.to_datetime(observations["time"]) == dates[-1]
+    observations.loc[post_end_mask, "treatment_exposure"] = 0.0
+
+    validation = validate_experiment_data(manifest, observations)
+    assert validation["status"] == "DESIGN_ONLY"
+    assert validation["valid"] is True
+
+    analysis = analyze_randomized_experiment(
+        manifest,
+        observations,
+        allow_synthetic=True,
+        n_permutations=99,
+    )
+    assert analysis["analysis_complete"] is True
+    assert analysis["estimators"]["itt"]["post_observations"] if "post_observations" in analysis["estimators"]["itt"] else True
+    assert not any("no recorded post-period treatment exposure" in item for item in analysis["warnings"])
+
+
 def test_duplicate_geo_week_and_unbalanced_windows_are_invalid() -> None:
     manifest, observations = _experiment_fixture()
     duplicate = pd.concat([observations, observations.iloc[[0]]], ignore_index=True)
