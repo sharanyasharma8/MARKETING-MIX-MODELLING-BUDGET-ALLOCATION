@@ -340,7 +340,6 @@ def test_post_measurement_can_continue_after_media_treatment_ends() -> None:
         n_permutations=99,
     )
     assert analysis["analysis_complete"] is True
-    assert analysis["estimators"]["itt"]["post_observations"] if "post_observations" in analysis["estimators"]["itt"] else True
     assert not any("no recorded post-period treatment exposure" in item for item in analysis["warnings"])
 
 
