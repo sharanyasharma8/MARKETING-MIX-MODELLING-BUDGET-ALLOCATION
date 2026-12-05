@@ -62,7 +62,7 @@ The strict gate **FAILS** because one stochastic parameter remains unassessed, R
 
 The current standard AKS fit is **not converged under the strict diagnostic gate** and is **not approved for real campaign decisions**. Do not use posterior ROI/mROI point estimates, response curves or optimizer output as approved channel rankings or a campaign budget recommendation.
 
-The project portfolio/software status is `RELEASED_WITH_DOCUMENTED_LIMITATIONS`; the statistical/campaign-use status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The previous primary review of run #47153434057 is superseded for current-primary reporting and its older metrics must not be copied into this report.
+The project portfolio/software status is `COMPLETE` (release candidate; not yet tagged); the statistical/campaign-use status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. A release tag has not been created. The previous primary review of run #47153434057 is superseded for current-primary reporting and its older metrics must not be copied into this report.
 
 
 > **Supporting-file currency:** The narrative above is based on AKS run #47525444481 / artifact #15935818860. The existing `reports/model_diagnostics_review.json` and companion CSV exports from the prior review are archived evidence for the older #471534 model, not the machine-readable export of this AKS run. Use `posterior_diagnostics.json` and `rhat_by_parameter.csv` inside artifact #15935818860 together with PR #56's prior-aware classification for the current candidate.
