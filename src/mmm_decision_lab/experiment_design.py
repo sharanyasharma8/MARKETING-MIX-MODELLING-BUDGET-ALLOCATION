@@ -686,13 +686,21 @@ def simulate_geo_power(
         raise ValueError("Matched-pair designs support only 50/50 allocation")
 
     holdout_weeks = int(design_manifest.get("holdout_weeks_excluded", 13))
-    excluded_geographies = [
-        str(value) for value in design_manifest.get("excluded_geographies", [])
-    ]
+    excluded_geographies = design_manifest.get("excluded_geographies", [])
+    if (
+        not isinstance(excluded_geographies, list)
+        or any(not isinstance(geo, str) or not geo.strip() for geo in excluded_geographies)
+        or len(excluded_geographies) != len(set(excluded_geographies))
+    ):
+        raise ValueError("Design manifest excluded_geographies must be a unique list of identifiers")
+    if "geo" not in panel:
+        raise ValueError("Planning panel must include a geo column")
     power_panel = panel.copy()
-    if excluded_geographies:
-        power_geo = power_panel["geo"].astype(str).str.strip()
-        power_panel = power_panel.loc[~power_geo.isin(excluded_geographies)].copy()
+    power_geo = power_panel["geo"].astype(str).str.strip()
+    unknown_exclusions = sorted(set(excluded_geographies) - set(power_geo.unique()))
+    if unknown_exclusions:
+        raise ValueError(f"Design manifest excludes unknown geographies: {unknown_exclusions}")
+    power_panel = power_panel.loc[~power_geo.isin(excluded_geographies)].copy()
     training, dates, _ = _training_panel(power_panel, holdout_weeks=holdout_weeks)
     geographies = sorted(training["geo"].astype(str).unique().tolist())
     expected_geos = int(design_manifest.get("n_geographies", 0))
