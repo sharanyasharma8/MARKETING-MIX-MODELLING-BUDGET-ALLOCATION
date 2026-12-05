@@ -32,6 +32,38 @@ The available panel contains 40 simulated geographies. The design and power outp
 
 Power estimates depend on the assumed intervention effect, measurement window, variance structure, temporal dependence and randomization mechanism. Small geography counts can make cluster-level inference unstable. The plan must be reviewed against the actual market structure, media delivery, interference risks and operational ability to isolate treatment before a real experiment begins.
 
+## Reproducible design-planning run
+
+The workflow ran the blocked design and power analysis against the pinned historical panel on 5 December 2026. The final 13 weeks were excluded from all planning features. The design used eight baseline weeks, eight treatment weeks, 40 geography clusters and 500 Monte Carlo simulations per effect and allocation. Each simulation used 199 assignment permutations for a baseline-adjusted ANCOVA statistic, with treatment assigned at the geography level.
+
+The historical mean KPI was 19,021.32 conversions per 1,000 residents. The reported effects below are hypothetical assumptions, not observed lift.
+
+### Interpolated MDE
+
+| Treatment/control allocation | 80% power MDE per 1,000 | Baseline-relative lift | 90% power MDE per 1,000 | Baseline-relative lift |
+|---|---:|---:|---:|---:|
+| 50/50 | 2,555.74 | 13.44% | 2,993.37 | 15.74% |
+| 60/40 | 2,555.63 | 13.44% | 2,944.02 | 15.48% |
+| 70/30 | 2,716.76 | 14.28% | 3,123.50 | 16.42% |
+
+MDE is linearly interpolated between points of the monotone cumulative maximum of the empirical Monte Carlo power curve. It is a planning estimate from a finite effect grid.
+
+For a 50/50 allocation, simulated power was 9.0% at an assumed 621 conversions per 1,000 (3.27% of baseline), 26.4% at 1,243 (6.54%), 55.2% at 1,864 (9.80%), 78.4% at 2,486 (13.07%) and 92.6% at 3,107 (16.33%).
+
+### Null rejection and cluster-count sensitivity
+
+| Allocation | Rejection rate at zero assumed effect | Monte Carlo SE | Approximate geographies at 80% MDE | Approximate geographies at 90% MDE |
+|---|---:|---:|---:|---:|
+| 50/50 | 3.8% | 0.86 percentage points | 37 | 36 |
+| 60/40 | 5.0% | 0.97 percentage points | 38 | 39 |
+| 70/30 | 4.2% | 0.90 percentage points | 39 | 39 |
+
+The geography counts in the final two columns are a separate two-sample non-central-t approximation. It does not include ANCOVA covariate precision and is not the primary randomization-inference result. The 36 to 39 required geographies are close to the 40 available clusters, leaving little room for exclusions or unusable markets.
+
+**Design conclusion:** the panel may be able to plan for very large effects under the stated assumptions, but it does not support well-powered detection of modest effects. At the 50/50 split, an assumed 3.3% baseline-relative lift produced only 9% simulated power. A useful real study would need more independent geographies, a materially longer or more informative outcome window, or a scientifically defensible source of variance reduction. It must not obtain apparent power by treating geo-week rows as independent units.
+
+This run remains DESIGN_ONLY. The data are simulated historical panel variation, the effects are assumed, and no randomized treatment or control group was observed. The Type I rejection rates are Monte Carlo checks of the planning algorithm, not experiment results or evidence of MMM causal validity.
+
 ## Calibration limits
 
 The existing Meridian channel ROI and mROI summaries describe historical model quantities. They are not posterior draws for the exact treatment effect, population, channel, geography and measurement window of a randomized experiment.
