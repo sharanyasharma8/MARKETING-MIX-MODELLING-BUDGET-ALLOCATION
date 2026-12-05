@@ -936,7 +936,9 @@ def analyze_randomized_experiment(
         "status": "DESIGN_ONLY" if validation["synthetic"] else "EXPERIMENT_ANALYSIS_COMPLETE",
         "analysis_complete": True,
         "synthetic": validation["synthetic"],
-        "evidence_eligible": not validation["synthetic"],
+        "evidence_eligible": False,
+        "review_status": "NOT_REVIEWED",
+        "independent_review_required": True,
         "experiment_id": manifest["experiment_id"],
         "randomization_unit": "geo",
         "randomization_method": manifest["randomization_method"],
@@ -1112,6 +1114,10 @@ def register_experiment_evidence(
     analysis_result: dict[str, Any],
     manifest_source: Mapping[str, Any] | str | Path,
     registry_path: str | Path,
+    *,
+    reviewed_by: str | None = None,
+    review_reference: str | None = None,
+    reviewed_at: str | None = None,
 ) -> Path:
     """Append a completed genuine experiment to an explicit evidence registry."""
     manifest = _read_manifest(manifest_source)
@@ -1133,8 +1139,14 @@ def register_experiment_evidence(
         raise ValueError("Only provenance records marked observed_experiment can be registered")
     if analysis_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
         raise ValueError("Only completed analysis of genuine observations can be registered")
-    if not analysis_result.get("evidence_eligible", False):
-        raise ValueError("Analysis result is not evidence eligible")
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in (reviewed_by, review_reference, reviewed_at)
+    ):
+        raise ValueError(
+            "Independent registration requires reviewed_by, review_reference and reviewed_at"
+        )
+    _date(reviewed_at, "reviewed_at")
     destination = Path(registry_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     records = []
@@ -1145,14 +1157,23 @@ def register_experiment_evidence(
     experiment_id = str(manifest["experiment_id"])
     if any(str(record.get("experiment_id")) == experiment_id for record in records):
         raise ValueError(f"Experiment {experiment_id!r} is already registered")
+    review_record = {
+        "reviewed_by": reviewed_by.strip(),
+        "review_reference": review_reference.strip(),
+        "reviewed_at": _date(reviewed_at, "reviewed_at").date().isoformat(),
+    }
+    analysis_result["evidence_eligible"] = True
+    analysis_result["review_status"] = "INDEPENDENTLY_REVIEWED"
+    analysis_result["independent_review"] = review_record
     records.append(
         {
             "experiment_id": experiment_id,
             "version": int(manifest["version"]),
-            "status": "EXPERIMENT_ANALYSIS_COMPLETE",
+            "status": "INDEPENDENTLY_REVIEWED",
             "synthetic": False,
             "source": manifest["source"],
             "pre_analysis_plan_reference": manifest["pre_analysis_plan_reference"],
+            "review": review_record,
             "analysis_file_hash": hashlib.sha256(
                 json.dumps(
                     _json_safe(analysis_result), sort_keys=True
