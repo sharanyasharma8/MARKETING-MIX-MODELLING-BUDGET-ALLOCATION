@@ -40,10 +40,6 @@ jobs:
         run: python -m pip install -e ".[mmm,dev]"
       - name: Verify pinned Meridian version
         run: python -c "import meridian; assert meridian.__version__ == '2.2.2'; print('Google Meridian', meridian.__version__)"
-      - name: Canonicalize calibration import order
-        run: |
-          ruff check --select I --fix src/mmm_decision_lab/experiment_calibration.py
-          git diff -- src/mmm_decision_lab/experiment_calibration.py
       - name: Ruff (experiment framework)
         run: >
           ruff check
