@@ -132,7 +132,9 @@ mmm-lab experiment-power \
   --output artifacts/experiment-power
 ~~~
 
-The outputs are power_analysis.json, power_curve.csv and power_report.md.
+The outputs are power_analysis.json, power_curve.csv, power_curve.svg and power_report.md.
+The report separates interpolated MDEs and their relative baseline lifts from the
+approximate geography requirements and the largest-effect scenario.
 
 ## 5. Experimental effect estimation
 
