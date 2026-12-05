@@ -170,3 +170,107 @@ def test_rank_probabilities_split_ties_without_channel_order_bias() -> None:
         result[["rank_1_probability", "rank_2_probability", "rank_3_probability"]].sum(axis=1),
         np.ones(3),
     )
+
+
+def test_write_report_uses_each_scenario_for_rank_probability_rows(tmp_path) -> None:
+    from mmm_decision_lab.posterior_allocation import _write_report
+
+    channels = ["Channel0", "Channel1"]
+    scenario = "reference_30"
+    channel_rows = [
+        {"channel": channel, "median": 10.0, "ci90_low": 9.0, "ci90_high": 11.0}
+        for channel in channels
+    ]
+    stability_rows = [
+        {
+            "channel": channel,
+            "probability_spend_above_historical": 0.5,
+            "probability_lower_constraint_binding": 0.1,
+            "probability_upper_constraint_binding": 0.2,
+        }
+        for channel in channels
+    ]
+    draw_summary = {
+        "constraint_fraction": 0.30,
+        "objective_incremental_revenue": {
+            "mean": 100.0,
+            "median": 99.0,
+            "ci90_low": 90.0,
+            "ci90_high": 110.0,
+        },
+        "probability_outperforms_historical_allocation": 0.6,
+        "mean_objective_improvement_over_historical": 5.0,
+        "objective_lower_5pct_expected_value": 80.0,
+        "channel_spend_summary": channel_rows,
+        "channel_share_summary": channel_rows,
+        "channel_roi_summary": channel_rows,
+        "channel_grid_mroi_summary": channel_rows,
+        "channel_stability_probabilities": stability_rows,
+    }
+    rank_rows = [
+        {"scenario": scenario, "label": channel, "rank_1_probability": 0.5}
+        for channel in channels
+    ]
+    result = {
+        "disposition": "DESCRIPTIVE_ONLY_CONVERGENCE_GATE_FAILED",
+        "approval_status": "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
+        "source_model": {
+            "workflow_run_id": 1,
+            "artifact_id": 2,
+            "serialized_model_sha256": "abc",
+            "meridian_version": "2.2.2",
+            "posterior_draws_used": 4000,
+            "model_diagnostic_gate": {
+                "status": "FAIL",
+                "decision_evidence_eligible": False,
+                "max_defined_rhat": 1.05,
+                "rhat_above_1_01_count": 288,
+                "undefined_rhat_count": 7,
+                "minimum_bulk_ess": 66.0,
+                "minimum_tail_ess": 201.0,
+                "sampler_divergence_count": 62,
+            },
+        },
+        "optimization": {
+            "optimization_start": "2021-01-25",
+            "optimization_end": "2023-10-16",
+            "optimization_weeks": 143,
+            "holdout_start": "2023-10-23",
+            "holdout_end": "2024-01-15",
+            "total_budget": 100.0,
+            "native_grid_rounded_fixed_budget": 100.0,
+            "grid_step_size": 1.0,
+            "grid_gtol": 0.001,
+            "channels": channels,
+        },
+        "draw_wise_optimization": {scenario: draw_summary},
+        "channel_rank_probabilities": {
+            "optimized_spend": rank_rows,
+            "optimized_roi": rank_rows,
+            "grid_marginal_roi": rank_rows,
+        },
+        "fixed_candidate_assessments": {
+            "equal_weight_assumption": {"status": "NOT_ASSESSED"}
+        },
+        "source_export_reconciliation": {
+            "historical_allocation": {
+                "status": "RECONCILED_WITHIN_2PCT",
+                "max_channel_relative_error": 0.001,
+                "max_channel_roi_relative_error": 0.001,
+            }
+        },
+        "native_grid_reconciliation": {
+            "saved_point_allocation_comparison": {
+                "max_absolute_channel_difference": 1.0,
+                "reconciles_within_one_coarse_grid_step": True,
+            }
+        },
+        "constraint_sensitivity": [],
+    }
+
+    _write_report(result, tmp_path)
+    report = (tmp_path / "POSTERIOR_ALLOCATION_ROBUSTNESS_REPORT.md").read_text(
+        encoding="utf-8"
+    )
+    assert report.count("| ±30% | Channel") == 4
+    assert "P(rank 1: spend)" in report

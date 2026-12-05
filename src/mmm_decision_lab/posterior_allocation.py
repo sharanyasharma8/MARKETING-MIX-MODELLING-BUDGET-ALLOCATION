@@ -1246,7 +1246,7 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
         "| Constraint | Mean incremental revenue | Median | 90% CrI | P(objective > historical) | Mean improvement | Lower-tail 5% expected revenue |",
         "|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for scenario_name, summary in result["draw_wise_optimization"].items():
+    for _scenario_name, summary in result["draw_wise_optimization"].items():
         objective = summary["objective_incremental_revenue"]
         lines.append(
             f"| ±{summary['constraint_fraction']:.0%} | ${objective['mean']:,.0f} | ${objective['median']:,.0f} | "
@@ -1266,7 +1266,7 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
             "|---:|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
-    for scenario_name, summary in result["draw_wise_optimization"].items():
+    for _scenario_name, summary in result["draw_wise_optimization"].items():
         spend_by_channel = {row["channel"]: row for row in summary["channel_spend_summary"]}
         share_by_channel = {row["channel"]: row for row in summary["channel_share_summary"]}
         roi_by_channel = {row["channel"]: row for row in summary["channel_roi_summary"]}
@@ -1300,12 +1300,12 @@ def _write_report(result: Mapping[str, Any], output: Path) -> None:
         ]
     )
     rank_data = result["channel_rank_probabilities"]
-    for scenario_name, summary in result["draw_wise_optimization"].items():
+    for _scenario_name, summary in result["draw_wise_optimization"].items():
         rank_tables = {
             basis: {
                 row["label"]: row
                 for row in rank_data[basis]
-                if row["scenario"] == scenario_name
+                if row["scenario"] == _scenario_name
             }
             for basis in ("optimized_spend", "optimized_roi", "grid_marginal_roi")
         }

@@ -2,7 +2,7 @@
 
 ## Purpose and decision boundary
 
-`mmm-decision-lab posterior-allocation` reloads an existing Google Meridian 2.2.2 serialized model and evaluates its saved posterior across a training-period fixed-budget response grid. It does not fit a model, sample a new posterior, alter the Meridian model, or modify the native budget-optimizer implementation.
+`python -m mmm_decision_lab.posterior_allocation` reloads an existing Google Meridian 2.2.2 serialized model and evaluates its saved posterior across a training-period fixed-budget response grid. It does not fit a model, sample a new posterior, alter the Meridian model, or modify the native budget-optimizer implementation.
 
 The assessment answers a narrower question than campaign optimization: how sensitive is Meridian's model-conditional fixed-budget allocation to posterior uncertainty and to channel bounds of ±15%, ±30% and ±50%? The source dataset is simulated. Outputs are not realized revenue, causal lift, external experimental validation, or campaign recommendations. The project status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
@@ -51,7 +51,7 @@ python -m pip install -e ".[mmm,dev]"
 Then run the analysis against a completed Meridian artifact directory:
 
 ```bash
-mmm-allocation-posterior \
+python -m mmm_decision_lab.posterior_allocation \
   --model artifacts/meridian-standard/meridian_model.binpb \
   --baseline-csv artifacts/meridian-standard/budget_nonoptimized.csv \
   --optimized-csv artifacts/meridian-standard/budget_optimized.csv \

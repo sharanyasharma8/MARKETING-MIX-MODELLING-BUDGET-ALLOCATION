@@ -7,7 +7,6 @@ on:
       - "src/mmm_decision_lab/posterior_allocation.py"
       - "tests/test_posterior_allocation.py"
       - "docs/POSTERIOR_ALLOCATION_ROBUSTNESS.md"
-      - "pyproject.toml"
       - ".github/workflows/posterior-allocation.yml"
 
 permissions:
@@ -123,7 +122,7 @@ jobs:
           ANALYSIS_CODE_COMMIT: ${{ github.event.pull_request.head.sha }}
           ANALYSIS_RUN_ID: ${{ github.run_id }}
         run: |
-          mmm-allocation-posterior \
+          python -m mmm_decision_lab.posterior_allocation \
             --model artifacts/source-model/meridian-standard/meridian_model.binpb \
             --baseline-csv artifacts/source-model/meridian-standard/budget_nonoptimized.csv \
             --optimized-csv artifacts/source-model/meridian-standard/budget_optimized.csv \
