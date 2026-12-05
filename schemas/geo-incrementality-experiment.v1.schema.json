@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/schemas/geo-incrementality-experiment.v1.schema.json",
+  "title": "Geo incrementality experiment manifest",
+  "description": "Versioned manifest for genuine or explicitly synthetic geo-randomized incrementality experiment data.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "experiment_id",
+    "version",
+    "synthetic",
+    "design_only",
+    "randomization_unit",
+    "randomization_method",
+    "randomization_seed",
+    "pre_period_start",
+    "pre_period_end",
+    "treatment_start",
+    "treatment_end",
+    "post_period_start",
+    "post_period_end",
+    "kpi_definition",
+    "kpi_unit",
+    "exposure_definition",
+    "spend_definition",
+    "channel_group",
+    "estimand",
+    "population_definition",
+    "eligibility_criteria",
+    "counterfactual_definition",
+    "treatment_definition",
+    "primary_estimator",
+    "geographies",
+    "baseline_covariates",
+    "planned_exclusions",
+    "source",
+    "pre_analysis_plan_reference"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "geo-incrementality-experiment.v1"
+    },
+    "experiment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "design_only": {
+      "type": "boolean"
+    },
+    "randomization_unit": {
+      "const": "geo"
+    },
+    "randomization_method": {
+      "enum": [
+        "simple_random",
+        "matched_pair",
+        "blocked"
+      ]
+    },
+    "randomization_seed": {
+      "type": "integer"
+    },
+    "pre_period_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "pre_period_end": {
+      "type": "string",
+      "format": "date"
+    },
+    "treatment_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "treatment_end": {
+      "type": "string",
+      "format": "date"
+    },
+    "post_period_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "post_period_end": {
+      "type": "string",
+      "format": "date"
+    },
+    "kpi_definition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kpi_unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exposure_definition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spend_definition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "channel_group": {
+      "type": "string",
+      "minLength": 1
+    },
+    "estimand": {
+      "type": "string",
+      "minLength": 1
+    },
+    "population_definition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "eligibility_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "counterfactual_definition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "treatment_definition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "primary_estimator": {
+      "enum": [
+        "itt",
+        "ancova",
+        "difference_in_differences"
+      ]
+    },
+    "geographies": {
+      "type": "array",
+      "minItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "baseline_covariates": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "planned_exclusions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "geo",
+          "reason",
+          "decision_date",
+          "pre_randomization"
+        ],
+        "properties": {
+          "geo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decision_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "pre_randomization": {
+            "const": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "source": {
+      "type": "object"
+    },
+    "pre_analysis_plan_reference": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shared_national_campaigns": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "randomization_protocol_reference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "assignment_file_reference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "synthetic": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "synthetic_test_fixture"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "design_only": {
+            "const": false
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "kind",
+              "name",
+              "uri",
+              "sha256"
+            ],
+            "properties": {
+              "kind": {
+                "const": "observed_experiment"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uri": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true
+}
