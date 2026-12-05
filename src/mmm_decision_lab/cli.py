@@ -134,6 +134,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 treatment_weeks=args.treatment_weeks,
                 min_geos_per_arm=args.min_geos_per_arm,
                 channel_group=args.channel_group,
+                source_provenance={
+                    "source_repository": "google/meridian",
+                    "dataset_url": DATASET_URL,
+                    "source_commit": SOURCE_COMMIT,
+                    "source_git_blob_sha1": SOURCE_GIT_BLOB_SHA1,
+                },
             )
             print(json.dumps({"status": result["status"], "manifest": result["manifest"]}, indent=2))
             return 0
