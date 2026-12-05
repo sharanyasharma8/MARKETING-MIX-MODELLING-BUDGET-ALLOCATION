@@ -65,7 +65,21 @@ def _model_artifacts(root: Path) -> Path:
     )
     _write_json(root / "baseline_metrics.json", {"r_squared": 0.5, "train_rows": 16, "test_rows": 4})
     _write_json(root / "model_health.json", {"overall_status": "PASS", "health_score": 0.9, "checks_status": {"convergence": "PASS"}})
-    _write_json(root / "posterior_diagnostics.json", {"max_r_hat": 1.01, "divergence_count": 0})
+    _write_json(
+        root / "posterior_diagnostics.json",
+        {
+            "max_r_hat": 1.01,
+            "divergence_count": 0,
+            "convergence_gate": {
+                "status": "PASS",
+                "checks": {
+                    "all_stochastic_parameter_rhat_defined": True,
+                    "maximum_rank_normalized_rhat_at_most_1_01": True,
+                    "zero_divergences": True,
+                },
+            },
+        },
+    )
     for filename in (
         "analyzer_summary_metrics.csv", "channel_summary.csv", "budget_nonoptimized.csv",
         "budget_optimized.csv", "rhat_by_parameter.csv", "predictive_accuracy.csv",
@@ -173,6 +187,7 @@ def test_full_pipeline_consumes_saved_evidence_without_running_models(tmp_path: 
     )
     statuses = {item["name"]: item["status"] for item in result["stages"]}
     assert statuses["model_run_integrity"] == "PASS"
+    assert statuses["model_health"] == "PASS"
     assert statuses["sensitivity"] == "PASS"
     assert statuses["falsification"] == "WARNING"
     assert statuses["geo_validation"] == "WARNING"
@@ -189,6 +204,48 @@ def test_full_pipeline_consumes_saved_evidence_without_running_models(tmp_path: 
     assert "Integrated review pipeline" in report
     assert "NO_EXPERIMENTS_AVAILABLE" in report
 
+
+
+def test_failed_strict_gate_blocks_health_but_preserves_roi_and_budget_outputs(
+    tmp_path: Path,
+) -> None:
+    artifacts = _model_artifacts(tmp_path / "model_run")
+    diagnostics_path = artifacts / "posterior_diagnostics.json"
+    diagnostics = json.loads(diagnostics_path.read_text(encoding="utf-8"))
+    diagnostics["convergence_gate"] = {
+        "status": "FAIL",
+        "checks": {
+            "all_stochastic_parameter_rhat_defined": False,
+            "maximum_rank_normalized_rhat_at_most_1_01": False,
+            "zero_divergences": False,
+        },
+        "interpretation": "Strict convergence failure retained for the saved fit.",
+    }
+    _write_json(diagnostics_path, diagnostics)
+
+    output = tmp_path / "review"
+    result = run_review_pipeline(artifacts, output)
+    statuses = {item["name"]: item["status"] for item in result["stages"]}
+    health_stage = next(
+        item for item in result["stages"] if item["name"] == "model_health"
+    )
+
+    assert statuses["model_run_integrity"] == "PASS"
+    assert statuses["model_health"] == "BLOCKED"
+    assert statuses["allocation_audit"] == "WARNING"
+    assert statuses["stakeholder_report"] == "PASS"
+    assert health_stage["details"]["strict_convergence_gate_status"] == "FAIL"
+    assert len(health_stage["details"]["failed_strict_convergence_checks"]) == 3
+    assert (output / "allocation_assessment.json").is_file()
+    assert (output / "stakeholder_report.html").is_file()
+
+    report = (output / "stakeholder_report.html").read_text(encoding="utf-8")
+    assert "Strict sampler convergence gate" in report
+    assert "FAILED" in report
+    assert "Meridian optimized budget export" in report
+    assert "Meridian baseline budget export" in report
+    assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in report
+    assert "not approved" in report.lower()
 
 def test_each_missing_optional_directory_remains_not_assessed(tmp_path: Path) -> None:
     artifacts = _model_artifacts(tmp_path / "model_run")

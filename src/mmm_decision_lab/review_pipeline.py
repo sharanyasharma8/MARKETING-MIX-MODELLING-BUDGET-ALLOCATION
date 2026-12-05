@@ -360,6 +360,102 @@ def _model_integrity_stage(
     )
 
 
+
+def _model_health_stage(
+    artifact_dir: Path,
+    meridian: dict[str, Any],
+) -> dict[str, Any]:
+    """Report native reviewer health separately from the strict sampler gate.
+
+    A failed convergence gate blocks model-health readiness, but it does not stop
+    the remaining saved-evidence review or the ROI/budget audit from being built.
+    """
+    health, health_error = _read_json(artifact_dir / "model_health.json")
+    diagnostics, diagnostics_error = _read_json(
+        artifact_dir / "posterior_diagnostics.json"
+    )
+    inputs = ["model_health.json", "posterior_diagnostics.json"]
+    errors: list[str] = []
+    if health is None:
+        errors.append(f"model_health.json is unavailable: {health_error}")
+    if diagnostics is None:
+        errors.append(
+            f"posterior_diagnostics.json is unavailable: {diagnostics_error}"
+        )
+
+    native_status = (
+        health.get("overall_status", health.get("status"))
+        if isinstance(health, dict)
+        else None
+    )
+    native_score = health.get("health_score") if isinstance(health, dict) else None
+    gate = (
+        diagnostics.get("convergence_gate")
+        if isinstance(diagnostics, dict)
+        else None
+    )
+    gate = gate if isinstance(gate, dict) else {}
+    gate_status = str(gate.get("status", "NOT_ASSESSED")).strip().upper()
+    checks = gate.get("checks")
+    checks = checks if isinstance(checks, dict) else {}
+    failed_checks = [
+        str(name) for name, passed in checks.items() if passed is not True
+    ]
+
+    if str(meridian.get("profile", "")).lower() != "standard":
+        errors.append("Strict model-health assessment requires a standard sampling profile.")
+    if gate_status not in {"PASS", "FAIL"}:
+        errors.append(
+            "The saved posterior diagnostics do not contain an explicit PASS/FAIL strict convergence gate."
+        )
+    elif gate_status == "FAIL":
+        errors.append(
+            "The strict posterior convergence gate failed; failed checks: "
+            + (", ".join(failed_checks) if failed_checks else "not itemized")
+            + "."
+        )
+    elif not checks:
+        errors.append(
+            "The strict convergence gate is marked PASS but has no individual checks."
+        )
+    elif failed_checks:
+        errors.append(
+            "The strict convergence gate is marked PASS while one or more checks are false: "
+            + ", ".join(failed_checks)
+            + "."
+        )
+
+    status = "BLOCKED" if errors else "PASS"
+    summary = (
+        f"Native ModelReviewer status={native_status or 'NOT_ASSESSED'}; "
+        f"strict convergence gate={gate_status}; "
+        f"failed checks={len(failed_checks)}. "
+        "Native health does not override the strict posterior convergence gate."
+    )
+    return _stage(
+        "model_health",
+        status,
+        summary,
+        inputs=inputs,
+        outputs=[
+            "model_health.html",
+            "model_health.json",
+            "posterior_diagnostics.json",
+            "rhat_by_parameter.csv",
+            "posterior_summary.csv",
+        ],
+        errors=errors,
+        warnings=["Model-health review is not campaign-use approval."],
+        details={
+            "native_model_reviewer_status": native_status,
+            "native_health_score": native_score,
+            "strict_convergence_gate_status": gate_status,
+            "strict_convergence_gate_checks": checks,
+            "failed_strict_convergence_checks": failed_checks,
+            "posterior_diagnostics": diagnostics or {},
+        },
+    )
+
 def _panel_provenance_stage(
     manifest: dict[str, Any],
     meridian: dict[str, Any],
@@ -1229,6 +1325,7 @@ def run_review_pipeline(
     profile = model_data["profile"]
     stages: list[dict[str, Any]] = []
     stages.append(_model_integrity_stage(artifact_dir, manifest, meridian, model_data))
+    stages.append(_model_health_stage(artifact_dir, meridian))
     panel_path = Path(historical_panel).expanduser().resolve() if historical_panel else None
     panel_stage, panel_provenance = _panel_provenance_stage(manifest, meridian, profile, panel_path)
     stages.append(panel_stage)

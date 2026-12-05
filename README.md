@@ -98,6 +98,8 @@ The default optimizer preserves the historical total paid-media budget and const
 
 The separate **Meridian model fit** workflow runs a smoke-profile posterior after relevant model-pipeline changes. The current retained standard training-only AKS primary fit is [workflow run #47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860). Its configuration and limitations are documented below and in [docs/MODEL_DIAGNOSTIC_REVIEW.md](docs/MODEL_DIAGNOSTIC_REVIEW.md). The earlier run #47153434057 is historical comparison evidence and is not the current primary model. Workflow artifacts contain generated HTML, CSV, JSON and serialized model files.
 
+The **Saved standard model health and ROI-budget review** workflow can be dispatched against a completed standard AKS run to publish a reproducible health assessment, channel ROI/mROI summary, budget comparison, independent allocation audit and stakeholder HTML report. It consumes the saved artifact only; it does not repeat Bayesian sampling. A failed strict convergence gate remains BLOCKED while the descriptive ROI/budget outputs are retained and clearly labelled as non-approved. See [docs/MODEL_HEALTH_ROI_BUDGET_WORKFLOW.md](docs/MODEL_HEALTH_ROI_BUDGET_WORKFLOW.md) for operation and output details.
+
 ## Outputs
 
 A normal local modelling run writes generated files under `artifacts/` (ignored by Git):
