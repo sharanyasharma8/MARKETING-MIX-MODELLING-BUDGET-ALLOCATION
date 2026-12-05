@@ -234,6 +234,7 @@ def _write_posterior_diagnostics(
     except ImportError as exc:  # pragma: no cover - included by Google Meridian
         raise RuntimeError("ArviZ is required to export numeric posterior diagnostics") from exc
 
+    output.mkdir(parents=True, exist_ok=True)
     posterior = inference_data.posterior
     summary_parts: list[pd.DataFrame] = []
     diagnostic_records: list[dict[str, Any]] = []
