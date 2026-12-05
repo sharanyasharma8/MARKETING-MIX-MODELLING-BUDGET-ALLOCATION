@@ -581,33 +581,43 @@ def plan_geo_experiment(
     return result
 
 
-def _fit_cluster_level_effect(
+def _adjusted_randomization_p_value(
     outcome: np.ndarray,
     treatment: np.ndarray,
     baseline: np.ndarray,
     log_population: np.ndarray,
-) -> tuple[float, float, float]:
-    """Return a geo-level ANCOVA coefficient, HC2 SE and two-sided p-value."""
-    n = len(outcome)
-    x = np.column_stack(
-        [np.ones(n), treatment.astype(float), baseline.astype(float), log_population]
+    reference_assignments: np.ndarray,
+) -> float:
+    """Monte Carlo randomization p-value for a baseline-adjusted ANCOVA coefficient."""
+    covariates = np.column_stack(
+        [np.ones(len(outcome)), baseline.astype(float), log_population.astype(float)]
     )
-    if n <= x.shape[1] + 1:
-        return float("nan"), float("nan"), float("nan")
-    xtx_inv = np.linalg.pinv(x.T @ x)
-    beta = xtx_inv @ x.T @ outcome
-    residual = outcome - x @ beta
-    leverage = np.einsum("ij,jk,ik->i", x, xtx_inv, x)
-    adjustment = np.maximum(1.0 - leverage, 1e-8)
-    weighted_x = x * (residual**2 / adjustment)[:, None]
-    covariance = xtx_inv @ (x.T @ weighted_x) @ xtx_inv
-    se = float(np.sqrt(max(covariance[1, 1], 0.0)))
-    df = n - x.shape[1]
-    if se <= 0 or not np.isfinite(se):
-        return float(beta[1]), se, float("nan")
-    statistic = float(beta[1] / se)
-    p_value = float(2.0 * t.sf(abs(statistic), df))
-    return float(beta[1]), se, p_value
+    covariate_inverse = np.linalg.pinv(covariates)
+    outcome_residual = outcome - covariates @ (covariate_inverse @ outcome)
+
+    observed_assignment_residual = (
+        treatment.astype(float)
+        - covariates @ (covariate_inverse @ treatment.astype(float))
+    )
+    observed_denominator = float(observed_assignment_residual @ observed_assignment_residual)
+    if observed_denominator <= 1e-12:
+        return 1.0
+    observed_statistic = abs(
+        float(observed_assignment_residual @ outcome_residual) / observed_denominator
+    )
+
+    reference = np.asarray(reference_assignments, dtype=float)
+    if reference.ndim != 2 or reference.shape[1] != len(outcome) or len(reference) == 0:
+        raise ValueError("Reference assignments must be a non-empty matrix with one column per geography")
+    reference_residual = reference - (reference @ covariates) @ covariate_inverse
+    denominators = np.einsum("ij,ij->i", reference_residual, reference_residual)
+    valid = denominators > 1e-12
+    statistics = np.full(len(reference), np.inf)
+    statistics[valid] = np.abs(
+        reference_residual[valid] @ outcome_residual
+    ) / denominators[valid]
+    extreme = int(np.count_nonzero(statistics >= observed_statistic))
+    return float((extreme + 1) / (len(reference) + 1))
 
 
 def _analytical_power(
@@ -639,6 +649,7 @@ def simulate_geo_power(
     alpha: float = 0.05,
     target_powers: tuple[float, ...] = (0.80, 0.90),
     simulations: int = 500,
+    randomization_permutations: int = 199,
     seed: int = 2026,
     allocation_ratios: tuple[float, ...] = (0.50, 0.60, 0.70),
 ) -> dict[str, Any]:
@@ -659,6 +670,12 @@ def simulate_geo_power(
         raise ValueError("seed must be an integer")
     if isinstance(simulations, bool) or not isinstance(simulations, int) or simulations < 50:
         raise ValueError("simulations must be an integer of at least 50")
+    if (
+        isinstance(randomization_permutations, bool)
+        or not isinstance(randomization_permutations, int)
+        or randomization_permutations < 99
+    ):
+        raise ValueError("randomization_permutations must be an integer of at least 99")
     if isinstance(alpha, bool) or not 0 < alpha < 1:
         raise ValueError("alpha must be between zero and one")
     if (
@@ -762,42 +779,69 @@ def simulate_geo_power(
             raise ValueError("allocation_ratios must be between zero and one")
         if method == "matched_pair" and not np.isclose(ratio, 0.5):
             continue
-        for effect in effects:
-            significant = 0
-            for _ in range(simulations):
-                start = int(rng.integers(0, post_starts))
-                sampled_window = residuals[
-                    :, start : start + resampled_window_weeks
+        significant_counts = np.zeros(len(effects), dtype=int)
+        realized_treatment_counts = []
+        for _ in range(simulations):
+            start = int(rng.integers(0, post_starts))
+            sampled_window = residuals[
+                :, start : start + resampled_window_weeks
+            ]
+            if sampled_window.shape != (len(geographies), resampled_window_weeks):
+                raise RuntimeError("Resampled baseline and treatment window is incomplete")
+            sampled_baseline = base + sampled_window[:, :baseline_weeks].mean(axis=1)
+            sampled_post = base + sampled_window[:, baseline_weeks:].mean(axis=1)
+            assignment, _ = _assign(
+                geographies,
+                method,
+                rng,
+                ratio=float(ratio),
+                blocks=blocks or None,
+            )
+            realized_treatment_counts.append(int(assignment.sum()))
+            reference_assignments = np.vstack(
+                [
+                    _assign(
+                        geographies,
+                        method,
+                        rng,
+                        ratio=float(ratio),
+                        blocks=blocks or None,
+                    )[0]
+                    for _ in range(randomization_permutations)
                 ]
-                if sampled_window.shape != (len(geographies), resampled_window_weeks):
-                    raise RuntimeError("Resampled baseline and treatment window is incomplete")
-                sampled_baseline = base + sampled_window[:, :baseline_weeks].mean(axis=1)
-                sampled_post = base + sampled_window[:, baseline_weeks:].mean(axis=1)
-                assignment, _ = _assign(
-                    geographies,
-                    method,
-                    rng,
-                    ratio=float(ratio),
-                    blocks=blocks or None,
-                )
+            )
+            for effect_index, effect in enumerate(effects):
                 outcome = sampled_post + float(effect) * assignment
-                _, _, p_value = _fit_cluster_level_effect(
-                    outcome, assignment, sampled_baseline, log_population
+                p_value = _adjusted_randomization_p_value(
+                    outcome,
+                    assignment,
+                    sampled_baseline,
+                    log_population,
+                    reference_assignments,
                 )
-                if np.isfinite(p_value) and p_value < alpha:
-                    significant += 1
-            power = significant / simulations
+                if p_value <= alpha:
+                    significant_counts[effect_index] += 1
+
+        for effect_index, effect in enumerate(effects):
+            power = significant_counts[effect_index] / simulations
             mcse = float(np.sqrt(power * (1.0 - power) / simulations))
             rows.append(
                 {
                     "allocation_ratio": float(ratio),
-                    "realized_treatment_ratio": float(assignment.mean()),
-                    "realized_treatment_geographies": int(assignment.sum()),
-                    "realized_control_geographies": int(len(assignment) - assignment.sum()),
+                    "realized_treatment_ratio": float(
+                        np.mean(realized_treatment_counts) / len(geographies)
+                    ),
+                    "realized_treatment_geographies": float(
+                        np.mean(realized_treatment_counts)
+                    ),
+                    "realized_control_geographies": float(
+                        len(geographies) - np.mean(realized_treatment_counts)
+                    ),
                     "effect_per_1000": float(effect),
                     "power": float(power),
                     "monte_carlo_se": mcse,
                     "simulations": simulations,
+                    "randomization_permutations": randomization_permutations,
                     "alpha": alpha,
                 }
             )
@@ -932,7 +976,7 @@ def simulate_geo_power(
             "status": "DESIGN_ONLY",
             "synthetic": True,
             "evidence_eligible": False,
-            "method": "geo-cluster moving-block residual simulation with HC2 geography-level inference",
+            "method": "geo-cluster paired moving-block simulation with assignment-preserving randomization inference for a baseline-adjusted ANCOVA coefficient",
             "randomization_method": method,
             "geographies": len(geographies),
             "treatment_weeks": treatment_weeks,
@@ -962,6 +1006,9 @@ def simulate_geo_power(
                 "covariates": ["pre_period_kpi_per_1000", "log_population"],
             },
             "simulations_per_effect_and_allocation": simulations,
+            "randomization_permutations_per_simulation": randomization_permutations,
+            "power_test_statistic": "absolute baseline-adjusted ANCOVA treatment coefficient",
+            "power_test_reference_distribution": "Monte Carlo assignments generated from the declared simple, blocked or matched-pair mechanism",
             "random_seed": seed,
             "power_curve": power_curve.to_dict(orient="records"),
             "type_i_error_by_allocation_ratio": type_i_error_by_ratio,
