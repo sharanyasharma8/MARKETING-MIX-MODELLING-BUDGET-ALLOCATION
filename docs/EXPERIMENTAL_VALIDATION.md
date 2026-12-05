@@ -25,7 +25,7 @@ The manifest uses schema version geo-incrementality-experiment.v1. The required 
 | randomization_method, randomization_seed | simple_random, matched_pair or blocked, and the recorded integer seed. |
 | pre_period_start, pre_period_end | Inclusive baseline measurement dates. |
 | treatment_start, treatment_end | Inclusive media intervention dates. |
-| post_period_start, post_period_end | Inclusive post-treatment KPI measurement dates. Version 1 aligns these dates with the treatment window. |
+| post_period_start, post_period_end | Inclusive post-treatment KPI measurement dates. Version 1 starts post-period measurement when treatment starts. The post-period end may be later than the treatment end so outcomes can be measured after media delivery stops. |
 | kpi_definition, kpi_unit | Exact outcome definition and units. |
 | exposure_definition, spend_definition | Definitions of incremental treatment exposure and total channel spend. |
 | channel_group, treatment_definition | The channel or channel group and intervention being tested. |
@@ -62,7 +62,7 @@ The observation CSV requires:
 
 There must be one observation per experiment_id, geo and time. Both arms must be present, geography assignments must be unique, and treatment and control geographies must have the same complete weekly pre and post windows. KPI, population, exposure and spend must be finite and non-negative, with positive population. The implementation requires at least four pre-period weeks and two post-period weeks.
 
-Pre-period treatment exposure is a data-integrity failure. Positive treatment exposure in a control geography after treatment starts is reported as contamination. Zero exposure in an assigned treatment geography is reported as non-compliance. These observations are not silently removed from the intention-to-treat analysis.
+Pre-period treatment exposure is a data-integrity failure. Positive treatment exposure in a control geography during the declared treatment dates is reported as contamination. Zero exposure in an assigned treatment geography during those dates is reported as non-compliance. Zero exposure after the treatment end is expected and is not counted as non-compliance. These observations are not silently removed from the intention-to-treat analysis.
 
 Missing optional indicators are reported as NOT_ASSESSED. The absence of a field is not interpreted as proof that interference, contamination or concurrent interventions did not occur.
 
@@ -136,7 +136,7 @@ The outputs are power_analysis.json, power_curve.csv and power_report.md.
 
 ## 5. Experimental effect estimation
 
-The analysis first reduces weekly observations to one record per geography. Outcomes are computed as the mean weekly KPI per 1,000 residents in the declared pre and post windows. All standard errors and confidence intervals use the geography as the unit of inference.
+The analysis first reduces weekly observations to one record per geography. Outcomes are computed as the mean weekly KPI per 1,000 residents in the declared pre and post measurement windows. Treatment delivery and compliance are measured only between the declared treatment start and end dates. All standard errors and confidence intervals use the geography as the unit of inference.
 
 Three estimators are reported:
 
