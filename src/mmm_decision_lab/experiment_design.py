@@ -756,7 +756,59 @@ def write_power_outputs(
     csv_path = output / "power_curve.csv"
     report_path = output / "power_report.md"
     _write_json(json_path, power_result)
-    pd.DataFrame(power_result["power_curve"]).to_csv(csv_path, index=False)
+    curve = pd.DataFrame(power_result["power_curve"])
+    curve.to_csv(csv_path, index=False)
+    svg_path = output / "power_curve.svg"
+    ratios = sorted(curve["allocation_ratio"].unique().tolist())
+    effects = sorted(curve["effect_per_1000"].unique().tolist())
+    width, height = 840, 520
+    left, right, top, bottom = 90, 40, 45, 90
+    plot_width = width - left - right
+    plot_height = height - top - bottom
+    effect_min = min(effects)
+    effect_max = max(effects)
+    effect_span = max(effect_max - effect_min, 1e-12)
+    palette = ["#245a8d", "#b56b24", "#31765b"]
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        '<rect width="100%" height="100%" fill="#ffffff"/>',
+        '<text x="420" y="25" text-anchor="middle" font-size="18" font-family="sans-serif">Design-only geo experiment power</text>',
+    ]
+    for tick in (0.0, 0.25, 0.50, 0.75, 1.0):
+        y = top + (1.0 - tick) * plot_height
+        svg.append(f'<line x1="{left}" y1="{y:.1f}" x2="{width-right}" y2="{y:.1f}" stroke="#dddddd"/>')
+        svg.append(f'<text x="{left-12}" y="{y+4:.1f}" text-anchor="end" font-size="12" font-family="sans-serif">{tick:.2f}</text>')
+    svg.extend(
+        [
+            f'<line x1="{left}" y1="{top}" x2="{left}" y2="{height-bottom}" stroke="#333333"/>',
+            f'<line x1="{left}" y1="{height-bottom}" x2="{width-right}" y2="{height-bottom}" stroke="#333333"/>',
+            f'<text x="24" y="{top + plot_height/2:.1f}" transform="rotate(-90 24 {top + plot_height/2:.1f})" text-anchor="middle" font-size="13" font-family="sans-serif">Estimated power</text>',
+            f'<text x="{left + plot_width/2:.1f}" y="{height-24}" text-anchor="middle" font-size="13" font-family="sans-serif">Hypothetical effect per 1,000 residents</text>',
+        ]
+    )
+    for index, ratio in enumerate(ratios):
+        group = curve.loc[curve["allocation_ratio"] == ratio].sort_values("effect_per_1000")
+        points = []
+        for row in group.itertuples(index=False):
+            x = left + (float(row.effect_per_1000) - effect_min) / effect_span * plot_width
+            y = top + (1.0 - float(row.power)) * plot_height
+            points.append(f"{x:.1f},{y:.1f}")
+        colour = palette[index % len(palette)]
+        svg.append(
+            f'<polyline points="{" ".join(points)}" fill="none" stroke="{colour}" stroke-width="3"/>'
+        )
+        legend_x = left + 20 + index * 180
+        svg.append(f'<line x1="{legend_x}" y1="{height-62}" x2="{legend_x+28}" y2="{height-62}" stroke="{colour}" stroke-width="3"/>')
+        svg.append(f'<text x="{legend_x+36}" y="{height-58}" font-size="12" font-family="sans-serif">{ratio:.0%} treatment</text>')
+    svg.extend(
+        [
+            f'<text x="{left}" y="{height-bottom+22}" font-size="11" font-family="sans-serif">{effect_min:.4g}</text>',
+            f'<text x="{width-right}" y="{height-bottom+22}" text-anchor="end" font-size="11" font-family="sans-serif">{effect_max:.4g}</text>',
+            '<text x="420" y="500" text-anchor="middle" font-size="11" font-family="sans-serif">Historical simulated variation. Hypothetical effects only. Not experiment evidence.</text>',
+            '</svg>',
+        ]
+    )
+    svg_path.write_text("\\n".join(svg), encoding="utf-8")
     lines = [
         "# Geographic experiment power analysis",
         "",
@@ -766,6 +818,7 @@ def write_power_outputs(
         f"- Randomization: {power_result['randomization_method']}",
         f"- Simulations per effect and allocation: {power_result['simulations_per_effect_and_allocation']}",
         f"- Approximate required geographies at the largest effect: {power_result['approximate_required_geographies']}",
+        "- Power curve: power_curve.svg",
         "",
         "## Warnings",
         "",
