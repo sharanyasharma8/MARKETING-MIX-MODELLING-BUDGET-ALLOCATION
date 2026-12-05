@@ -15,7 +15,7 @@ The input consists of two files:
 1. A versioned JSON experiment manifest.
 2. A CSV with one row per geography and week.
 
-The manifest uses schema version geo-incrementality-experiment.v1. The required fields are:
+The machine-readable manifest contract is stored at `schemas/geo-incrementality-experiment.v1.schema.json`; observation rows are described by `schemas/geo-incrementality-observation.v1.schema.json`. The Python validator enforces cross-row rules that JSON Schema cannot express, including assignment uniqueness, complete balanced windows, contamination checks and geography-level block structure. The manifest uses schema version geo-incrementality-experiment.v1. The required fields are:
 
 | Field | Meaning |
 |---|---|
@@ -237,7 +237,7 @@ The design and analysis choices are informed by the following sources. They moti
 - Jon Vaver and Jim Koehler (2011), "Measuring Ad Effectiveness Using Geo Experiments", Google Research: [research.google/pubs](https://research.google/pubs/measuring-ad-effectiveness-using-geo-experiments/).
 - Jouni Kerman, Peng Wang and Jon Vaver (2017), "Estimating Ad Effectiveness using Geo Experiments in a Time-Based Regression Framework", Google Research: [research.google/pubs](https://research.google/pubs/estimating-ad-effectiveness-using-geo-experiments-in-a-time-based-regression-framework/).
 - Benjamin F. Arnold et al. (2024), "Geographic pair matching in large-scale cluster randomized trials", *Nature Communications*, 15, 1069. DOI: [10.1038/s41467-024-45152-y](https://doi.org/10.1038/s41467-024-45152-y).
-- "Inference in cluster randomized trials with matched pairs" (2024), *Journal of Econometrics*. DOI: [10.1016/j.jeconom.2024.105873](https://doi.org/10.1016/j.jeconom.2024.105873).
+- Yuehao Bai, Jizhou Liu, Azeem M. Shaikh and Max Tabord-Meehan (2024), "Inference in cluster randomized trials with matched pairs", *Journal of Econometrics*, 245, 105873. DOI: [10.1016/j.jeconom.2024.105873](https://doi.org/10.1016/j.jeconom.2024.105873).
 
 ## 10. Limitations and current disposition
 
