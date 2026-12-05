@@ -174,7 +174,7 @@ def test_design_planner_rejects_training_window_gaps(panel) -> None:
         plan_geo_experiment(panel, method="simple_random")
 
 
-def test_power_simulation_is_reproducible_and_reports_mc_uncertainty() -> None:
+def test_power_simulation_is_reproducible_and_reports_mc_uncertainty(tmp_path) -> None:
     panel = _planning_panel(24, 52)
     design = plan_geo_experiment(panel, method="blocked", seed=91)
     first = simulate_geo_power(
@@ -379,7 +379,7 @@ def test_post_measurement_can_continue_after_media_treatment_ends() -> None:
         n_permutations=99,
     )
     assert analysis["analysis_complete"] is True
-    assert not any("no recorded post-period treatment exposure" in item for item in analysis["warnings"])
+    assert not any("no recorded exposure during the declared treatment window" in item for item in analysis["warnings"])
 
 
 def test_duplicate_geo_week_and_unbalanced_windows_are_invalid() -> None:
