@@ -1008,6 +1008,7 @@ def write_experiment_analysis_outputs(
     json_path.write_text(json.dumps(_json_safe(analysis), indent=2), encoding="utf-8")
     result["_geo_effects"].to_csv(csv_path, index=False)
     pd.DataFrame(result["balance"]).to_csv(output / "balance_diagnostics.csv", index=False)
+    write_experiment_readiness_report(analysis, output)
     return json_path, csv_path
 
 
@@ -1112,6 +1113,8 @@ def register_experiment_evidence(
         raise ValueError("Analysis provenance does not match the supplied experiment manifest")
     if provenance.get("source_sha256") != str(manifest["source"].get("sha256", "")):
         raise ValueError("Analysis source checksum does not match the supplied experiment manifest")
+    if provenance.get("source_verified_from_file") is not True:
+        raise ValueError("The original experiment observation file must be checksum-verified before registration")
     if analysis_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
         raise ValueError("Only completed analysis of genuine observations can be registered")
     if not analysis_result.get("evidence_eligible", False):
