@@ -326,32 +326,51 @@ def validate_experiment_data(
             raise ValueError("The post-treatment measurement window must include the full treatment period")
         if not isinstance(manifest["geographies"], list) or not manifest["geographies"]:
             raise ValueError("geographies must be a non-empty list")
-        declared_geos = [str(value).strip() for value in manifest["geographies"]]
-        if any(not geo for geo in declared_geos) or len(set(declared_geos)) != len(declared_geos):
-            raise ValueError("geographies must contain unique, non-empty identifiers")
+        if any(
+            not isinstance(value, str) or not value.strip()
+            for value in manifest["geographies"]
+        ):
+            raise ValueError("geographies must contain non-empty string identifiers")
+        declared_geos = [value.strip() for value in manifest["geographies"]]
+        if len(set(declared_geos)) != len(declared_geos):
+            raise ValueError("geographies must contain unique identifiers")
         if manifest["primary_estimator"] not in {"itt", "ancova", "difference_in_differences"}:
             raise ValueError("primary_estimator must be itt, ancova, or difference_in_differences")
-        if not isinstance(manifest["baseline_covariates"], list):
-            raise ValueError("baseline_covariates must be a list")
+        if (
+            not isinstance(manifest["baseline_covariates"], list)
+            or any(
+                not isinstance(item, str) or not item.strip()
+                for item in manifest["baseline_covariates"]
+            )
+            or len(set(manifest["baseline_covariates"])) != len(manifest["baseline_covariates"])
+        ):
+            raise ValueError("baseline_covariates must be a list of unique, non-empty strings")
         if not isinstance(manifest["eligibility_criteria"], list) or not manifest["eligibility_criteria"]:
             raise ValueError("eligibility_criteria must be a non-empty list")
-        if any(not str(item).strip() for item in manifest["eligibility_criteria"]):
-            raise ValueError("eligibility_criteria cannot contain empty values")
+        if any(
+            not isinstance(item, str) or not item.strip()
+            for item in manifest["eligibility_criteria"]
+        ):
+            raise ValueError("eligibility_criteria must contain non-empty strings")
         if not isinstance(manifest["planned_exclusions"], list):
             raise ValueError("planned_exclusions must be a list")
         excluded_geos = []
         for exclusion in manifest["planned_exclusions"]:
             if not isinstance(exclusion, Mapping):
                 raise ValueError("Each planned exclusion must be an object")
-            geo = str(exclusion.get("geo", "")).strip()
-            reason = str(exclusion.get("reason", "")).strip()
+            geo_value = exclusion.get("geo")
+            reason_value = exclusion.get("reason")
+            if not isinstance(geo_value, str) or not isinstance(reason_value, str):
+                raise ValueError("Planned exclusion geography and reason must be strings")
+            geo = geo_value.strip()
+            reason = reason_value.strip()
             decision_date = _date(exclusion.get("decision_date"), "exclusion decision_date")
             pre_randomization = _flag(exclusion.get("pre_randomization"))
             if not geo or not reason or pre_randomization is not True:
                 raise ValueError(
                     "Each planned exclusion requires a geography, reason and pre_randomization=true"
                 )
-            if decision_date > parsed_dates["treatment_start"]:
+            if decision_date >= parsed_dates["treatment_start"]:
                 raise ValueError("Planned exclusions must be decided before treatment begins")
             excluded_geos.append(geo)
         if len(excluded_geos) != len(set(excluded_geos)):
@@ -368,8 +387,12 @@ def validate_experiment_data(
             "treatment_definition",
             "pre_analysis_plan_reference",
         ):
-            if not str(manifest[key]).strip():
-                raise ValueError(f"{key} must be a non-empty value")
+            if not isinstance(manifest[key], str) or not manifest[key].strip():
+                raise ValueError(f"{key} must be a non-empty string")
+        if "shared_national_campaigns" in manifest and manifest[
+            "shared_national_campaigns"
+        ] is not None and not isinstance(manifest["shared_national_campaigns"], bool):
+            raise ValueError("shared_national_campaigns must be a boolean or null")
         source = manifest["source"]
         if not isinstance(source, Mapping):
             raise ValueError("source must be a provenance object")
@@ -382,8 +405,11 @@ def validate_experiment_data(
                 raise ValueError("Observed experiment records must set design_only=false")
             if source.get("kind") != "observed_experiment":
                 raise ValueError("Observed records must identify source.kind=observed_experiment")
-            if not all(str(source.get(key, "")).strip() for key in ("name", "uri")):
-                raise ValueError("Observed experiment provenance requires source.name and source.uri")
+            if not all(
+                isinstance(source.get(key), str) and source[key].strip()
+                for key in ("name", "uri")
+            ):
+                raise ValueError("Observed experiment provenance requires non-empty string source.name and source.uri")
             if not _is_sha256(source.get("sha256")):
                 raise ValueError("Observed experiment provenance requires a valid SHA-256 checksum")
             if isinstance(observations_source, (str, Path)):
