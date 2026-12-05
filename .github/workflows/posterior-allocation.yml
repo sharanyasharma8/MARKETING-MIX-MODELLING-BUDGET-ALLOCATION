@@ -1,0 +1,151 @@
+name: Posterior allocation robustness
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/mmm_decision_lab/posterior_allocation.py"
+      - "tests/test_posterior_allocation.py"
+      - "docs/POSTERIOR_ALLOCATION_ROBUSTNESS.md"
+      - "pyproject.toml"
+      - ".github/workflows/posterior-allocation.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: priority5-posterior-allocation
+  cancel-in-progress: false
+
+jobs:
+  saved-posterior-assessment:
+    name: Run posterior allocation audit on retained primary model
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install pinned Meridian runtime and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+
+      - name: Run lint and allocation tests
+        run: |
+          ruff check src/mmm_decision_lab/posterior_allocation.py tests/test_posterior_allocation.py
+          pytest -q tests/test_allocation_review.py tests/test_posterior_allocation.py
+
+      - name: Download and verify immutable primary model artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import urllib.request
+          from pathlib import Path
+          import zipfile
+
+          repo = "sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION"
+          artifact_id = 15753848694
+          expected = "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+          expected_run_id = 47153434057
+          expected_model_commit = "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
+          api_headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          metadata_request = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact_id}",
+              headers=api_headers,
+          )
+          with urllib.request.urlopen(metadata_request, timeout=60) as response:
+              metadata = json.load(response)
+          workflow_run = metadata.get("workflow_run", {})
+          if metadata.get("id") != artifact_id or metadata.get("name") != "meridian-model-47153434057":
+              raise SystemExit("The primary model artifact ID/name does not match the retained evidence record")
+          if workflow_run.get("id") != expected_run_id:
+              raise SystemExit("The primary model artifact is not associated with the expected workflow run")
+          if workflow_run.get("head_sha") != expected_model_commit:
+              raise SystemExit("The primary model artifact source commit does not match the retained evidence record")
+          if str(metadata.get("digest", "")).removeprefix("sha256:") != expected:
+              raise SystemExit("GitHub artifact metadata digest does not match the retained evidence record")
+
+          url = f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact_id}/zip"
+          request = urllib.request.Request(url, headers=api_headers)
+          archive = Path("artifacts/source-model.zip")
+          archive.parent.mkdir(parents=True, exist_ok=True)
+          digest = hashlib.sha256()
+          with urllib.request.urlopen(request, timeout=120) as response, archive.open("wb") as target:
+              while block := response.read(1024 * 1024):
+                  digest.update(block)
+                  target.write(block)
+          digest_hex = digest.hexdigest()
+          print(f"Downloaded artifact {artifact_id}; SHA-256={digest_hex}")
+          if digest_hex != expected:
+              raise SystemExit("Primary model artifact SHA-256 did not match the retained evidence record")
+          destination = Path("artifacts/source-model")
+          destination.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(archive) as source:
+              for member in source.infolist():
+                  target = (destination / member.filename).resolve()
+                  if destination.resolve() not in target.parents and target != destination.resolve():
+                      raise SystemExit(f"Unsafe archive path: {member.filename}")
+              source.extractall(destination)
+          PY
+
+      - name: Verify Meridian runtime and retained model identity
+        run: |
+          python - <<'PY'
+          import json
+          import meridian
+          from pathlib import Path
+          path = Path("artifacts/source-model/meridian-standard/run_manifest.json")
+          manifest = json.loads(path.read_text(encoding="utf-8"))
+          assert meridian.__version__ == "2.2.2", meridian.__version__
+          assert manifest["meridian"]["profile"] == "standard"
+          assert manifest["meridian"]["optimization_start"] == "2021-01-25"
+          assert manifest["meridian"]["optimization_end"] == "2023-10-16"
+          print("Verified Google Meridian", meridian.__version__)
+          print("Source model run 47153434057; saved standard profile; training-only window verified")
+          PY
+
+      - name: Run all-draw posterior-aware native allocation assessment
+        env:
+          ANALYSIS_CODE_COMMIT: ${{ github.event.pull_request.head.sha }}
+          ANALYSIS_RUN_ID: ${{ github.run_id }}
+        run: |
+          mmm-allocation-posterior \
+            --model artifacts/source-model/meridian-standard/meridian_model.binpb \
+            --baseline-csv artifacts/source-model/meridian-standard/budget_nonoptimized.csv \
+            --optimized-csv artifacts/source-model/meridian-standard/budget_optimized.csv \
+            --posterior-diagnostics artifacts/source-model/meridian-standard/posterior_diagnostics.json \
+            --rhat-by-parameter artifacts/source-model/meridian-standard/rhat_by_parameter.csv \
+            --output artifacts/posterior-allocation \
+            --source-model-run-id 47153434057 \
+            --source-model-artifact-id 15753848694 \
+            --source-model-artifact-sha256 f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf \
+            --source-model-code-commit d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc \
+            --analysis-code-commit "$ANALYSIS_CODE_COMMIT" \
+            --analysis-workflow-run-id "$ANALYSIS_RUN_ID" \
+            --source-dataset-commit 4229a279581b11ee09ad6f616324f90778480a25 \
+            --source-dataset-blob-sha1 855e25fe5f76cc895d458f456f7a1d45ba5d87b8 \
+            --grid-gtol 0.001 \
+            --batch-size 250
+
+      - name: Upload posterior allocation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: posterior-allocation-robustness-${{ github.run_id }}
+          path: artifacts/posterior-allocation/
+          if-no-files-found: warn
+          retention-days: 90
