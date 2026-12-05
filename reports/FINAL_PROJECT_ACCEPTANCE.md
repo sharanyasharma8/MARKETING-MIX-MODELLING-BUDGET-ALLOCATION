@@ -166,7 +166,7 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 
 ## 11. Required handoffs and remaining evidence
 
-1. Account 1: optionally relabel the empty-state warning for the absent native `geo_level_metrics.csv` as an optional native export not supplied, or suppress it when the supplementary PR #62 table is present. This is a presentation-only refinement; the eight supplementary geography rows are already retained.
+1. Release owner: optionally relabel the empty-state warning for the absent native `geo_level_metrics.csv` as an optional native export not supplied, or suppress it when the supplementary PR #62 table is present. This is a presentation-only refinement; the eight supplementary geography rows are already retained.
 2. Preserve PR #56's distinction between six deterministic-prior N/A values and stochastic `tau_g[Geo10]` unassessed; do not modify model sampling or loosen the strict convergence gate as part of release closeout.
 3. PR #60 is merged. PR #61 is rebased and its exact-head CI, packaging and clean-clone/report checks have passed; the remaining integration step is final review/merge, followed by main-branch verification and release tagging.
 4. Obtain genuine, documented geo-lift, conversion-lift or randomized incrementality evidence before claiming experimental calibration or using this simulated analysis to support real campaign decisions.

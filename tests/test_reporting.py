@@ -622,5 +622,7 @@ def test_report_renders_per_geography_scores_and_prior_aware_unassessed_paramete
     assert "32 training / 8 held out over 156 weeks" in content
     assert "6 deterministic-prior scalar parameters are NOT_APPLICABLE" in content
     assert "tau_g[Geo10]" in content
+    assert "optional primary/native geo_level_metrics.csv export was not supplied" in content.lower()
+    assert "geo_level_metrics.csv is missing, empty or unreadable" not in content
     assert "Portfolio/software status" in content
     assert "COMPLETE (release candidate; not yet tagged)" in content
