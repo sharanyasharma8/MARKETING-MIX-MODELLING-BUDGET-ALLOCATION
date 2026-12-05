@@ -84,8 +84,23 @@ jobs:
 
           echo "Files changed in this event:"
           printf '%s\n' "$CHANGED_FILES"
-          if printf '%s\n' "$CHANGED_FILES" | grep -Eq '^(src/mmm_decision_lab/(meridian_model|config|data)\.py|pyproject\.toml)$'; then
+          if printf '%s\\n' "$CHANGED_FILES" | grep -Eq '^src/mmm_decision_lab/(meridian_model|config|data)\\.py$'; then
             echo "run_model=true" >> "$GITHUB_OUTPUT"
+          elif printf '%s\\n' "$CHANGED_FILES" | grep -qx 'pyproject.toml'; then
+            # Console-script and packaging entry-point edits do not require sampling.
+            if [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_ACTION" != "opened" ] && [ "$PR_ACTION" != "reopened" ]; then
+              DIFF_BASE="$(git rev-parse HEAD^)"
+            elif [ "$EVENT_NAME" = "pull_request" ]; then
+              DIFF_BASE="$PR_BASE_SHA"
+            else
+              DIFF_BASE="$PUSH_BEFORE_SHA"
+            fi
+            PYPROJECT_DIFF="$(git diff -U0 "$DIFF_BASE" HEAD -- pyproject.toml)"
+            if printf '%s\\n' "$PYPROJECT_DIFF" | grep -E '^[+-].*(google-meridian|dependencies|mmm[[:space:]]*=)' >/dev/null; then
+              echo "run_model=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_model=false" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "run_model=false" >> "$GITHUB_OUTPUT"
           fi
