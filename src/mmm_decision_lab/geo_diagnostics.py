@@ -716,7 +716,15 @@ def run_geographic_diagnostics(
             } if meridian_baseline else {"status": "unavailable"},
         })
         per_geo_records.append(scores)
-    per_geo = pd.DataFrame(per_geo_records).sort_values(GEO).reset_index(drop=True)
+    per_geo = pd.DataFrame(per_geo_records)
+    # Keep CSV columns scalar and machine-readable rather than serializing nested
+    # Python dictionaries into single quoted-string cells.
+    for source, prefix in (("baseline", "naive_baseline"),
+                           ("meridian_baseline_comparison", "meridian_baseline")):
+        if source in per_geo:
+            expanded = pd.json_normalize(per_geo.pop(source)).add_prefix(f"{prefix}_")
+            per_geo = pd.concat([per_geo, expanded], axis=1)
+    per_geo = per_geo.sort_values(GEO).reset_index(drop=True)
     temporal = held_rows[[GEO, TIME, "actual", "expected", "baseline", "naive_baseline",
                           "error", "absolute_error", "squared_error", "percentage_error"]].copy()
     temporal = temporal.sort_values([GEO, TIME]).reset_index(drop=True)
@@ -838,20 +846,18 @@ def run_geographic_diagnostics(
         },
     }
     bootstrap = _cluster_bootstrap(by_geo, replicates=bootstrap_replicates, seed=bootstrap_seed)
-    for row in bootstrap.to_dict("records"):
-        if row["metric"] == "geo_r_squared":
-            row["estimate_from_original_eight_geographies"] = held_pooled["r_squared"]
-        elif row["metric"] == "geo_wmape":
-            row["estimate_from_original_eight_geographies"] = held_pooled["wmape"]
-        elif row["metric"] == "national_r_squared":
-            row["estimate_from_original_eight_geographies"] = national_metrics["r_squared"]
-        elif row["metric"] == "national_wmape":
-            row["estimate_from_original_eight_geographies"] = national_metrics["wmape"]
-        elif row["metric"] == "geo_mae":
-            row["estimate_from_original_eight_geographies"] = held_pooled["mae"]
-        elif row["metric"] == "geo_rmse":
-            row["estimate_from_original_eight_geographies"] = held_pooled["rmse"]
-    bootstrap = pd.DataFrame(bootstrap.to_dict("records"))
+    bootstrap_records = bootstrap.to_dict("records")
+    original_estimates = {
+        "geo_r_squared": held_pooled["r_squared"],
+        "geo_wmape": held_pooled["wmape"],
+        "national_r_squared": national_metrics["r_squared"],
+        "national_wmape": national_metrics["wmape"],
+        "geo_mae": held_pooled["mae"],
+        "geo_rmse": held_pooled["rmse"],
+    }
+    for row in bootstrap_records:
+        row["estimate_from_original_eight_geographies"] = original_estimates[row["metric"]]
+    bootstrap = pd.DataFrame(bootstrap_records)
 
     findings = {
         "analysis_id": PREDICTION_ID,
