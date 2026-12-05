@@ -296,10 +296,12 @@ def validate_experiment_data(
             raise ValueError("randomization_unit must be geo")
         if manifest["randomization_method"] not in RANDOMIZATION_METHODS:
             raise ValueError("randomization_method must be simple_random, matched_pair, or blocked")
-        if isinstance(manifest["randomization_seed"], bool):
-            raise ValueError("randomization_seed must be an integer")
-        if not isinstance(manifest["randomization_seed"], int):
-            raise ValueError("randomization_seed must be an integer")
+        if (
+            isinstance(manifest["randomization_seed"], bool)
+            or not isinstance(manifest["randomization_seed"], int)
+            or manifest["randomization_seed"] < 0
+        ):
+            raise ValueError("randomization_seed must be a non-negative integer")
 
         parsed_dates = {
             key: _date(manifest[key], key)
@@ -1270,7 +1272,7 @@ def register_experiment_evidence(
     manifest_source: Mapping[str, Any] | str | Path,
     registry_path: str | Path,
     *,
-    observations_source: pd.DataFrame | str | Path | None = None,
+    observations_source: str | Path | None = None,
     reviewed_by: str | None = None,
     review_reference: str | None = None,
     reviewed_at: str | None = None,
@@ -1357,8 +1359,10 @@ def register_experiment_evidence(
     records = []
     if destination.is_file():
         records = json.loads(destination.read_text(encoding="utf-8"))
-        if not isinstance(records, list):
-            raise ValueError("Evidence registry must contain a JSON list")
+        if not isinstance(records, list) or any(
+            not isinstance(record, dict) for record in records
+        ):
+            raise ValueError("Evidence registry must contain a JSON list of objects")
     experiment_id = str(manifest["experiment_id"])
     if any(str(record.get("experiment_id")) == experiment_id for record in records):
         raise ValueError(f"Experiment {experiment_id!r} is already registered")
@@ -1377,6 +1381,7 @@ def register_experiment_evidence(
             "status": "INDEPENDENTLY_REVIEWED",
             "synthetic": False,
             "source": manifest["source"],
+            "manifest_sha256": expected_manifest_hash,
             "pre_analysis_plan_reference": manifest["pre_analysis_plan_reference"],
             "review": review_record,
             "analysis_file_hash": hashlib.sha256(

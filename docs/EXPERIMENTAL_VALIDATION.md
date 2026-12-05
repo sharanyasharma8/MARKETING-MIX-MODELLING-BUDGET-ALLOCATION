@@ -89,7 +89,7 @@ Supported assignments:
 - matched_pair: greedily match geographies on standardized baseline KPI and population, then randomly assign one member of each pair to treatment.
 - blocked: sort geographies by pre-treatment KPI and population, form blocks and randomize within each block.
 
-The seed, method, block membership, assignment, dates, minimum cluster count and warnings are written to design_manifest.json and design_assignment.csv. The manifest also records the training-only panel checksum, pinned source repository identity when run through the project CLI, and the exact excluded holdout length. A pre-registration template is written to pre_analysis_plan.md. No experiment identifier is created. The manifest has status=DESIGN_ONLY, synthetic=true and evidence_eligible=false.
+The seed, method, block membership, assignment, dates, minimum cluster count and warnings are written to design_manifest.json and design_assignment.csv. The power simulator independently checks that assignment rows, block membership, baseline features and measurement windows still match the checksum-verified planning panel before resampling. The manifest also records the training-only panel checksum, pinned source repository identity when run through the project CLI, and the exact excluded holdout length. A pre-registration template is written to pre_analysis_plan.md. No experiment identifier is created. The manifest has status=DESIGN_ONLY, synthetic=true and evidence_eligible=false.
 
 The planner reports a warning if fewer than the requested minimum number of geographies are assigned to either arm. A matched-pair plan requires an even geography count.
 
@@ -148,7 +148,7 @@ Three estimators are reported:
 2. **Difference-in-differences:** difference between post and pre geo means by assignment. Its interpretation requires stable measurement, no differential concurrent shocks and a defensible parallel-trends assumption. The pre-period slope comparison is reported as a diagnostic, not proof of parallel trends.
 3. **ANCOVA:** post-period geo mean regressed on assignment, pre-period KPI, log population and declared pre-treatment covariates. Covariates are fixed by the manifest and cannot be selected after viewing the preferred result.
 
-The primary_estimator in the manifest determines the primary effect. The framework does not select the most favourable estimator. Other estimates are reported as sensitivity analyses.
+The primary_estimator in the manifest determines the primary effect. The framework does not select the most favourable estimator. Other estimates are reported as sensitivity analyses. ANCOVA baseline population is calculated from the pre-period only; post-period population is kept separately. The reported total KPI scale-up is explicitly a homogeneous-effect scenario because the primary estimate is an unweighted mean across geographies.
 
 Inference includes HC2 geography-level standard errors, t-based confidence intervals, and randomization inference that reproduces the recorded assignment mechanism. The randomization p-value uses a Monte Carlo permutation test with the add-one correction. It is not a row-level test. The report includes treatment/control geography counts, population, baseline KPI balance, standardized mean differences, pre-trend differences, control exposure, treatment non-compliance, differential media spend and available interference indicators. The observed-experiment analysis uses geography-level HC2 standard errors and a separate randomization-inference test.
 
@@ -180,9 +180,11 @@ The comparison accepts posterior draws only when the supplied metadata identifie
 
 Historical channel ROI, historical mROI, posterior channel means and generic predictive draws do not represent the randomized experiment estimand. They return NOT_COMPARABLE.
 
-When aligned posterior draws and genuine experiment analysis are supplied, the framework also requires the matching independently reviewed registry record. The registry's analysis hash and review record must match the supplied analysis. Only then does the framework report the experimental estimate and 95% confidence interval, MMM posterior mean and 90% credible interval, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM calibration ratio when its denominator is non-zero.
+When aligned posterior draws and genuine experiment analysis are supplied, the framework also requires the matching independently reviewed registry record. The registry's analysis hash, manifest checksum and review record must match the supplied analysis. Calibration accepts a persisted posterior-draw CSV only, verifies its SHA-256 checksum, and requires a traceable model-run reference and source model-artifact SHA-256 in the metadata. These checks establish file-level provenance; they do not cryptographically authenticate the model run or reviewer.
 
-CALIBRATION_COMPLETE means only that an aligned comparison was calculated and the two intervals overlap. CALIBRATION_FAILED means the intervals do not overlap and should trigger investigation. Neither status validates every channel, geography or time period. No existing Meridian fit is altered and no calibrated prior is applied automatically.
+The comparison reports the experimental estimate and 95% confidence interval, MMM posterior mean, both 90% and 95% credible intervals, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM ratio when its denominator is non-zero. The status uses a like-for-like 95% experimental confidence interval and 95% MMM credible interval; the 90% interval is descriptive only.
+
+CALIBRATION_COMPLETE means only that an aligned comparison was calculated and the two 95% intervals overlap. CALIBRATION_FAILED means the intervals do not overlap and should trigger investigation. Interval overlap is not a formal proof of equivalence or model validity. Neither status validates every channel, geography or time period. No existing Meridian fit is altered and no calibrated prior is applied automatically.
 
 Example:
 
@@ -199,7 +201,9 @@ The existing Meridian model artifacts do not currently provide posterior draws f
 
 ## 7. Evidence registry and synthetic-data safeguards
 
-The evidence registry is append-only and accepts only analysis results marked EXPERIMENT_ANALYSIS_COMPLETE with synthetic=false and design_only=false. It also requires a matching manifest checksum, the original observation file to have been checked against its SHA-256, and an explicit independent review record containing reviewer identity, review reference and review date. Registering an experiment changes its review status to INDEPENDENTLY_REVIEWED. Duplicate experiment identifiers are rejected. Design plans, simulated power runs and unit fixtures cannot enter the registry.
+The evidence registry is append-only and accepts only analysis results marked EXPERIMENT_ANALYSIS_COMPLETE with synthetic=false and design_only=false. It also requires a matching manifest checksum, the original observation file to have been checked against its SHA-256, and an explicit independent review record containing reviewer identity, review reference and review date. Before registration, the command recomputes the analysis from the original CSV with the recorded permutation count and random seed, then rejects any submitted analysis JSON that differs from that fresh result. The registry stores the manifest SHA-256, source checksum and reviewed analysis hash. Registering an experiment changes its review status to INDEPENDENTLY_REVIEWED. Duplicate experiment identifiers are rejected. Design plans, simulated power runs and unit fixtures cannot enter the registry.
+
+Reviewer identity and review reference are external attestations. The framework checks that they are supplied and consistent but does not authenticate reviewer credentials, validate the referenced review document, or digitally sign the review.
 
 The repository's current registry remains empty. No experiment outcomes, experiment IDs, dates, source links or randomized treatment effects have been created for this project.
 
@@ -209,6 +213,7 @@ An analysis file can be registered only after an independent reviewer supplies t
 mmm-lab experiment-register \\
   --manifest path/to/experiment_manifest.json \\
   --analysis artifacts/experiment-analysis/experiment_analysis.json \\
+  --observations path/to/geo_week_experiment.csv \\
   --registry evidence/experiment_registry.json \\
   --reviewed-by "Reviewer identifier" \\
   --review-reference path/to/independent_review.md \\

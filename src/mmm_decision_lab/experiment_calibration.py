@@ -276,9 +276,45 @@ def compare_experiment_with_mmm_posterior(
     if reasons:
         return _not_comparable(reasons)
 
+    if not isinstance(mmm_posterior_draws, (str, Path)) or not Path(
+        mmm_posterior_draws
+    ).is_file():
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": [
+                "Calibration requires a persisted posterior-draw CSV so its original file checksum can be verified."
+            ],
+        }
+    posterior_path = Path(mmm_posterior_draws)
+    posterior_source_sha256 = hashlib.sha256(posterior_path.read_bytes()).hexdigest()
+    if mmm_metadata.get("posterior_draws_sha256") != posterior_source_sha256:
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": ["The posterior-draw CSV does not match its declared SHA-256 checksum."],
+        }
+    model_run_reference = mmm_metadata.get("posterior_model_run_reference")
+    model_artifact_sha256 = mmm_metadata.get("posterior_model_artifact_sha256")
+    if not isinstance(model_run_reference, str) or not model_run_reference.strip():
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": ["A traceable posterior model-run reference is required."],
+        }
+    if (
+        not isinstance(model_artifact_sha256, str)
+        or len(model_artifact_sha256) != 64
+        or any(character not in "0123456789abcdefABCDEF" for character in model_artifact_sha256)
+    ):
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": ["A valid SHA-256 checksum for the source model artifact is required."],
+        }
     try:
-        draws = _draw_array(mmm_posterior_draws)
-    except (TypeError, ValueError) as exc:
+        draws = _draw_array(posterior_path)
+    except (OSError, TypeError, ValueError) as exc:
         return {
             "status": "DATA_INVALID",
             "calibration_claimed": False,
@@ -308,8 +344,11 @@ def compare_experiment_with_mmm_posterior(
             "calibration_claimed": False,
             "reasons": ["The primary experimental estimate and confidence interval are inconsistent."],
         }
-    posterior_low, posterior_median, posterior_high = np.quantile(
+    posterior_90_low, posterior_median, posterior_90_high = np.quantile(
         draws, [0.05, 0.50, 0.95]
+    )
+    posterior_95_low, _, posterior_95_high = np.quantile(
+        draws, [0.025, 0.50, 0.975]
     )
     posterior_mean = float(np.mean(draws))
     difference = float(posterior_median - estimate)
@@ -328,9 +367,9 @@ def compare_experiment_with_mmm_posterior(
         if not np.isclose(posterior_median, 0.0)
         else None
     )
-    exp_point_in_interval = bool(posterior_low <= estimate <= posterior_high)
+    exp_point_in_interval = bool(posterior_95_low <= estimate <= posterior_95_high)
     intervals_overlap = bool(
-        max(exp_low, posterior_low) <= min(exp_high, posterior_high)
+        max(exp_low, posterior_95_low) <= min(exp_high, posterior_95_high)
     )
     status = "CALIBRATION_COMPLETE" if intervals_overlap else "CALIBRATION_FAILED"
 
@@ -340,15 +379,27 @@ def compare_experiment_with_mmm_posterior(
         "comparison_complete": True,
         "experiment_id": experiment_manifest.get("experiment_id"),
         "estimand": experiment_manifest["estimand"],
+        "manifest_sha256": manifest_hash,
+        "analysis_file_hash": analysis_hash,
         "effect_scale": experiment_manifest["kpi_unit"],
         "experimental_effect": estimate,
         "experimental_95_percent_confidence_interval": [exp_low, exp_high],
         "mmm_posterior_mean": posterior_mean,
         "mmm_posterior_median": float(posterior_median),
         "mmm_90_percent_credible_interval": [
-            float(posterior_low),
-            float(posterior_high),
+            float(posterior_90_low),
+            float(posterior_90_high),
         ],
+        "mmm_95_percent_credible_interval": [
+            float(posterior_95_low),
+            float(posterior_95_high),
+        ],
+        "comparison_interval_level": (
+            "95% experimental confidence interval versus 95% MMM credible interval"
+        ),
+        "posterior_draws_sha256": posterior_source_sha256,
+        "posterior_model_run_reference": model_run_reference.strip(),
+        "posterior_model_artifact_sha256": model_artifact_sha256.lower(),
         "difference_mmm_median_minus_experiment": difference,
         "relative_difference_vs_experiment": relative_difference,
         "experimental_estimate_inside_mmm_credible_interval": exp_point_in_interval,
@@ -400,6 +451,7 @@ def write_calibration_comparison(
                 f"- Experimental 95% confidence interval: {result.get('experimental_95_percent_confidence_interval')}",
                 f"- MMM posterior mean: {result.get('mmm_posterior_mean')}",
                 f"- MMM 90% credible interval: {result.get('mmm_90_percent_credible_interval')}",
+                f"- MMM 95% credible interval: {result.get('mmm_95_percent_credible_interval')}",
                 f"- Difference: {result.get('difference_mmm_median_minus_experiment')}",
                 f"- Posterior probability of the experimental effect direction: {result.get('posterior_probability_of_experimental_effect_direction')}",
                 f"- Interval overlap: {result.get('experimental_and_mmm_intervals_overlap')}",

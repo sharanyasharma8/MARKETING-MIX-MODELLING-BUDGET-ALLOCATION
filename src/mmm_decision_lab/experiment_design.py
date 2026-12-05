@@ -410,8 +410,8 @@ def plan_geo_experiment(
         excluded_geos.append(geo)
     if len(excluded_geos) != len(set(excluded_geos)):
         raise ValueError("Planned exclusion geography identifiers must be unique")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise ValueError("seed must be an integer")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
     for name, value in (
         ("baseline_weeks", baseline_weeks),
         ("treatment_weeks", treatment_weeks),
@@ -422,8 +422,19 @@ def plan_geo_experiment(
             raise ValueError(f"{name} must be an integer")
     if baseline_weeks < 4 or treatment_weeks < 2:
         raise ValueError("baseline_weeks must be at least four and treatment_weeks at least two")
-    if not 0 < alpha < 1 or not 0 < target_power < 1:
-        raise ValueError("alpha and target_power must be between zero and one")
+    if (
+        isinstance(alpha, bool)
+        or not isinstance(alpha, (int, float))
+        or not np.isfinite(alpha)
+        or not 0 < alpha < 1
+        or isinstance(target_power, bool)
+        or not isinstance(target_power, (int, float))
+        or not np.isfinite(target_power)
+        or not 0 < target_power < 1
+    ):
+        raise ValueError("alpha and target_power must be finite numbers between zero and one")
+    if not isinstance(channel_group, str) or not channel_group.strip():
+        raise ValueError("channel_group must be a non-empty string")
     if min_geos_per_arm < 2:
         raise ValueError("min_geos_per_arm must be at least two")
     if block_count < 2:
@@ -443,7 +454,7 @@ def plan_geo_experiment(
     planned_treatment_start = dates[-treatment_weeks]
     for exclusion in exclusions:
         decision_date = pd.Timestamp(exclusion["decision_date"])
-        if decision_date > planned_treatment_start:
+        if decision_date >= planned_treatment_start:
             raise ValueError("Planned exclusions must be recorded before treatment starts")
     features = _baseline_features(
         training,
@@ -642,6 +653,140 @@ def _analytical_power(
     return float(np.clip(power, 0.0, 1.0))
 
 
+def _validate_design_assignment(
+    design_manifest: dict[str, Any],
+    features: pd.DataFrame,
+    dates: pd.DatetimeIndex,
+    training_end: str,
+    *,
+    baseline_weeks: int,
+    treatment_weeks: int,
+) -> dict[str, list[str]]:
+    """Reject edited or internally inconsistent design assignments before power simulation."""
+    geographies = features.index.astype(str).tolist()
+    if design_manifest.get("schema_version") != "geo-experiment-design.v1":
+        raise ValueError("Unsupported design manifest schema_version")
+    if (
+        design_manifest.get("status") != "DESIGN_ONLY"
+        or design_manifest.get("design_only") is not True
+        or design_manifest.get("synthetic") is not True
+        or design_manifest.get("evidence_eligible") is not False
+        or design_manifest.get("historical_planning_data_only") is not True
+    ):
+        raise ValueError("Power planning requires an explicitly synthetic DESIGN_ONLY manifest")
+
+    design_seed = design_manifest.get("randomization_seed")
+    if isinstance(design_seed, bool) or not isinstance(design_seed, int) or design_seed < 0:
+        raise ValueError("Design manifest randomization_seed must be a non-negative integer")
+
+    records = design_manifest.get("assignment")
+    if not isinstance(records, list) or len(records) != len(geographies):
+        raise ValueError("Design manifest assignment must contain one row per eligible geography")
+    assignment = pd.DataFrame(records)
+    required = {
+        "geo",
+        "assignment",
+        "randomization_block",
+        "pre_kpi_per_1000",
+        "population",
+    }
+    if not required.issubset(assignment.columns):
+        missing = sorted(required - set(assignment.columns))
+        raise ValueError(f"Design manifest assignment is missing columns: {missing}")
+    assignment["geo"] = assignment["geo"].astype(str).str.strip()
+    if assignment["geo"].duplicated().any() or set(assignment["geo"]) != set(geographies):
+        raise ValueError("Design manifest assignment geographies do not match the eligible planning panel")
+    if not set(assignment["assignment"]).issubset({"treatment", "control"}):
+        raise ValueError("Design manifest assignment must contain only treatment or control")
+    if set(assignment["assignment"]) != {"treatment", "control"}:
+        raise ValueError("Design manifest assignment must contain both treatment and control")
+    for field in ("pre_kpi_per_1000", "population"):
+        assignment[field] = pd.to_numeric(assignment[field], errors="coerce")
+        if not np.isfinite(assignment[field]).all():
+            raise ValueError(f"Design manifest assignment {field} values must be finite")
+    if (assignment["population"] <= 0).any():
+        raise ValueError("Design manifest assignment population values must be positive")
+
+    indexed = assignment.set_index("geo").loc[geographies]
+    same_baseline = np.allclose(
+        indexed["pre_kpi_per_1000"].to_numpy(dtype=float),
+        features.loc[geographies, "pre_kpi_per_1000"].to_numpy(dtype=float),
+        rtol=1e-10,
+        atol=1e-10,
+    )
+    same_population = np.allclose(
+        indexed["population"].to_numpy(dtype=float),
+        features.loc[geographies, "population"].to_numpy(dtype=float),
+        rtol=1e-10,
+        atol=1e-10,
+    )
+    if not same_baseline or not same_population:
+        raise ValueError("Design assignment baseline features do not match the training panel")
+
+    treatment_count = int((assignment["assignment"] == "treatment").sum())
+    control_count = int((assignment["assignment"] == "control").sum())
+    for field, observed in (
+        ("n_geographies", len(geographies)),
+        ("n_treatment", treatment_count),
+        ("n_control", control_count),
+    ):
+        declared = design_manifest.get(field)
+        if isinstance(declared, bool) or not isinstance(declared, int) or declared != observed:
+            raise ValueError(f"Design manifest {field} does not match its assignment rows")
+
+    method = design_manifest.get("randomization_method")
+    raw_blocks = design_manifest.get("randomization_blocks")
+    if not isinstance(raw_blocks, dict):
+        raise ValueError("Design manifest randomization_blocks must be an object")
+    blocks: dict[str, list[str]] = {}
+    for block_name, members in raw_blocks.items():
+        if not isinstance(block_name, str) or not block_name.strip():
+            raise ValueError("Randomization block names must be non-empty strings")
+        if (
+            not isinstance(members, list)
+            or len(members) < 2
+            or any(not isinstance(geo, str) or not geo.strip() for geo in members)
+        ):
+            raise ValueError(f"Randomization block {block_name!r} must contain at least two geographies")
+        blocks[block_name] = [geo.strip() for geo in members]
+
+    block_labels = indexed["randomization_block"].astype(str).to_dict()
+    if method == "simple_random":
+        if blocks or any(label.strip() for label in block_labels.values()):
+            raise ValueError("Simple-random designs must not declare randomization blocks")
+    else:
+        flattened = [geo for members in blocks.values() for geo in members]
+        if len(flattened) != len(set(flattened)) or set(flattened) != set(geographies):
+            raise ValueError("Randomization blocks must partition the eligible geography set exactly once")
+        for block_name, members in blocks.items():
+            if any(block_labels[geo] != block_name for geo in members):
+                raise ValueError("Assignment block labels do not match randomization_blocks")
+            if set(indexed.loc[members, "assignment"]) != {"treatment", "control"}:
+                raise ValueError("Every randomization block must contain both treatment and control")
+            if method == "matched_pair" and len(members) != 2:
+                raise ValueError("Every matched-pair block must contain exactly two geographies")
+        if method == "matched_pair" and len(blocks) * 2 != len(geographies):
+            raise ValueError("Matched-pair blocks do not cover the geography count")
+        if method == "blocked" and not blocks:
+            raise ValueError("Blocked designs require at least one randomization block")
+
+    if design_manifest.get("training_end") != training_end:
+        raise ValueError("Design manifest training_end does not match the planning panel")
+    pre_dates = dates[-(baseline_weeks + treatment_weeks) : -treatment_weeks]
+    post_dates = dates[-treatment_weeks:]
+    expected_dates = {
+        "pre_period_start": pre_dates[0].date().isoformat(),
+        "pre_period_end": pre_dates[-1].date().isoformat(),
+        "treatment_start": post_dates[0].date().isoformat(),
+        "treatment_end": post_dates[-1].date().isoformat(),
+        "post_period_start": post_dates[0].date().isoformat(),
+        "post_period_end": post_dates[-1].date().isoformat(),
+    }
+    if any(design_manifest.get(field) != value for field, value in expected_dates.items()):
+        raise ValueError("Design manifest measurement dates do not match the planned panel windows")
+    return blocks
+
+
 def simulate_geo_power(
     panel: pd.DataFrame,
     design_manifest: dict[str, Any],
@@ -667,8 +812,8 @@ def simulate_geo_power(
     method = str(design_manifest.get("randomization_method", ""))
     if method not in {"simple_random", "matched_pair", "blocked"}:
         raise ValueError("Design manifest has an unsupported randomization_method")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise ValueError("seed must be an integer")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
     if isinstance(simulations, bool) or not isinstance(simulations, int) or simulations < 50:
         raise ValueError("simulations must be an integer of at least 50")
     if (
@@ -706,7 +851,13 @@ def simulate_geo_power(
     ):
         raise ValueError("Matched-pair designs support only 50/50 allocation")
 
-    holdout_weeks = int(design_manifest.get("holdout_weeks_excluded", 13))
+    holdout_weeks = design_manifest.get("holdout_weeks_excluded", 13)
+    if (
+        isinstance(holdout_weeks, bool)
+        or not isinstance(holdout_weeks, int)
+        or holdout_weeks < 1
+    ):
+        raise ValueError("Design manifest holdout_weeks_excluded must be a positive integer")
     excluded_geographies = design_manifest.get("excluded_geographies", [])
     if (
         not isinstance(excluded_geographies, list)
@@ -722,13 +873,18 @@ def simulate_geo_power(
     if unknown_exclusions:
         raise ValueError(f"Design manifest excludes unknown geographies: {unknown_exclusions}")
     power_panel = power_panel.loc[~power_geo.isin(excluded_geographies)].copy()
-    training, dates, _ = _training_panel(power_panel, holdout_weeks=holdout_weeks)
+    training, dates, training_end = _training_panel(
+        power_panel, holdout_weeks=holdout_weeks
+    )
     geographies = sorted(training["geo"].astype(str).unique().tolist())
-    expected_geos = int(design_manifest.get("n_geographies", 0))
-    if len(geographies) != expected_geos:
-        raise ValueError("Design manifest geography count does not match the planning panel")
-    treatment_weeks = int(design_manifest["treatment_weeks"])
-    baseline_weeks = int(design_manifest["baseline_weeks"])
+    treatment_weeks = design_manifest.get("treatment_weeks")
+    baseline_weeks = design_manifest.get("baseline_weeks")
+    for field, value, minimum in (
+        ("treatment_weeks", treatment_weeks, 2),
+        ("baseline_weeks", baseline_weeks, 4),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise ValueError(f"Design manifest {field} must be an integer of at least {minimum}")
     observed_panel_sha256 = _training_panel_sha256(training)
     expected_panel_sha256 = design_manifest.get("training_panel_sha256")
     if expected_panel_sha256 != observed_panel_sha256:
@@ -739,6 +895,14 @@ def simulate_geo_power(
         baseline_weeks=baseline_weeks,
         treatment_weeks=treatment_weeks,
     ).set_index("geo").loc[geographies]
+    blocks = _validate_design_assignment(
+        design_manifest,
+        features,
+        dates,
+        training_end,
+        baseline_weeks=baseline_weeks,
+        treatment_weeks=treatment_weeks,
+    )
     matrix_frame = training.assign(
         kpi_per_1000=training["conversions"] / training["population"] * 1000.0
     ).pivot(index="geo", columns="time", values="kpi_per_1000")
@@ -769,10 +933,6 @@ def simulate_geo_power(
         if not np.isclose(effects[0], 0.0):
             effects = np.insert(effects, 0, 0.0)
 
-    blocks = {
-        str(key): [str(item) for item in values]
-        for key, values in design_manifest.get("randomization_blocks", {}).items()
-    }
     rng = np.random.default_rng(seed)
     rows: list[dict[str, Any]] = []
     for ratio in allocation_ratios:

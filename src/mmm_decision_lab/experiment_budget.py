@@ -145,6 +145,20 @@ def summarize_experiment_budget_evidence(
             raise ValueError("Each MMM comparison must be a JSON object")
         comparisons.append(comparison)
 
+    analysis_ids = [
+        str(item.get("experiment_id"))
+        for item in analyses
+        if item.get("experiment_id") is not None
+    ]
+    comparison_ids = [
+        str(item.get("experiment_id"))
+        for item in comparisons
+        if item.get("experiment_id") is not None
+    ]
+    if len(analysis_ids) != len(set(analysis_ids)):
+        raise ValueError("Duplicate experiment IDs were supplied in analysis_sources")
+    if len(comparison_ids) != len(set(comparison_ids)):
+        raise ValueError("Duplicate experiment IDs were supplied in calibration_sources")
     analysis_by_id = {
         str(item.get("experiment_id")): item
         for item in analyses
@@ -202,6 +216,10 @@ def summarize_experiment_budget_evidence(
         ):
             exclusion_reason = "OBSERVED_SOURCE_NOT_VERIFIED"
         elif exclusion_reason is None and (
+            record.get("manifest_sha256") != provenance.get("manifest_sha256")
+        ):
+            exclusion_reason = "REGISTRY_MANIFEST_MISMATCH"
+        elif exclusion_reason is None and (
             not isinstance(record.get("source"), Mapping)
             or record["source"].get("kind") != provenance.get("source_kind")
             or record["source"].get("sha256") != provenance.get("source_sha256")
@@ -232,6 +250,22 @@ def summarize_experiment_budget_evidence(
         covered[channel] = covered.get(channel, 0) + 1
         primary = analysis.get("primary_effect", {})
         comparison = comparison_by_id.get(experiment_id, {})
+        comparison_integrity = "NOT_SUPPLIED"
+        if comparison:
+            comparison_matches_analysis = (
+                comparison.get("analysis_file_hash") == analysis_hash
+                and comparison.get("manifest_sha256") == record.get("manifest_sha256")
+                and comparison.get("experiment_id") == experiment_id
+                and comparison.get("estimand") == analysis.get("primary_estimand")
+            )
+            if comparison_matches_analysis and comparison.get("status") in {
+                "CALIBRATION_COMPLETE",
+                "CALIBRATION_FAILED",
+            }:
+                comparison_integrity = "MATCHED_TO_REGISTERED_ANALYSIS"
+            else:
+                comparison = {}
+                comparison_integrity = "STALE_OR_UNVERIFIED_COMPARISON"
         rows.append(
             {
                 "experiment_id": experiment_id,
@@ -266,6 +300,7 @@ def summarize_experiment_budget_evidence(
                     else None
                 ),
                 "calibration_status": comparison.get("status", "NOT_ASSESSED"),
+                "calibration_provenance_status": comparison_integrity,
                 "mmm_experiment_difference": comparison.get(
                     "difference_mmm_median_minus_experiment"
                 ),

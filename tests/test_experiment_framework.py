@@ -15,6 +15,7 @@ from mmm_decision_lab.experiment_analysis import (
 )
 from mmm_decision_lab.experiment_budget import _channel_comparisons
 from mmm_decision_lab.experiment_calibration import (
+    ALIGNMENT_FIELDS,
     compare_experiment_with_mmm_posterior,
 )
 from mmm_decision_lab.experiment_design import (
@@ -262,7 +263,11 @@ def test_ancova_baseline_population_uses_pre_period_values_only() -> None:
     assert primary_effect["treatment_population"] == pytest.approx(expected_treatment_population)
     assert primary_effect["incremental_kpi_total_homogeneous_effect_approximation"] is not None
     assert "unweighted mean geo-level effect" in primary_effect["incremental_kpi_total_assumption"]
-    assert "Aggregate incremental KPI is reported only as a homogeneous-effect scenario" in result["warnings"][-1]
+    assert any(
+        "Aggregate incremental KPI is reported only as a homogeneous-effect scenario"
+        in warning
+        for warning in result["warnings"]
+    )
 
 
 def _make_genuine_experiment_inputs(tmp_path):
@@ -321,6 +326,125 @@ def test_registration_rejects_forged_analysis_even_with_valid_source_hash(tmp_pa
             reviewed_at="2026-12-05",
         )
     assert not (tmp_path / "registry.json").exists()
+
+
+def test_design_exclusion_on_treatment_start_is_rejected() -> None:
+    panel = _planning_panel(24, 52)
+    dates = pd.DatetimeIndex(sorted(pd.to_datetime(panel["time"]).unique()))
+    treatment_start = dates[:-13][-8].date().isoformat()
+    exclusions = [
+        {
+            "geo": "Geo00",
+            "reason": "Pre-specified market eligibility failure",
+            "decision_date": treatment_start,
+            "pre_randomization": True,
+        }
+    ]
+
+    with pytest.raises(ValueError, match="before treatment starts"):
+        plan_geo_experiment(
+            panel,
+            method="blocked",
+            seed=91,
+            planned_exclusions=exclusions,
+        )
+
+
+def test_power_rejects_edited_assignment_and_block_manifest() -> None:
+    panel = _planning_panel(24, 52)
+    design = plan_geo_experiment(panel, method="blocked", seed=91)
+    manifest = json.loads(json.dumps(design["manifest"]))
+    manifest["randomization_blocks"]["BLOCK-01"].pop()
+
+    with pytest.raises(ValueError, match="partition the eligible geography set"):
+        simulate_geo_power(
+            panel,
+            manifest,
+            effect_grid=[0.0, 2.0],
+            simulations=50,
+            randomization_permutations=99,
+            seed=9,
+        )
+
+
+def test_calibration_uses_verified_posterior_file_and_95_percent_intervals(tmp_path) -> None:
+    manifest, observations_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observations_path, n_permutations=99, seed=41
+    )
+    register_experiment_evidence(
+        analysis,
+        manifest,
+        tmp_path / "registry.json",
+        observations_source=observations_path,
+        reviewed_by="Independent reviewer",
+        review_reference="review/44",
+        reviewed_at="2026-12-05",
+    )
+    posterior_path = tmp_path / "experimental_estimand_posterior.csv"
+    estimate = float(analysis["primary_effect"]["estimate"])
+    pd.DataFrame(
+        {"posterior_effect": estimate + np.linspace(-0.2, 0.2, 300)}
+    ).to_csv(posterior_path, index=False)
+    posterior_hash = hashlib.sha256(posterior_path.read_bytes()).hexdigest()
+    metadata = {field: manifest[field] for field in ALIGNMENT_FIELDS}
+    metadata.update(
+        {
+            "posterior_kind": "experimental_estimand_posterior",
+            "posterior_draws_sha256": posterior_hash,
+            "posterior_model_run_reference": "meridian-run-2026-12-05",
+            "posterior_model_artifact_sha256": "a" * 64,
+        }
+    )
+    registry = json.loads((tmp_path / "registry.json").read_text(encoding="utf-8"))
+
+    comparison = compare_experiment_with_mmm_posterior(
+        analysis, manifest, posterior_path, metadata, registry
+    )
+
+    assert comparison["status"] in {"CALIBRATION_COMPLETE", "CALIBRATION_FAILED"}
+    assert comparison["comparison_interval_level"].startswith("95% experimental")
+    assert len(comparison["mmm_95_percent_credible_interval"]) == 2
+    assert comparison["posterior_draws_sha256"] == posterior_hash
+    assert comparison["analysis_file_hash"] == registry[0]["analysis_file_hash"]
+
+
+def test_calibration_rejects_posterior_file_with_wrong_checksum(tmp_path) -> None:
+    manifest, observations_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observations_path, n_permutations=99, seed=43
+    )
+    register_experiment_evidence(
+        analysis,
+        manifest,
+        tmp_path / "registry.json",
+        observations_source=observations_path,
+        reviewed_by="Independent reviewer",
+        review_reference="review/45",
+        reviewed_at="2026-12-05",
+    )
+    posterior_path = tmp_path / "experimental_estimand_posterior.csv"
+    pd.DataFrame({"posterior_effect": np.linspace(4.0, 6.0, 200)}).to_csv(
+        posterior_path, index=False
+    )
+    metadata = {field: manifest[field] for field in ALIGNMENT_FIELDS}
+    metadata.update(
+        {
+            "posterior_kind": "experimental_estimand_posterior",
+            "posterior_draws_sha256": "0" * 64,
+            "posterior_model_run_reference": "meridian-run-2026-12-05",
+            "posterior_model_artifact_sha256": "b" * 64,
+        }
+    )
+    registry = json.loads((tmp_path / "registry.json").read_text(encoding="utf-8"))
+
+    result = compare_experiment_with_mmm_posterior(
+        analysis, manifest, posterior_path, metadata, registry
+    )
+
+    assert result["status"] == "DATA_INVALID"
+    assert "SHA-256" in result["reasons"][0]
+
 
 def test_no_experiment_evidence_is_not_assessed() -> None:
     result = validate_experiment_data(None, None)
