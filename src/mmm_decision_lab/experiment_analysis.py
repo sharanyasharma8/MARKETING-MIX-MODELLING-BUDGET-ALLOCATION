@@ -1,0 +1,897 @@
+"""Validation and analysis of randomized geographic incrementality experiments.
+
+The geography is the assignment and inference unit. Geo-week rows are used only to
+construct one pre/post record per geography.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy.stats import t
+
+REQUIRED_MANIFEST_FIELDS = (
+    "schema_version",
+    "experiment_id",
+    "version",
+    "synthetic",
+    "design_only",
+    "randomization_unit",
+    "randomization_method",
+    "randomization_seed",
+    "pre_period_start",
+    "pre_period_end",
+    "treatment_start",
+    "treatment_end",
+    "post_period_start",
+    "post_period_end",
+    "kpi_definition",
+    "kpi_unit",
+    "exposure_definition",
+    "spend_definition",
+    "channel_group",
+    "estimand",
+    "geographies",
+    "baseline_covariates",
+    "planned_exclusions",
+    "source",
+    "pre_analysis_plan_reference",
+)
+REQUIRED_OBSERVATION_COLUMNS = (
+    "experiment_id",
+    "geo",
+    "assignment",
+    "time",
+    "kpi_value",
+    "treatment_exposure",
+    "media_spend",
+    "channel",
+    "population",
+)
+RANDOMIZATION_METHODS = {"simple_random", "matched_pair", "blocked"}
+ASSIGNMENTS = {"treatment", "control"}
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, pd.Timestamp):
+        return value.date().isoformat()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    return value
+
+
+def _read_manifest(source: Mapping[str, Any] | str | Path | None) -> dict[str, Any] | None:
+    if source is None:
+        return None
+    if isinstance(source, Mapping):
+        return dict(source)
+    path = Path(source)
+    if not path.is_file():
+        raise FileNotFoundError(f"Experiment manifest not found: {path}")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("Experiment manifest must contain a JSON object")
+    return payload
+
+
+def _read_observations(source: pd.DataFrame | str | Path | None) -> pd.DataFrame | None:
+    if source is None:
+        return None
+    if isinstance(source, pd.DataFrame):
+        return source.copy(deep=True)
+    path = Path(source)
+    if not path.is_file():
+        raise FileNotFoundError(f"Experiment observations not found: {path}")
+    return pd.read_csv(path)
+
+
+def _date(value: Any, name: str) -> pd.Timestamp:
+    result = pd.to_datetime(value, errors="coerce")
+    if pd.isna(result):
+        raise ValueError(f"{name} must be a valid ISO date")
+    return pd.Timestamp(result).normalize()
+
+
+def _is_sha256(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{64}", value) is not None
+
+
+def _hc2(
+    outcome: np.ndarray,
+    design: np.ndarray,
+    coefficient_index: int,
+) -> dict[str, float | int | None]:
+    """OLS coefficient with HC2 small-sample correction at the geo level."""
+    n, p = design.shape
+    if n <= p + 1:
+        raise ValueError("At least p + 2 geographies are required for HC2 inference")
+    inverse = np.linalg.pinv(design.T @ design)
+    coefficients = inverse @ design.T @ outcome
+    residuals = outcome - design @ coefficients
+    leverage = np.einsum("ij,jk,ik->i", design, inverse, design)
+    denominator = np.maximum(1.0 - leverage, 1e-8)
+    meat = design.T @ (design * (residuals**2 / denominator)[:, None])
+    covariance = inverse @ meat @ inverse
+    se = float(np.sqrt(max(covariance[coefficient_index, coefficient_index], 0.0)))
+    estimate = float(coefficients[coefficient_index])
+    degrees_freedom = n - p
+    if se <= 0 or not np.isfinite(se):
+        return {
+            "estimate": estimate,
+            "standard_error": se,
+            "ci_low": None,
+            "ci_high": None,
+            "p_value": None,
+            "degrees_freedom": degrees_freedom,
+        }
+    statistic = estimate / se
+    critical = float(t.ppf(0.975, degrees_freedom))
+    return {
+        "estimate": estimate,
+        "standard_error": se,
+        "ci_low": float(estimate - critical * se),
+        "ci_high": float(estimate + critical * se),
+        "p_value": float(2.0 * t.sf(abs(statistic), degrees_freedom)),
+        "degrees_freedom": degrees_freedom,
+    }
+
+
+def validate_experiment_data(
+    manifest_source: Mapping[str, Any] | str | Path | None,
+    observations_source: pd.DataFrame | str | Path | None,
+) -> dict[str, Any]:
+    """Validate the raw geo-week experiment contract without declaring causal validity.
+
+    Missing evidence is NOT_ASSESSED. Invalid records are DATA_INVALID. Valid synthetic
+    fixtures are DESIGN_ONLY and cannot be registered as project experiment evidence.
+    """
+    manifest = _read_manifest(manifest_source)
+    observations = _read_observations(observations_source)
+    if manifest is None and observations is None:
+        return {
+            "status": "NOT_ASSESSED",
+            "valid": False,
+            "synthetic": False,
+            "issues": [],
+            "warnings": ["No genuine randomized experiment data were supplied."],
+            "message": "Experimental validation has not been assessed.",
+        }
+    if manifest is None or observations is None:
+        return {
+            "status": "DATA_INVALID",
+            "valid": False,
+            "synthetic": False,
+            "issues": ["Both an experiment manifest and geo-week observations are required."],
+            "warnings": [],
+        }
+
+    issues: list[str] = []
+    warnings: list[str] = []
+    missing = sorted(set(REQUIRED_MANIFEST_FIELDS) - set(manifest))
+    missing_columns = sorted(set(REQUIRED_OBSERVATION_COLUMNS) - set(observations.columns))
+    if missing:
+        issues.append(f"Experiment manifest is missing fields: {missing}")
+    if missing_columns:
+        issues.append(f"Experiment observations are missing columns: {missing_columns}")
+    synthetic = manifest.get("synthetic") is True
+    if manifest.get("design_only") is True:
+        return {
+            "status": "DESIGN_ONLY",
+            "valid": False,
+            "synthetic": True,
+            "issues": [],
+            "warnings": ["A planning assignment is not an observed randomized experiment."],
+            "message": "Design-only artifacts cannot enter the experiment evidence registry.",
+            "manifest": _json_safe(manifest),
+        }
+    if missing or missing_columns:
+        return {
+            "status": "DATA_INVALID",
+            "valid": False,
+            "synthetic": synthetic,
+            "issues": issues,
+            "warnings": warnings,
+        }
+
+    try:
+        if manifest["schema_version"] != "geo-incrementality-experiment.v1":
+            raise ValueError("Unsupported experiment schema_version")
+        experiment_id = str(manifest["experiment_id"]).strip()
+        if not experiment_id:
+            raise ValueError("experiment_id is required")
+        if isinstance(manifest["version"], bool) or int(manifest["version"]) < 1:
+            raise ValueError("version must be a positive integer")
+        if manifest["randomization_unit"] != "geo":
+            raise ValueError("randomization_unit must be geo")
+        if manifest["randomization_method"] not in RANDOMIZATION_METHODS:
+            raise ValueError("randomization_method must be simple_random, matched_pair, or blocked")
+        if isinstance(manifest["randomization_seed"], bool):
+            raise ValueError("randomization_seed must be an integer")
+        if not isinstance(manifest["randomization_seed"], int):
+            raise ValueError("randomization_seed must be an integer")
+
+        parsed_dates = {
+            key: _date(manifest[key], key)
+            for key in (
+                "pre_period_start",
+                "pre_period_end",
+                "treatment_start",
+                "treatment_end",
+                "post_period_start",
+                "post_period_end",
+            )
+        }
+        if not (
+            parsed_dates["pre_period_start"]
+            <= parsed_dates["pre_period_end"]
+            < parsed_dates["treatment_start"]
+            <= parsed_dates["treatment_end"]
+            <= parsed_dates["post_period_end"]
+        ):
+            raise ValueError("Pre-period, treatment and post-period dates are not ordered")
+        if parsed_dates["post_period_start"] < parsed_dates["treatment_start"]:
+            raise ValueError("post_period_start cannot precede treatment_start")
+        if parsed_dates["post_period_start"] > parsed_dates["post_period_end"]:
+            raise ValueError("post_period_start must be on or before post_period_end")
+        if not isinstance(manifest["geographies"], list) or not manifest["geographies"]:
+            raise ValueError("geographies must be a non-empty list")
+        declared_geos = [str(value).strip() for value in manifest["geographies"]]
+        if any(not geo for geo in declared_geos) or len(set(declared_geos)) != len(declared_geos):
+            raise ValueError("geographies must contain unique, non-empty identifiers")
+        if not isinstance(manifest["baseline_covariates"], list):
+            raise ValueError("baseline_covariates must be a list")
+        if not isinstance(manifest["planned_exclusions"], list):
+            raise ValueError("planned_exclusions must be a list")
+        for key in (
+            "kpi_definition",
+            "kpi_unit",
+            "exposure_definition",
+            "spend_definition",
+            "channel_group",
+            "estimand",
+            "pre_analysis_plan_reference",
+        ):
+            if not str(manifest[key]).strip():
+                raise ValueError(f"{key} must be a non-empty value")
+        source = manifest["source"]
+        if not isinstance(source, Mapping):
+            raise ValueError("source must be a provenance object")
+        if synthetic:
+            if source.get("kind") != "synthetic_test_fixture":
+                raise ValueError("Synthetic fixtures must identify source.kind=synthetic_test_fixture")
+            warnings.append("Synthetic fixture accepted for testing only. It is not empirical evidence.")
+        else:
+            if manifest["design_only"] is not False:
+                raise ValueError("Observed experiment records must set design_only=false")
+            if source.get("kind") != "observed_experiment":
+                raise ValueError("Observed records must identify source.kind=observed_experiment")
+            if not all(str(source.get(key, "")).strip() for key in ("name", "uri")):
+                raise ValueError("Observed experiment provenance requires source.name and source.uri")
+            if not _is_sha256(source.get("sha256")):
+                raise ValueError("Observed experiment provenance requires a valid SHA-256 checksum")
+
+        frame = observations.copy()
+        frame["experiment_id"] = frame["experiment_id"].astype(str).str.strip()
+        frame["geo"] = frame["geo"].astype(str).str.strip()
+        frame["assignment"] = frame["assignment"].astype(str).str.strip().str.lower()
+        frame["time"] = pd.to_datetime(frame["time"], errors="coerce")
+        for column in (
+            "kpi_value",
+            "treatment_exposure",
+            "media_spend",
+            "population",
+        ):
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        if frame[["experiment_id", "geo", "assignment", "time"]].isna().any().any():
+            raise ValueError("Experiment ID, geography, assignment and time must be present")
+        if (frame[["experiment_id", "geo"]] == "").any().any():
+            raise ValueError("Experiment ID and geography cannot be empty")
+        if frame["experiment_id"].nunique() != 1 or frame["experiment_id"].iloc[0] != experiment_id:
+            raise ValueError("Observation experiment_id values must match the manifest")
+        if not set(frame["assignment"]).issubset(ASSIGNMENTS):
+            raise ValueError("assignment must contain only treatment or control")
+        if not set(frame["assignment"]) == ASSIGNMENTS:
+            raise ValueError("Both treatment and control geographies are required")
+        if (
+            frame[["kpi_value", "treatment_exposure", "media_spend", "population"]]
+            .isna()
+            .any()
+            .any()
+        ):
+            raise ValueError("KPI, exposure, spend and population must be complete")
+        numeric = frame[
+            ["kpi_value", "treatment_exposure", "media_spend", "population"]
+        ].to_numpy(dtype=float)
+        if not np.isfinite(numeric).all():
+            raise ValueError("KPI, exposure, spend and population must be finite")
+        if (frame["kpi_value"] < 0).any():
+            raise ValueError("KPI values cannot be negative")
+        if (frame["treatment_exposure"] < 0).any() or (frame["media_spend"] < 0).any():
+            raise ValueError("Exposure and media spend cannot be negative")
+        if (frame["population"] <= 0).any():
+            raise ValueError("Population must be positive")
+        if frame.duplicated(["geo", "time"]).any():
+            raise ValueError("Duplicate geography-week observations are not allowed")
+
+        assignments = frame.groupby("geo")["assignment"].nunique()
+        if not assignments.eq(1).all():
+            raise ValueError("A geography cannot be assigned to both treatment and control")
+        observed_geos = sorted(frame["geo"].unique().tolist())
+        if sorted(declared_geos) != observed_geos:
+            raise ValueError("Observed geographies do not match the manifest geography list")
+        population_counts = frame.groupby("geo")["population"].nunique()
+        if not population_counts.eq(1).all():
+            raise ValueError("Population must be constant within each geography")
+        channels = frame["channel"].astype(str).str.strip()
+        if channels.eq("").any() or channels.nunique() != 1:
+            raise ValueError("A single non-empty channel group must be recorded per experiment")
+        if channels.iloc[0] != str(manifest["channel_group"]):
+            raise ValueError("Observation channel values must match manifest.channel_group")
+
+        frame["period_expected"] = np.select(
+            [
+                frame["time"].between(
+                    parsed_dates["pre_period_start"], parsed_dates["pre_period_end"]
+                ),
+                frame["time"].between(
+                    parsed_dates["post_period_start"], parsed_dates["post_period_end"]
+                ),
+            ],
+            ["pre", "post"],
+            default="outside",
+        )
+        if (frame["period_expected"] == "outside").any():
+            raise ValueError("Observations must fall inside the declared pre or post window")
+        if "period" in frame:
+            supplied_period = frame["period"].astype(str).str.lower()
+            if not supplied_period.eq(frame["period_expected"]).all():
+                raise ValueError("period labels do not match manifest date windows")
+        else:
+            frame["period"] = frame["period_expected"]
+
+        date_sets = frame.groupby("geo")["time"].apply(
+            lambda values: tuple(sorted(pd.DatetimeIndex(values).unique()))
+        )
+        if not date_sets.eq(date_sets.iloc[0]).all():
+            raise ValueError("Treatment and control geographies must have balanced observation windows")
+        observed_dates = pd.DatetimeIndex(sorted(frame["time"].unique()))
+        pre_dates = observed_dates[
+            (observed_dates >= parsed_dates["pre_period_start"])
+            & (observed_dates <= parsed_dates["pre_period_end"])
+        ]
+        post_dates = observed_dates[
+            (observed_dates >= parsed_dates["post_period_start"])
+            & (observed_dates <= parsed_dates["post_period_end"])
+        ]
+        if len(pre_dates) < 4 or len(post_dates) < 2:
+            raise ValueError("At least four pre-period and two post-period weeks are required")
+        if not pre_dates.equals(pd.DatetimeIndex(pd.date_range(pre_dates[0], pre_dates[-1], freq="7D"))):
+            raise ValueError("Pre-period observations must be consecutive weekly dates")
+        if not post_dates.equals(pd.DatetimeIndex(pd.date_range(post_dates[0], post_dates[-1], freq="7D"))):
+            raise ValueError("Post-period observations must be consecutive weekly dates")
+
+        pre_exposure = frame.loc[frame["period"] == "pre", "treatment_exposure"]
+        if (pre_exposure > 0).any():
+            raise ValueError("Treatment exposure leakage into the pre-treatment period was detected")
+        if "randomization_block" not in frame:
+            frame["randomization_block"] = ""
+        if manifest["randomization_method"] in {"matched_pair", "blocked"}:
+            if frame["randomization_block"].isna().any() or frame["randomization_block"].astype(str).eq("").any():
+                raise ValueError("Matched-pair and blocked designs require randomization_block")
+            blocks = frame.groupby("geo")["randomization_block"].nunique()
+            if not blocks.eq(1).all():
+                raise ValueError("Each geography must remain in one randomization block")
+            block_assignment = frame.groupby("geo").agg(
+                assignment=("assignment", "first"),
+                block=("randomization_block", "first"),
+            )
+            for _, group in block_assignment.groupby("block"):
+                counts = group["assignment"].value_counts()
+                if counts.get("treatment", 0) < 1 or counts.get("control", 0) < 1:
+                    raise ValueError("Every randomization block must contain both treatment and control")
+                if manifest["randomization_method"] == "matched_pair" and len(group) != 2:
+                    raise ValueError("Every matched-pair block must contain exactly two geographies")
+
+        control_post_exposure = frame.loc[
+            (frame["period"] == "post") & (frame["assignment"] == "control"),
+            "treatment_exposure",
+        ]
+        if (control_post_exposure > 0).any():
+            warnings.append("Treatment exposure is present in control geographies after treatment starts.")
+        treated_post_exposure = frame.loc[
+            (frame["period"] == "post") & (frame["assignment"] == "treatment"),
+            "treatment_exposure",
+        ]
+        if (treated_post_exposure <= 0).any():
+            warnings.append("Some assigned treatment observations have no recorded treatment exposure.")
+        if "concurrent_intervention" not in frame:
+            warnings.append("Concurrent interventions are NOT_ASSESSED because no indicator was supplied.")
+        if "geo_migration" not in frame:
+            warnings.append("Geography migration is NOT_ASSESSED because no indicator was supplied.")
+        if "neighbor_treatment_share" not in frame:
+            warnings.append("Cross-geo exposure spillovers are NOT_ASSESSED because no neighbour exposure measure was supplied.")
+
+    except (TypeError, ValueError, KeyError) as exc:
+        issues.append(str(exc))
+        return {
+            "status": "DATA_INVALID",
+            "valid": False,
+            "synthetic": synthetic,
+            "issues": issues,
+            "warnings": warnings,
+            "manifest": _json_safe(manifest),
+        }
+
+    return {
+        "status": "DATA_VALID",
+        "valid": True,
+        "synthetic": synthetic,
+        "issues": [],
+        "warnings": warnings,
+        "manifest": _json_safe(manifest),
+        "_observations": frame,
+    }
+
+
+def _randomized_assignment(
+    geographies: list[str],
+    observed_assignment: dict[str, int],
+    method: str,
+    blocks: dict[str, list[str]],
+    rng: np.random.Generator,
+) -> np.ndarray:
+    assignment = np.zeros(len(geographies), dtype=int)
+    positions = {geo: index for index, geo in enumerate(geographies)}
+    if method == "simple_random":
+        count = sum(observed_assignment.values())
+        assignment[rng.choice(len(geographies), size=count, replace=False)] = 1
+    elif method == "matched_pair":
+        for members in blocks.values():
+            chosen = members[int(rng.integers(0, len(members)))]
+            assignment[positions[chosen]] = 1
+    elif method == "blocked":
+        for members in blocks.values():
+            count = sum(observed_assignment[geo] for geo in members)
+            chosen = rng.choice(
+                [positions[geo] for geo in members], size=count, replace=False
+            )
+            assignment[chosen] = 1
+    else:
+        raise ValueError("Unsupported randomization method")
+    return assignment
+
+
+def _standardized_difference(treated: np.ndarray, control: np.ndarray) -> float | None:
+    if len(treated) < 2 or len(control) < 2:
+        return None
+    pooled = np.sqrt(
+        ((len(treated) - 1) * np.var(treated, ddof=1)
+         + (len(control) - 1) * np.var(control, ddof=1))
+        / (len(treated) + len(control) - 2)
+    )
+    if pooled <= 0:
+        return 0.0 if np.isclose(np.mean(treated), np.mean(control)) else None
+    return float((np.mean(treated) - np.mean(control)) / pooled)
+
+
+def analyze_randomized_experiment(
+    manifest_source: Mapping[str, Any] | str | Path | None,
+    observations_source: pd.DataFrame | str | Path | None,
+    *,
+    allow_synthetic: bool = False,
+    n_permutations: int = 4999,
+    seed: int = 2026,
+    output_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    """Estimate geo-level ITT, DiD and ANCOVA effects with assignment-based inference."""
+    validation = validate_experiment_data(manifest_source, observations_source)
+    if not validation["valid"]:
+        return {
+            "status": validation["status"],
+            "analysis_complete": False,
+            "validation": {key: value for key, value in validation.items() if not key.startswith("_")},
+            "warnings": validation.get("warnings", []),
+        }
+    if validation["synthetic"] and not allow_synthetic:
+        return {
+            "status": "DESIGN_ONLY",
+            "analysis_complete": False,
+            "warnings": [
+                "Synthetic experiment fixtures are excluded from the default analysis pathway."
+            ],
+        }
+    if n_permutations < 99:
+        raise ValueError("n_permutations must be at least 99")
+
+    manifest = validation["manifest"]
+    frame = validation["_observations"].copy()
+    frame["kpi_per_1000"] = frame["kpi_value"] / frame["population"] * 1000.0
+    geographies = sorted(frame["geo"].unique().tolist())
+    geo_rows: list[dict[str, Any]] = []
+    for geo in geographies:
+        group = frame.loc[frame["geo"] == geo]
+        pre = group.loc[group["period"] == "pre"]
+        post = group.loc[group["period"] == "post"]
+        row = {
+            "geo": geo,
+            "assignment": str(group["assignment"].iloc[0]),
+            "treatment": int(group["assignment"].iloc[0] == "treatment"),
+            "population": float(group["population"].iloc[0]),
+            "pre_kpi_per_1000": float(pre["kpi_per_1000"].mean()),
+            "post_kpi_per_1000": float(post["kpi_per_1000"].mean()),
+            "did_kpi_per_1000": float(
+                post["kpi_per_1000"].mean() - pre["kpi_per_1000"].mean()
+            ),
+            "pre_observations": int(len(pre)),
+            "post_observations": int(len(post)),
+            "post_treatment_exposure": float(post["treatment_exposure"].mean()),
+            "post_media_spend": float(post["media_spend"].mean()),
+        }
+        geo_rows.append(row)
+    geo_frame = pd.DataFrame(geo_rows)
+    treatment = geo_frame["treatment"].to_numpy(dtype=int)
+    pre_values = geo_frame["pre_kpi_per_1000"].to_numpy(dtype=float)
+    post_values = geo_frame["post_kpi_per_1000"].to_numpy(dtype=float)
+    did_values = geo_frame["did_kpi_per_1000"].to_numpy(dtype=float)
+    log_population = np.log(geo_frame["population"].to_numpy(dtype=float))
+
+    covariate_names = [str(value) for value in manifest["baseline_covariates"]]
+    covariate_matrix: list[np.ndarray] = []
+    if covariate_names:
+        if "pre_treatment_covariates" not in frame:
+            return {
+                "status": "DATA_INVALID",
+                "analysis_complete": False,
+                "warnings": ["Declared baseline covariates are missing from the observations."],
+            }
+        for geo in geographies:
+            group = frame.loc[frame["geo"] == geo, "pre_treatment_covariates"]
+            values = []
+            for item in group.dropna().unique():
+                parsed = json.loads(item) if isinstance(item, str) else item
+                if not isinstance(parsed, dict):
+                    raise ValueError("pre_treatment_covariates must contain JSON objects")
+                values.append(parsed)
+            if not values or any(
+                json.dumps(value, sort_keys=True) != json.dumps(values[0], sort_keys=True)
+                for value in values[1:]
+            ):
+                return {
+                    "status": "DATA_INVALID",
+                    "analysis_complete": False,
+                    "warnings": [f"Pre-treatment covariates are inconsistent for geography {geo}."],
+                }
+            for name in covariate_names:
+                covariate_matrix.append([]) if False else None
+        cov_rows = []
+        for geo in geographies:
+            row = frame.loc[frame["geo"] == geo, "pre_treatment_covariates"].dropna().iloc[0]
+            parsed = json.loads(row) if isinstance(row, str) else row
+            cov_rows.append([float(parsed[name]) for name in covariate_names])
+        covariate_matrix = [np.asarray([row[index] for row in cov_rows], dtype=float)
+                            for index in range(len(covariate_names))]
+    else:
+        covariate_matrix = []
+
+    baseline_design = np.column_stack([pre_values, log_population, *covariate_matrix])
+    did_design = np.column_stack([log_population, *covariate_matrix])
+    ancova_design = np.column_stack(
+        [np.ones(len(geo_frame)), treatment, baseline_design]
+    )
+    itt_design = np.column_stack([np.ones(len(geo_frame)), treatment])
+    did_full_design = np.column_stack([np.ones(len(geo_frame)), treatment, did_design])
+    ancova = _hc2(post_values, ancova_design, 1)
+    itt = _hc2(post_values, itt_design, 1)
+    did = _hc2(did_values, did_full_design, 1)
+
+    control_mean = float(np.mean(post_values[treatment == 0]))
+    treatment_population = float(geo_frame.loc[treatment == 1, "population"].sum())
+
+    def add_scale(result: dict[str, Any]) -> dict[str, Any]:
+        estimate = result.get("estimate")
+        se = result.get("standard_error")
+        result["incremental_kpi_total"] = (
+            float(estimate * treatment_population / 1000.0)
+            if estimate is not None and np.isfinite(estimate)
+            else None
+        )
+        result["incremental_percent_lift"] = (
+            float(estimate / control_mean * 100.0)
+            if estimate is not None and control_mean != 0
+            else None
+        )
+        result["treatment_population"] = treatment_population
+        result["kpi_unit"] = "KPI per 1,000 residents"
+        result["inference_unit"] = "geography"
+        result["standard_error_method"] = "HC2 on one aggregated record per geography"
+        return result
+
+    itt = add_scale(itt)
+    did = add_scale(did)
+    ancova = add_scale(ancova)
+
+    observed_assignment = dict(zip(
+        geographies, treatment.astype(int).tolist(), strict=True
+    ))
+    blocks: dict[str, list[str]] = {}
+    if manifest["randomization_method"] in {"matched_pair", "blocked"}:
+        blocks = {
+            str(key): sorted(group["geo"].astype(str).tolist())
+            for key, group in frame.groupby("randomization_block", sort=True)
+        }
+        blocks = {
+            key: list(dict.fromkeys(members)) for key, members in blocks.items()
+        }
+    observed_difference = float(np.mean(post_values[treatment == 1]) - control_mean)
+    observed_sd = float(np.std(post_values[treatment == 1], ddof=1) + np.std(
+        post_values[treatment == 0], ddof=1
+    ))
+    rng = np.random.default_rng(seed)
+    extreme = 0
+    permutation_statistics = []
+    for _ in range(n_permutations):
+        permuted = _randomized_assignment(
+            geographies,
+            observed_assignment,
+            str(manifest["randomization_method"]),
+            blocks,
+            rng,
+        )
+        difference = float(
+            np.mean(post_values[permuted == 1]) - np.mean(post_values[permuted == 0])
+        )
+        permutation_statistics.append(difference)
+        if abs(difference) >= abs(observed_difference):
+            extreme += 1
+    ri_p = float((extreme + 1) / (n_permutations + 1))
+
+    balance_variables = {
+        "pre_kpi_per_1000": pre_values,
+        "population": geo_frame["population"].to_numpy(dtype=float),
+    }
+    for name, values in zip(covariate_names, covariate_matrix, strict=True):
+        balance_variables[name] = values
+    balance_rows = []
+    for name, values in balance_variables.items():
+        balance_rows.append(
+            {
+                "variable": name,
+                "treatment_mean": float(np.mean(values[treatment == 1])),
+                "control_mean": float(np.mean(values[treatment == 0])),
+                "standardized_mean_difference": _standardized_difference(
+                    values[treatment == 1], values[treatment == 0]
+                ),
+            }
+        )
+
+    slopes = []
+    for geo in geographies:
+        group = frame.loc[
+            (frame["geo"] == geo) & (frame["period"] == "pre")
+        ].sort_values("time")
+        x = np.arange(len(group), dtype=float)
+        slope = float(np.polyfit(x, group["kpi_per_1000"].to_numpy(dtype=float), 1)[0])
+        slopes.append(slope)
+    pretrend = _hc2(
+        np.asarray(slopes, dtype=float),
+        np.column_stack([np.ones(len(geo_frame)), treatment]),
+        1,
+    )
+    pretrend_diagnostic = {
+        "status": "ASSESSED",
+        "treatment_control_slope_difference": pretrend["estimate"],
+        "standard_error": pretrend["standard_error"],
+        "p_value": pretrend["p_value"],
+        "interpretation": (
+            "A pre-period slope difference is a warning about parallel trends. A non-significant "
+            "test does not prove parallel trends."
+        ),
+    }
+
+    post = frame.loc[frame["period"] == "post"]
+    control_exposure_share = float(
+        (post.loc[post["assignment"] == "control", "treatment_exposure"] > 0).mean()
+    )
+    treated_no_delivery_share = float(
+        (post.loc[post["assignment"] == "treatment", "treatment_exposure"] <= 0).mean()
+    )
+    media_by_arm = post.groupby("assignment")["media_spend"].mean().to_dict()
+    diagnostics: dict[str, Any] = {
+        "control_treatment_exposure_share": control_exposure_share,
+        "treatment_no_recorded_exposure_share": treated_no_delivery_share,
+        "post_mean_media_spend_by_arm": {
+            str(key): float(value) for key, value in media_by_arm.items()
+        },
+        "concurrent_interventions": (
+            {
+                "status": "ASSESSED",
+                "flagged_share": float(post["concurrent_intervention"].astype(bool).mean()),
+            }
+            if "concurrent_intervention" in post
+            else {"status": "NOT_ASSESSED", "reason": "No concurrent_intervention field supplied."}
+        ),
+        "geography_migration": (
+            {
+                "status": "ASSESSED",
+                "flagged_share": float(post["geo_migration"].astype(bool).mean()),
+            }
+            if "geo_migration" in post
+            else {"status": "NOT_ASSESSED", "reason": "No geo_migration field supplied."}
+        ),
+        "cross_geo_spillovers": (
+            {
+                "status": "ASSESSED",
+                "control_mean_neighbor_treatment_share": float(
+                    post.loc[post["assignment"] == "control", "neighbor_treatment_share"].mean()
+                ),
+            }
+            if "neighbor_treatment_share" in post
+            else {"status": "NOT_ASSESSED", "reason": "No neighbour exposure measure supplied."}
+        ),
+        "shared_national_campaigns": (
+            "ASSESSED" if "shared_national_campaigns" in manifest else "NOT_ASSESSED"
+        ),
+        "treatment_compliance": (
+            "WARNING" if treated_no_delivery_share > 0 else "NO_MISSING_DELIVERY_RECORDED"
+        ),
+        "control_contamination": (
+            "WARNING" if control_exposure_share > 0 else "NO_CONTROL_EXPOSURE_RECORDED"
+        ),
+    }
+    warnings = list(validation.get("warnings", []))
+    if len(geographies) < 20:
+        warnings.append("Fewer than 20 independent geographies are available for inference.")
+    if control_exposure_share > 0:
+        warnings.append("Control-group treatment exposure is present. Spillover or contamination may bias ITT interpretation.")
+    if treated_no_delivery_share > 0:
+        warnings.append("Some assigned treatment geographies have no recorded post-period treatment exposure.")
+    if pretrend.get("p_value") is not None and pretrend["p_value"] < 0.05:
+        warnings.append("Pre-treatment slopes differ between arms at the 5% level; review the parallel-trends assumption.")
+
+    result = {
+        "status": "DESIGN_ONLY" if validation["synthetic"] else "EXPERIMENT_ANALYSIS_COMPLETE",
+        "analysis_complete": True,
+        "synthetic": validation["synthetic"],
+        "evidence_eligible": not validation["synthetic"],
+        "experiment_id": manifest["experiment_id"],
+        "randomization_unit": "geo",
+        "randomization_method": manifest["randomization_method"],
+        "random_seed_for_randomization_inference": seed,
+        "n_permutations": n_permutations,
+        "geography_count": len(geographies),
+        "treatment_geographies": int((treatment == 1).sum()),
+        "control_geographies": int((treatment == 0).sum()),
+        "geo_week_rows": int(len(frame)),
+        "primary_estimand": manifest["estimand"],
+        "outcome_scale": "KPI per 1,000 residents",
+        "estimators": {
+            "itt": {
+                **itt,
+                "model": "post-period geo mean ~ assignment",
+                "assumption": "Random assignment; no interference; outcome and assignment measured consistently.",
+            },
+            "difference_in_differences": {
+                **did,
+                "model": "(post geo mean - pre geo mean) ~ assignment",
+                "assumption": "Random assignment plus stable measurement and no differential concurrent shocks. Parallel trends is a key diagnostic assumption.",
+            },
+            "ancova": {
+                **ancova,
+                "model": "post geo mean ~ assignment + pre geo mean + log population + declared baseline covariates",
+                "assumption": "Random assignment, correctly measured pre-treatment covariates and no post-treatment covariate adjustment.",
+            },
+        },
+        "randomization_inference": {
+            "status": "ASSESSED",
+            "statistic": "absolute unadjusted difference in post-period geo means",
+            "p_value": ri_p,
+            "permutations": n_permutations,
+            "seed": seed,
+            "assignment_mechanism_preserved": True,
+            "interpretation": "Monte Carlo randomization p-value with add-one correction.",
+        },
+        "balance": balance_rows,
+        "pretrend": pretrend_diagnostic,
+        "validity_diagnostics": diagnostics,
+        "missingness": {
+            "missing_kpi_rows": 0,
+            "missing_exposure_rows": 0,
+            "missing_spend_rows": 0,
+            "excluded_geographies": manifest["planned_exclusions"],
+        },
+        "warnings": warnings,
+        "interpretation": (
+            "The estimate is an intention-to-treat effect at the geography level. It is not "
+            "automatically transportable to other geographies, time periods or media levels."
+        ),
+        "_geo_effects": geo_frame,
+    }
+    if output_dir is not None:
+        write_experiment_analysis_outputs(result, output_dir)
+    return result
+
+
+def write_experiment_analysis_outputs(
+    result: dict[str, Any],
+    output_dir: str | Path,
+) -> tuple[Path, Path]:
+    """Write machine-readable analysis and one-row-per-geography effects."""
+    if result.get("status") not in {"EXPERIMENT_ANALYSIS_COMPLETE", "DESIGN_ONLY"}:
+        raise ValueError("Only completed analysis results can be written")
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    analysis = {
+        key: value for key, value in result.items() if key != "_geo_effects"
+    }
+    json_path = output / "experiment_analysis.json"
+    csv_path = output / "geo_level_effects.csv"
+    json_path.write_text(json.dumps(_json_safe(analysis), indent=2), encoding="utf-8")
+    result["_geo_effects"].to_csv(csv_path, index=False)
+    pd.DataFrame(result["balance"]).to_csv(output / "balance_diagnostics.csv", index=False)
+    return json_path, csv_path
+
+
+def register_experiment_evidence(
+    analysis_result: dict[str, Any],
+    manifest_source: Mapping[str, Any] | str | Path,
+    registry_path: str | Path,
+) -> Path:
+    """Append a completed genuine experiment to an explicit evidence registry."""
+    manifest = _read_manifest(manifest_source)
+    if manifest is None:
+        raise ValueError("An experiment manifest is required for evidence registration")
+    if manifest.get("synthetic") is not False or manifest.get("design_only") is not False:
+        raise ValueError("Synthetic or design-only material cannot enter the evidence registry")
+    if analysis_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
+        raise ValueError("Only completed analysis of genuine observations can be registered")
+    if not analysis_result.get("evidence_eligible", False):
+        raise ValueError("Analysis result is not evidence eligible")
+    destination = Path(registry_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    records = []
+    if destination.is_file():
+        records = json.loads(destination.read_text(encoding="utf-8"))
+        if not isinstance(records, list):
+            raise ValueError("Evidence registry must contain a JSON list")
+    experiment_id = str(manifest["experiment_id"])
+    if any(str(record.get("experiment_id")) == experiment_id for record in records):
+        raise ValueError(f"Experiment {experiment_id!r} is already registered")
+    records.append(
+        {
+            "experiment_id": experiment_id,
+            "version": int(manifest["version"]),
+            "status": "EXPERIMENT_ANALYSIS_COMPLETE",
+            "synthetic": False,
+            "source": manifest["source"],
+            "pre_analysis_plan_reference": manifest["pre_analysis_plan_reference"],
+            "analysis_file_hash": hashlib.sha256(
+                json.dumps(
+                    _json_safe(analysis_result), sort_keys=True
+                ).encode("utf-8")
+            ).hexdigest(),
+        }
+    )
+    destination.write_text(
+        json.dumps(_json_safe(records), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    return destination
