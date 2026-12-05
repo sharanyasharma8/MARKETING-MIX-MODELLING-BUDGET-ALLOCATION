@@ -39,6 +39,7 @@ REQUIRED_MANIFEST_FIELDS = (
     "channel_group",
     "estimand",
     "population_definition",
+    "eligibility_criteria",
     "counterfactual_definition",
     "treatment_definition",
     "primary_estimator",
@@ -310,8 +311,29 @@ def validate_experiment_data(
             raise ValueError("primary_estimator must be itt, ancova, or difference_in_differences")
         if not isinstance(manifest["baseline_covariates"], list):
             raise ValueError("baseline_covariates must be a list")
+        if not isinstance(manifest["eligibility_criteria"], list) or not manifest["eligibility_criteria"]:
+            raise ValueError("eligibility_criteria must be a non-empty list")
+        if any(not str(item).strip() for item in manifest["eligibility_criteria"]):
+            raise ValueError("eligibility_criteria cannot contain empty values")
         if not isinstance(manifest["planned_exclusions"], list):
             raise ValueError("planned_exclusions must be a list")
+        excluded_geos = []
+        for exclusion in manifest["planned_exclusions"]:
+            if not isinstance(exclusion, Mapping):
+                raise ValueError("Each planned exclusion must be an object")
+            geo = str(exclusion.get("geo", "")).strip()
+            reason = str(exclusion.get("reason", "")).strip()
+            decision_date = _date(exclusion.get("decision_date"), "exclusion decision_date")
+            pre_randomization = _flag(exclusion.get("pre_randomization"))
+            if not geo or not reason or pre_randomization is not True:
+                raise ValueError(
+                    "Each planned exclusion requires a geography, reason and pre_randomization=true"
+                )
+            if decision_date > parsed_dates["treatment_start"]:
+                raise ValueError("Planned exclusions must be decided before treatment begins")
+            excluded_geos.append(geo)
+        if len(excluded_geos) != len(set(excluded_geos)):
+            raise ValueError("Planned exclusion geography identifiers must be unique")
         for key in (
             "kpi_definition",
             "kpi_unit",
@@ -350,9 +372,14 @@ def validate_experiment_data(
         frame = observations.copy()
         if frame.empty:
             raise ValueError("Experiment observations contain no geo-week rows")
+        raw_identifiers = ["experiment_id", "geo", "assignment", "time"]
+        if frame[raw_identifiers].isna().any().any():
+            raise ValueError("Experiment ID, geography, assignment and time must be present")
         frame["experiment_id"] = frame["experiment_id"].astype(str).str.strip()
         frame["geo"] = frame["geo"].astype(str).str.strip()
         frame["assignment"] = frame["assignment"].astype(str).str.strip().str.lower()
+        if (frame[["experiment_id", "geo", "assignment"]] == "").any().any():
+            raise ValueError("Experiment ID, geography and assignment cannot be empty")
         frame["time"] = pd.to_datetime(frame["time"], errors="coerce")
         for column in (
             "kpi_value",
@@ -415,6 +442,8 @@ def validate_experiment_data(
         observed_geos = sorted(frame["geo"].unique().tolist())
         if sorted(declared_geos) != observed_geos:
             raise ValueError("Observed geographies do not match the manifest geography list")
+        if set(excluded_geos) & set(observed_geos):
+            raise ValueError("A planned excluded geography cannot appear in the randomized observation data")
         arm_counts = frame.groupby("geo")["assignment"].first().value_counts()
         if arm_counts.get("treatment", 0) < 2 or arm_counts.get("control", 0) < 2:
             raise ValueError("At least two geographies are required in each assignment arm")
@@ -847,7 +876,21 @@ def analyze_randomized_experiment(
             else {"status": "NOT_ASSESSED", "reason": "No neighbour exposure measure supplied."}
         ),
         "shared_national_campaigns": (
-            "ASSESSED" if "shared_national_campaigns" in manifest else "NOT_ASSESSED"
+            {
+                "status": "WARNING",
+                "reported_present": True,
+                "reason": "A shared national campaign is recorded in the experiment manifest.",
+            }
+            if _flag(manifest.get("shared_national_campaigns")) is True
+            else {
+                "status": "REPORTED_ABSENT",
+                "independently_verified": False,
+            }
+            if _flag(manifest.get("shared_national_campaigns")) is False
+            else {
+                "status": "NOT_ASSESSED",
+                "reason": "No shared-national-campaign indicator was supplied.",
+            }
         ),
         "treatment_compliance": (
             "WARNING" if treated_no_delivery_share > 0 else "NO_MISSING_DELIVERY_RECORDED"
@@ -870,6 +913,8 @@ def analyze_randomized_experiment(
         warnings.append("Control-group treatment exposure is present. Spillover or contamination may bias ITT interpretation.")
     if treated_no_delivery_share > 0:
         warnings.append("Some assigned treatment geographies have no recorded post-period treatment exposure.")
+    if _flag(manifest.get("shared_national_campaigns")) is True:
+        warnings.append("A shared national campaign is recorded and may create cross-geo interference.")
     if pretrend.get("p_value") is not None and pretrend["p_value"] < 0.05:
         warnings.append("Pre-treatment slopes differ between arms at the 5% level; review the parallel-trends assumption.")
 
@@ -932,6 +977,14 @@ def analyze_randomized_experiment(
             "automatically transportable to other geographies, time periods or media levels."
         ),
         "_geo_effects": geo_frame,
+    }
+    result["provenance"] = {
+        "manifest_sha256": hashlib.sha256(
+            json.dumps(_json_safe(manifest), sort_keys=True).encode("utf-8")
+        ).hexdigest(),
+        "source_sha256": str(manifest["source"].get("sha256", "")),
+        "source_kind": manifest["source"].get("kind"),
+        "source_verified_from_file": isinstance(observations_source, (str, Path)),
     }
     if output_dir is not None:
         write_experiment_analysis_outputs(result, output_dir)
@@ -1051,6 +1104,14 @@ def register_experiment_evidence(
         raise ValueError("An experiment manifest is required for evidence registration")
     if manifest.get("synthetic") is not False or manifest.get("design_only") is not False:
         raise ValueError("Synthetic or design-only material cannot enter the evidence registry")
+    expected_manifest_hash = hashlib.sha256(
+        json.dumps(_json_safe(manifest), sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    provenance = analysis_result.get("provenance", {})
+    if provenance.get("manifest_sha256") != expected_manifest_hash:
+        raise ValueError("Analysis provenance does not match the supplied experiment manifest")
+    if provenance.get("source_sha256") != str(manifest["source"].get("sha256", "")):
+        raise ValueError("Analysis source checksum does not match the supplied experiment manifest")
     if analysis_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
         raise ValueError("Only completed analysis of genuine observations can be registered")
     if not analysis_result.get("evidence_eligible", False):
