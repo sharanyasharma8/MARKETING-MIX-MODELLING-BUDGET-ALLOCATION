@@ -7,6 +7,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -50,3 +51,95 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
+
+  verify-saved-aks-posterior:
+    name: Restore saved AKS posterior and verify corrected diagnostics
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the verification code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install the pinned Meridian runtime and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+
+      - name: Verify the immutable saved artifact metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from urllib.request import Request, urlopen
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          artifact_id = 15935818860
+          request = Request(
+              f"https://api.github.com/repos/{repository}/actions/artifacts/{artifact_id}",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              },
+          )
+          with urlopen(request, timeout=30) as response:
+              artifact = json.load(response)
+
+          expected = {
+              "id": 15935818860,
+              "name": "meridian-standard-train-only-aks-47525444481-attempt-1",
+              "digest": "sha256:7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316",
+              "expired": False,
+          }
+          for field, value in expected.items():
+              if artifact.get(field) != value:
+                  raise SystemExit(
+                      f"Saved artifact metadata mismatch for {field}: "
+                      f"expected {value!r}, got {artifact.get(field)!r}"
+                  )
+          if artifact.get("workflow_run", {}).get("id") != 47525444481:
+              raise SystemExit("Artifact does not belong to workflow run #47525444481.")
+          print("Verified exact saved AKS artifact ID, run, name, digest and retention state.")
+          PY
+
+      - name: Download the exact saved standard AKS artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: "15935818860"
+          repository: ${{ github.repository }}
+          run-id: 47525444481
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/aks-standard
+
+      - name: Confirm the pinned Meridian version
+        run: |
+          python - <<'PY'
+          import meridian
+          assert meridian.__version__ == "2.2.2", meridian.__version__
+          print("Google Meridian", meridian.__version__)
+          PY
+
+      - name: Restore serialized model and regenerate prior-aware posterior diagnostics
+        run: |
+          python scripts/verify_saved_aks_diagnostics.py \
+            --artifact-dir artifacts/aks-standard \
+            --output-dir artifacts/aks-diagnostic-verification
+
+      - name: Upload post-fit verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saved-aks-posterior-verification-${{ github.run_id }}
+          path: artifacts/aks-diagnostic-verification/
+          if-no-files-found: ignore
+          retention-days: 30
+
