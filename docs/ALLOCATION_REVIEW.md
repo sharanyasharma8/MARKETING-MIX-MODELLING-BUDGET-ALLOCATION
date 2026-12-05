@@ -43,7 +43,7 @@ relative difference, and the pass/fail result.
 
 ### Channel constraints
 
-Meridian's default fixed-budget setting constrains each channel to 70%–130% of its
+Meridian's default fixed-budget setting constrains each channel to 70%-130% of its
 nonoptimized spend. The module defaults to a 0.30 fractional lower and upper shift,
 matching `run_meridian(spend_constraint=0.30)`. For a channel with baseline spend
 `b`, lower shift `l` and upper shift `u`, the allowed interval is:
@@ -78,7 +78,7 @@ weeks` with that channel's observed distribution of weekly national spend. It re
 minimum, configured lower quantile (default 5th percentile), median, configured upper quantile (default 95th percentile), maximum and mean weekly spend.
 
 A proposed weekly average outside the observed minimum/maximum is flagged as outside
-observed support. A proposed value inside the observed range but outside the configured central quantile interval (default 5th–95th percentile) is flagged as outside central support. These are empirical
+observed support. A proposed value inside the observed range but outside the configured central quantile interval (default 5th-95th percentile) is flagged as outside central support. These are empirical
 screening checks, not proof that a spend level is supported by the causal model.
 
 The panel must be filtered to the optimizer's exact start and end dates. The module

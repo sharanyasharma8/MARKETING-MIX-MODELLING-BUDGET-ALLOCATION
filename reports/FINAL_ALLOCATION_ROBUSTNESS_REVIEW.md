@@ -1,4 +1,4 @@
-# Account 4 — Final budget allocation robustness and decision audit
+# Budget allocation robustness and decision review
 
 **Assessment date:** 2026-12-04  
 **Disposition:** review_required  
@@ -6,13 +6,13 @@
 
 ## 1. Executive assessment
 
-The saved Meridian proposal is arithmetically feasible under the optimizer's documented fixed-budget and default channel-bound constraints. The proposed total remains **$198.70 million**, exactly matching the baseline, and all five optimized channel totals pass the 70%–130% channel bounds after the documented $100,000 optimizer-grid rounding. The post-fit allocation audit also finds that every optimized average weekly channel spend lies inside its historical 5th–95th percentile range over the 143-week optimization window.
+The saved Meridian proposal is arithmetically feasible under the optimizer's documented fixed-budget and default channel-bound constraints. The proposed total remains **$198.70 million**, exactly matching the baseline, and all five optimized channel totals pass the 70%-130% channel bounds after the documented $100,000 optimizer-grid rounding. The post-fit allocation audit also finds that every optimized average weekly channel spend lies inside its historical 5th-95th percentile range over the 143-week optimization window.
 
 Those checks establish mechanical feasibility and aggregate historical spend support; they do **not** establish that the proposed channel mix is statistically robust, transferable to new geographies, or sufficiently certain for business use.
 
 Three material limitations determine this disposition:
 
-1. **Sensitivity robustness is unproven.** The latest integrated Account 3 evidence bundle contains seven scenario records, all PARTIAL, with zero complete and zero decision-evidence-eligible scenarios. Its scenario-specific ROI/mROI, allocation, predictive-comparison and ranking-stability CSVs are empty. Consequently, no scenario-conditioned allocation range, maximum allocation movement, stable channel ranking or preferred adstock/saturation/prior specification can be established.
+1. **Sensitivity robustness is unproven.** The latest integrated sensitivity analysis evidence bundle contains seven scenario records, all PARTIAL, with zero complete and zero decision-evidence-eligible scenarios. Its scenario-specific ROI/mROI, allocation, predictive-comparison and ranking-stability CSVs are empty. Consequently, no scenario-conditioned allocation range, maximum allocation movement, stable channel ranking or preferred adstock/saturation/prior specification can be established.
 2. **Geographic generalization is poor in the saved holdout experiment.** The national held-out R-squared is **−2.6615** and national held-out wMAPE is **20.46%**; all eight held-out geographies have negative individual R-squared. This is a material warning against treating the current allocation as robust to geography changes.
 3. **Channel-return uncertainty is large relative to its point estimates.** The saved allocation audit raises ten warnings: one ROI and one mROI interval-width warning for each of the five channels. These are baseline posterior channel intervals, not credible intervals for the optimized allocation.
 
@@ -51,7 +51,7 @@ The allocation audit's baseline mROI directional screen reports a spend-weighted
 
 The audit supplied the pinned pre-holdout geo-week panel and filtered it to the exact 143-week optimization window. It aggregated spend across the 40 geographies for each week, then compared each proposed channel total divided by 143 with that channel's empirical distribution of weekly national spend.
 
-| Channel | Historical weekly spend q05 ($) | Historical weekly spend q95 ($) | Proposed average weekly spend ($) | Inside q05–q95? |
+| Channel | Historical weekly spend q05 ($) | Historical weekly spend q95 ($) | Proposed average weekly spend ($) | Inside q05-q95? |
 |---|---:|---:|---:|---|
 | Channel0 | 116,235 | 420,508 | 291,608 | Yes |
 | Channel1 | 65,758 | 387,099 | 169,930 | Yes |
@@ -61,11 +61,11 @@ The audit supplied the pinned pre-holdout geo-week panel and filtered it to the 
 
 All five proposed weekly averages also fall within the observed weekly minimum/maximum. Baseline spend reconciles closely to the historical panel aggregation; the saved per-channel relative reconciliation errors are below 0.34%.
 
-The default constraints in the saved audit are a 30% decrease/increase around each channel's baseline spend, equivalent to 70%–130%. Meridian 2.2.2's optimizer grid is reflected by $100,000 rounding before the limits are checked. All five channels pass after rounding. These checks support the statement that the total is preserved, the channel bounds are met, and the proposed *average weekly national* spend is inside the central historical weekly distribution.
+The default constraints in the saved audit are a 30% decrease/increase around each channel's baseline spend, equivalent to 70%-130%. Meridian 2.2.2's optimizer grid is reflected by $100,000 rounding before the limits are checked. All five channels pass after rounding. These checks support the statement that the total is preserved, the channel bounds are met, and the proposed *average weekly national* spend is inside the central historical weekly distribution.
 
 They do not establish that every geography's spend or every geo-week exposure level is supported. This distinction matters for Channel2: the separate channel-identifiability assessment reports **65.33% zero-exposure geo-weeks** and classifies its independent empirical support as limited. Channel1 also has elevated zero exposure at **28.57%**. The aggregate weekly spend check can pass while the channel has substantial geo-week sparsity.
 
-The response-curve support projection adds another caution: the fitted response-curve spend axis extends to roughly **2.41–2.49 times** each channel's aggregate observed training-period spend, depending on channel. This is a comparison of the response-curve axis with cumulative training spend; it does not prove that the proposed optimizer point is outside historical support. It does mean that interpretation of the full fitted curve, especially away from observed activity, should not be treated as equally supported by observed data.
+The response-curve support projection adds another caution: the fitted response-curve spend axis extends to roughly **2.41-2.49 times** each channel's aggregate observed training-period spend, depending on channel. This is a comparison of the response-curve axis with cumulative training spend; it does not prove that the proposed optimizer point is outside historical support. It does mean that interpretation of the full fitted curve, especially away from observed activity, should not be treated as equally supported by observed data.
 
 ### Alternative constraint checks
 
@@ -102,7 +102,7 @@ No joint posterior probability that the receiving channels outperform the fundin
 
 ### Seven-scenario evidence status
 
-Account 3's final one-factor-at-a-time matrix is intended to compare the reference specification with changes to adstock, lag, saturation and ROI prior:
+the final one-factor-at-a-time sensitivity matrix is intended to compare the reference specification with changes to adstock, lag, saturation and ROI prior:
 
 | Scenario | Changed assumption relative to reference | Saved aggregate status |
 |---|---|---|
@@ -118,7 +118,7 @@ The integrated evidence report from workflow run **47353524442** records **0 com
 
 This is not a result that the seven fits all failed, nor evidence that channel effects are zero. The execution artifacts are incomplete: health is not_run, convergence is not_assessed, and each reason is “Scenario started, but no final scenario manifest was uploaded.” The following generated aggregate files are empty in that evidence bundle: sensitivity_roi_mroi.csv, sensitivity_allocations.csv, sensitivity_predictive_accuracy.csv, and sensitivity_ranking_stability.csv.
 
-A newer main-branch Account 3 workflow run **47353511700** was also in progress at the latest check: the pinned-panel falsification job had completed; the reference scenario had been cancelled; the binomial scenario was still in progress; and the remaining five scenario jobs were queued. It did not provide a completed seven-scenario result set. PR #25 subsequently merged the single-main-lane execution guard, but that workflow change cannot retroactively complete the older queued/in-progress jobs.
+A newer main-branch sensitivity analysis workflow run **47353511700** was also in progress at the latest check: the pinned-panel falsification job had completed; the reference scenario had been cancelled; the binomial scenario was still in progress; and the remaining five scenario jobs were queued. It did not provide a completed seven-scenario result set. PR #25 subsequently merged the single-main-lane execution guard, but that workflow change cannot retroactively complete the older queued/in-progress jobs.
 
 ### Conclusions that cannot be established
 
@@ -153,27 +153,27 @@ The geographic evidence is a material warning: it does not demonstrate reliable 
 
 ## 7. Allocation findings by severity
 
-### High — no cross-specification robustness evidence
+### High: no cross-specification robustness evidence
 
-All seven Account 3 scenarios in the integrated aggregation are partial and none is decision-evidence eligible. The allocation cannot be described as robust across adstock, lag, saturation or prior assumptions. No scenario-specific allocation movement, ROI/mROI ranking or channel stability conclusion is available.
+All seven sensitivity scenarios in the integrated aggregation are partial and none is decision-evidence eligible. The allocation cannot be described as robust across adstock, lag, saturation or prior assumptions. No scenario-specific allocation movement, ROI/mROI ranking or channel stability conclusion is available.
 
-### High — geographic generalization gap
+### High: geographic generalization gap
 
 National held-out R-squared is negative and all eight held-out geographies have negative individual R-squared. The current allocation should not be represented as robust to geography changes.
 
-### High — baseline ROI/mROI uncertainty is substantial
+### High: baseline ROI/mROI uncertainty is substantial
 
 All ten baseline ROI/mROI interval-width checks triggered. The existing posterior intervals are not optimized-allocation intervals, and no joint posterior evidence establishes that the proposed reallocations improve realized returns.
 
-### Medium–High — sparse exposure in a channel receiving a near-maximum increase
+### Medium-High: sparse exposure in a channel receiving a near-maximum increase
 
-Channel2 receives an additional $3.2M (+30.19%) and sits at its rounded default upper spend bound. The independent design review classifies Channel2 as having limited independent support because 65.33% of its geo-week exposure observations are zero. Its average weekly proposed spend remains inside historical aggregate q05–q95 support, but that does not remove the geo-week sparsity concern. Channel1 is also flagged for elevated zero exposure (28.57%).
+Channel2 receives an additional $3.2M (+30.19%) and sits at its rounded default upper spend bound. The independent design review classifies Channel2 as having limited independent support because 65.33% of its geo-week exposure observations are zero. Its average weekly proposed spend remains inside historical aggregate q05-q95 support, but that does not remove the geo-week sparsity concern. Channel1 is also flagged for elevated zero exposure (28.57%).
 
-### Medium — two proposed channel totals sit at the default upper bounds
+### Medium: two proposed channel totals sit at the default upper bounds
 
 Channels2 and 4 are at their rounded upper default bounds. This is constraint-feasible, but it means there is no remaining upward headroom under the chosen ±30% rule for those channels. It should be treated as a binding constraint, not evidence that those channels are optimal recipients.
 
-### Low — arithmetic, default constraints and aggregate weekly support pass
+### Low: arithmetic, default constraints and aggregate weekly support pass
 
 The total budget is preserved exactly; all five channels satisfy the default rounded bounds; and all five optimized average weekly spends lie within the supplied historical central weekly ranges. These are necessary feasibility checks, not sufficient decision evidence.
 
@@ -182,7 +182,7 @@ The total budget is preserved exactly; all five channels satisfy the default rou
 - The underlying Google Meridian dataset is simulated, not actual advertiser or experimental data.
 - The geographic holdout is one deterministic split. It does not provide repeated cross-validation or real-market transportability evidence.
 - The historical-support check aggregates spend across 40 geographies to national weekly totals. It does not establish per-geography or geo-week causal support.
-- Channel2's sparse exposure is a separate input-design limitation even though its proposed average weekly spend passes the aggregate q05–q95 screen.
+- Channel2's sparse exposure is a separate input-design limitation even though its proposed average weekly spend passes the aggregate q05-q95 screen.
 - The sensitivity aggregate is incomplete. Missing scenarios are not coded as zero ROI, a convergence failure, or a completed fit.
 - Baseline posterior ROI/mROI intervals are not uncertainty intervals for optimized allocations. The optimized allocation exports provide point metrics only.
 - The audit-only tighter/wider/equal-weight cases are feasibility comparisons, not alternative optimizations or predicted-return scenarios.
@@ -194,14 +194,14 @@ The total budget is preserved exactly; all five channels satisfy the default rou
 
 | Decision question | Finding |
 |---|---|
-| Is the total budget preserved? | **Yes** — $198.70M baseline and proposed totals match exactly. |
-| Does the proposal pass the default channel constraints? | **Yes** — all five channels pass after $100,000 grid rounding. |
-| Are optimized average weekly spends inside historical aggregate q05–q95 support? | **Yes** — for all five channels, over 143 optimization weeks. |
-| Are channel ROI/mROI estimates precise enough to hide no material uncertainty? | **No** — ten interval-width warnings; optimized-allocation uncertainty is not supplied. |
-| Is the allocation robust across the seven model specifications? | **Not established** — 0/7 complete, 0/7 decision-evidence eligible in the integrated saved evidence. |
-| Is the allocation robust to held-out geographies? | **No** — the saved geographic holdout has a material generalization gap. |
-| Is a channel ranking or an individual optimized ROI/mROI claim established? | **No** — scenario comparisons are unavailable and baseline posterior intervals are broad. |
-| Is the proposal suitable for campaign approval? | **No** — the evidence supports further independent review only. |
+| Is the total budget preserved? | **Yes**: $198.70M baseline and proposed totals match exactly. |
+| Does the proposal pass the default channel constraints? | **Yes**: all five channels pass after $100,000 grid rounding. |
+| Are optimized average weekly spends inside historical aggregate q05-q95 support? | **Yes**: for all five channels, over 143 optimization weeks. |
+| Are channel ROI/mROI estimates precise enough to hide no material uncertainty? | **No**: ten interval-width warnings; optimized-allocation uncertainty is not supplied. |
+| Is the allocation robust across the seven model specifications? | **Not established**: 0/7 complete, 0/7 decision-evidence eligible in the integrated saved evidence. |
+| Is the allocation robust to held-out geographies? | **No**: the saved geographic holdout has a material generalization gap. |
+| Is a channel ranking or an individual optimized ROI/mROI claim established? | **No**: scenario comparisons are unavailable and baseline posterior intervals are broad. |
+| Is the proposal suitable for campaign approval? | **No**: the evidence supports further independent review only. |
 
 **Final status: review_required; not_an_approval = true.**
 
@@ -218,8 +218,8 @@ Further decision review should wait for a provenance-verified, complete seven-sc
 - **Geographic sampler checkpoint:** [47314525104](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47314525104); artifact ID 15831890320; saved posterior SHA-256 6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04.
 - **Geographic predictive / health and convergence evidence:** PR #7 and runs [47321619817](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47321619817) and [47320126129](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47320126129).
 - **Integrated saved-evidence review:** [47353524442](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353524442); artifact ID 15850787990; archive SHA-256 4bb8096fe54037ecb3c43fb0981299af907c7a3ada120d55fbc15625dfcf591d. Its aggregate sensitivity report records 0 complete / 7 partial scenarios.
-- **Latest checked main-branch Account 3 scenario workflow:** [47353511700](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353511700), still incomplete at review time.
+- **Latest checked main-branch sensitivity workflow:** [47353511700](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353511700), still incomplete at review time.
 - **Allocation implementation and original audit:** [PR #3](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/3).
 - **Geographic holdout and allocation evidence:** [PR #7](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/7).
-- **Sensitivity implementation and governance:** [PR #4](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/4); Account 3 execution guard [PR #25](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/25).
+- **Sensitivity implementation and governance:** [PR #4](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/4); sensitivity workflow execution guard [PR #25](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/25).
 - **Independent channel identifiability:** [PR #8](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/8).

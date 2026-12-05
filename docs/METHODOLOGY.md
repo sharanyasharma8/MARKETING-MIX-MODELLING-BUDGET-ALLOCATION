@@ -67,7 +67,7 @@ Meridian's health checks include convergence, baseline, Bayesian posterior predi
 
 ## 6. Budget optimization
 
-The optimizer holds the total paid-media budget fixed to historical spend and limits each paid channel to 70%–130% of its historical channel-level spend by default. The optimization is run only through the end of the model's training window; the last 13 weeks are reserved for predictive evaluation and are not used to choose the proposed mix.
+The optimizer holds the total paid-media budget fixed to historical spend and limits each paid channel to 70%-130% of its historical channel-level spend by default. The optimization is run only through the end of the model's training window; the last 13 weeks are reserved for predictive evaluation and are not used to choose the proposed mix.
 
 Meridian's constrained optimization uses posterior model estimates. The feasible interval is not proof that every spend value in that interval is supported; review channel-level spend distributions, response curves and posterior uncertainty.
 

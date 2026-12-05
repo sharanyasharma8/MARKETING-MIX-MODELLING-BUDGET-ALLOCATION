@@ -1,95 +1,69 @@
 # Independent Bayesian model and predictive adequacy review
 
-**Disposition: BLOCKED_FOR_CAMPAIGN_USE** — no campaign-use approval is granted.
+**Current review disposition: `BLOCKED`.** The standard AKS model fit completes technically but fails the strict posterior convergence gate. This is not a model certification, causal validation or campaign-use approval.
 
-## Evidence and scope
+## Current evidence and provenance
 
-- Verified workflow run: `47153434057`; artifact ID: `15753848694` (`meridian-model-47153434057`).
-- Downloaded archive SHA-256: `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf`.
-- Run-scoped artifact listing confirms ID `15753848694` and SHA-256 `f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf` under run `47153434057`; the artifact-to-run association is verified.
-- Original model commit and workflow head: `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`.
-- Meridian: 2.2.2, standard profile, 4 chains × 1000 kept draws.
-- Training: 2021-01-25 through 2023-10-16; holdout: 2023-10-23 through 2024-01-15.
-- No model refit, posterior resampling, holdout modification or estimator change was performed.
+- Primary standard AKS workflow: [#47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481).
+- Artifact: [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860); SHA-256 digest `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`.
+- Model workflow used Google Meridian 2.2.2, standard profile, four chains, 1,000 adaptation steps, 500 burn-in steps, 1,000 retained draws per chain, 500 prior draws and seed 2026.
+- Training-only automatic A-spline knot selection used dates through 2023-10-16 and selected 62 knots. Holdout KPI was not used in likelihood or knot selection.
+- Training window: 2021-01-25 through 2023-10-16 (143 weeks). Holdout: 2023-10-23 through 2024-01-15 (13 weeks).
+- Geometric adstock (maximum lag eight weeks), Hill saturation and ROI media prior.
+- Pinned panel: 6,240 rows, 40 simulated geographies, 156 weekly periods; source commit `4229a279581b11ee09ad6f616324f90778480a25`, Git blob SHA-1 `855e25fe5f76cc895d458f456f7a1d45ba5d87b8`, canonical panel SHA-256 `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`.
 
-## National versus geographic predictive performance
+The artifact ZIP includes `run_manifest.json`, `predictive_accuracy.csv`, `posterior_diagnostics.json`, `rhat_by_parameter.csv`, `model_health.json`, the serialized model and model-dependent output tables. No new model fit or posterior resampling was performed during this review.
 
-Meridian computes national accuracy after summing actual and expected outcomes across geographies, then scoring the resulting weekly series. The national test therefore has 13 weekly points; the geographic test has 520 geo-week cells. Their R² denominators differ because the cross-geography level variation present in the geo panel is removed by national aggregation. The two R² values are not directly comparable as measures of the same variance decomposition.
+## Temporal predictive results
 
-- Meridian national holdout: R² **-4.875**, MAE **963,101**, RMSE **1,045,029**, MAPE **11.11%**, wMAPE **10.91%**, mean bias **942,011** (**10.67%** of actual mean).
-- Meridian geographic holdout (native export): R² **0.691**, MAPE **33.37%**, wMAPE **22.88%** over 520 geo-week cells.
-- Meridian national training: R² **0.931**, MAPE **1.44%**, wMAPE **1.43%**. The sharp train-to-test deterioration is not consistent with stable predictive adequacy.
-- OLS national holdout, transformed to the same revenue scale using the source panel's observed `revenue_per_conversion`: R² **-0.284**, MAE **362,302**, RMSE **488,587**, MAPE **3.98%**, wMAPE **4.10%**, bias **-147,544** (**-1.67%**).
-- OLS geographic holdout: R² **0.683**, MAPE **31.11%**, wMAPE **22.89%**.
+| Evaluation unit | R² | wMAPE | Interpretation |
+|---|---:|---:|---|
+| Geo-week holdout (520 cells) | **0.7392** | **21.19%** | Cell-level temporal predictions |
+| National holdout (13 weekly totals) | **-0.0295** | **3.59%** | National totals summed by week |
 
-The national actual series has a coefficient of variation of 4.88% in the holdout. Meridian overpredicts in 12/13 weeks. The mean bias component accounts for 81.26% of national squared error, so the failure is primarily a persistent level bias rather than one isolated outlier.
+Training R² is approximately 0.7760 geo-week and 0.7734 national. The national holdout R² remains negative; the model's predictive results should not be described as uniformly strong. The national and geo-week scores evaluate different aggregation units and have different variance denominators. The negative national score must not be concealed by the positive geo-week score or lower national wMAPE.
 
-### Weekly national holdout series
+The separately exported OLS benchmark has geo-week holdout R² 0.6829, MAE 2,527,237, RMSE 3,521,542, MAPE 31.11% and wMAPE 22.89%. It is a predictive baseline and is not a causal estimator.
 
-| Week | Actual revenue | Meridian expected | Error | Error share | OLS expected revenue |
-|---|---:|---:|---:|---:|---:|
-| 2023-10-23 | 9,275,986 | 9,758,706 | 482,720 | 1.64% | 8,225,105 |
-| 2023-10-30 | 9,745,516 | 9,969,641 | 224,126 | 0.35% | 8,950,411 |
-| 2023-11-06 | 9,084,364 | 10,079,752 | 995,387 | 6.98% | 8,983,382 |
-| 2023-11-13 | 8,511,463 | 9,681,450 | 1,169,987 | 9.64% | 8,925,481 |
-| 2023-11-20 | 8,757,785 | 9,855,808 | 1,098,023 | 8.49% | 8,601,847 |
-| 2023-11-27 | 8,700,430 | 9,625,507 | 925,077 | 6.03% | 8,481,886 |
-| 2023-12-04 | 8,671,334 | 10,105,574 | 1,434,240 | 14.49% | 8,713,793 |
-| 2023-12-11 | 8,984,025 | 10,270,777 | 1,286,753 | 11.66% | 9,595,030 |
-| 2023-12-18 | 8,450,200 | 9,619,709 | 1,169,509 | 9.63% | 8,551,606 |
-| 2023-12-25 | 9,464,248 | 9,327,163 | -137,085 | 0.13% | 8,662,363 |
-| 2024-01-01 | 8,306,583 | 9,430,626 | 1,124,043 | 8.90% | 8,124,818 |
-| 2024-01-08 | 8,413,358 | 9,838,747 | 1,425,388 | 14.31% | 8,640,397 |
-| 2024-01-15 | 8,444,955 | 9,492,927 | 1,047,972 | 7.74% | 8,436,055 |
+## Posterior diagnostic reconciliation
 
-The largest single weekly SSE contribution is 14.49% (2023-12-04); the two largest weeks contribute 28.80%. No single week explains the holdout failure. The actual values fall inside Meridian's exported 90% intervals for 13/13 weeks, but mean interval width is 45,490,364, or 5.15× mean actual revenue. This coverage is not persuasive calibration evidence with only 13 weeks and such broad intervals.
+The original standard artifact was produced before the post-sampling diagnostic correction in [PR #56](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected logic determines deterministic-prior classification from the configured Meridian model prior; it does not infer determinism from constant sampled values. The correction is post-sampling and does not change the fitted posterior.
 
-**Geography attribution: NOT_ASSESSED.** The export contains geographic aggregate metrics but does not export Meridian's geo-by-week posterior-mean predictive series. The national chart stores only the sum across geographies. Attributing Meridian's national error to specific geographies from the OLS predictions would be invalid, so no such attribution is made.
+| Classification | Count |
+|---|---:|
+| Total scalar parameter rows | 662 |
+| Deterministic-prior rows, not applicable | 6 |
+| Stochastic scalar parameters | 656 |
+| Stochastic parameters with defined R-hat | 655 |
+| Stochastic parameters with undefined/unassessed R-hat | 1 |
 
-## Posterior and sampler diagnostics
+The six not-applicable rows are `slope_m[Channel0]` through `slope_m[Channel4]` and `slope_om[Organic_channel0]`. These fixed `Deterministic(1.0)` priors are excluded from the stochastic denominator. The remaining undefined parameter is `tau_g[Geo10]`; it has a stochastic prior and must remain unassessed, not be relabelled deterministic because its saved draws are constant.
 
-The native Meridian health card reports `Status.PASS` with health score 99.13; its convergence explanation explicitly uses R-hat < 1.2. This permissive native criterion is not equivalent to a stricter R-hat target of 1.01.
-- 288/749 defined scalar R-hat values exceed 1.01; 2 are at or above 1.05; maximum 1.05.
-- 7 R-hat values are undefined. They have zero posterior SD and full effective draw counts; treat them as mathematically undefined for constant parameters, not as convergence passes.
-- Bulk ESS: 284 parameters below 100 and 312 below 400; minimum 66. Tail ESS minimum 201.
-- MCSE(mean)/posterior SD maximum: 0.125.
-- Divergent transitions: 62/4000 (1.55%).
+Among the 655 assessed stochastic parameters:
 
-The R-hat and ESS weakness is concentrated in `knot_values` and `mu_t`: both have 143/156 values above R-hat 1.01, median bulk ESS 74 and minimum 66. This implicates time-trend/changepoint structure more than the channel/media coefficient families, whose bulk ESS values are substantially higher. `gamma_c` and `tau_g` also have some bulk ESS below 400. The 62 divergences are an independent sampler-risk signal. Native PASS does not erase these stricter concerns.
+- 252 exceed rank-normalized R-hat 1.01; 182 exceed 1.05.
+- Maximum R-hat: **1.0715**; median: 1.0037.
+- Bulk ESS minimum / median (656 stochastic parameters): **57.95 / 1,668.65**; tail ESS minimum / median: **93.34 / 1,918.24**.
+- Mean MCSE maximum / median: **0.04110 / 0.00742**; MCSE/SD maximum / median across 655 defined ratios: **0.12964 / 0.02412**.
+- Direct ArviZ / summary mismatches: **0**.
+- Divergences: **94 of 4,000 retained draws (2.35%)**, by chain: 28, 22, 18 and 26.
+- Direct ArviZ diagnostics and the saved summary cross-check match; the strict convergence gate nevertheless reports **FAIL**.
 
-## Channel uncertainty and interpretation
+The gate fails because one stochastic R-hat is undefined, multiple stochastic R-hat values exceed 1.01, and divergent transitions are non-zero. Meridian native model health reports `Status.PASS`; this native health summary is not equivalent to the stricter independent convergence criterion.
 
-All five paid-channel posterior 90% intervals overlap for ROI, mROI and contribution share. Interval widths are large relative to posterior means; posterior point-estimate rankings are not meaningfully distinguishable. Prior/posterior movement is visible for several channels, but the overlap does not establish prior independence or channel identifiability. Baseline posterior intervals are not optimized-allocation uncertainty intervals.
+## Model estimates and allocation
 
-| Paid channel | ROI mean (90% interval) | mROI mean (90% interval) | Incremental outcome mean (90% interval) | Contribution share mean (90% interval) | ROI prior-to-posterior mean change |
-|---|---:|---:|---:|---:|---:|
-| Channel0 | 1.29 [0.35, 2.69] | 0.62 [0.14, 1.37] | 52,199,872 [14,114,965, 109,067,026] | 3.92% [1.06%, 8.19%] | -27.7% |
-| Channel1 | 0.98 [0.26, 2.15] | 0.48 [0.11, 1.09] | 30,737,084 [8,254,706, 67,394,147] | 2.31% [0.62%, 5.06%] | -43.1% |
-| Channel2 | 1.51 [0.59, 2.73] | 0.85 [0.30, 1.58] | 18,266,561 [7,068,728, 33,012,432] | 1.37% [0.53%, 2.48%] | -21.9% |
-| Channel3 | 0.90 [0.32, 1.70] | 0.45 [0.14, 0.86] | 79,505,056 [28,216,324, 148,949,390] | 5.97% [2.12%, 11.19%] | -52.3% |
-| Channel4 | 1.81 [0.52, 3.48] | 0.88 [0.22, 1.65] | 86,505,864 [24,746,920, 166,230,128] | 6.50% [1.86%, 12.49%] | -2.6% |
+The artifact contains contribution, ROI/mROI, response curves, adstock decay, Hill saturation and constrained allocation outputs. These are conditional on the fitted model and data. Given the failed convergence gate, they should not be used as decision-grade channel rankings, causal returns or a real campaign allocation recommendation. Do not select a champion or tune to the final holdout.
 
-ROI, mROI and contribution shares are baseline posterior summaries conditional on the model, not experimental calibration. They do not quantify uncertainty in the optimizer's reallocation scenario. No channel ranking or budget recommendation is endorsed.
+## Related independent challenge evidence
 
-## Statistical disposition
+- **Sensitivity:** [workflow #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; 7/7 scenarios completed execution, 0/7 decision-evidence eligible. Ranking stability is withheld.
+- **Geography:** [workflow #47529071237](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943; all eight held-out geographies have negative individual R²; pooled geo-week R² 0.5508; national R² -2.6615.
+- **Causal falsification:** future-media lead Wald χ² 35.83 (15 df), p≈0.00187; no individual channel survives BH; circular-shift placebo p≈0.6088 over 500 repetitions. The lead is a warning, not proof of reverse causality; the placebo does not prove causal validity.
+- **Experimental evidence:** `NO_EXPERIMENTS_AVAILABLE`; no genuine geo-lift, conversion-lift or randomized incrementality records are supplied.
 
-| Review area | Disposition | Rationale |
-|---|---|---|
-| Artifact identity and workflow-run association | PASS | Exact artifact ID, name, SHA-256 and workflow head reconcile to the run-scoped listing for run 47153434057. |
-| Task workflow-run reference | WARNING | The run ID in the brief (47153400053) points to a different run and a different artifact ID. |
-| Holdout boundary and KPI exclusion | PASS | The 13-week manifest boundary reconciles to the national series; holdout KPI is excluded from the likelihood per manifest. |
-| Native predictive metric reconciliation | PASS | National holdout metrics recomputed from embedded actual/expected series. |
-| Meridian national predictive adequacy | FAILED | Material positive bias and negative national holdout R². |
-| Geographic per-unit predictive adequacy | WARNING | Native aggregate metrics available; per-geo time series unavailable. |
-| Geographic metric recomputation | NOT_ASSESSED | The artifact does not export the geo-by-week Meridian prediction matrix needed for independent recomputation. |
-| OLS revenue-scale benchmark | PASS | Same dates/scale; OLS outcome transformed with observed revenue-per-conversion. |
-| Posterior convergence and Monte Carlo precision | WARNING | Trend parameter mixing weak, 62 divergences and some low ESS. |
-| Channel posterior uncertainty | WARNING | Broad overlapping intervals; no distinguishable channel ranking. |
-| Optimized allocation uncertainty | NOT_ASSESSED | Baseline channel intervals are not allocation posterior intervals. |
-| Campaign-use approval | BLOCKED | This review is not an approval process; no campaign-use approval is granted. |
+## Disposition
 
-## Remediation and limitations
+The current standard AKS model is **not converged** under the strict independent gate. The separate campaign-use disposition remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The project portfolio/software status is `RELEASED_WITH_DOCUMENTED_LIMITATIONS`; this is not a statistical approval.
 
-No model change or MCMC refit is justified by this independent review alone. The evidence points to a persistent national holdout-level bias plus weak mixing in time-trend/changepoint parameters. Do not tune to the holdout, alter R², shorten the holdout, or loosen diagnostic thresholds. Follow-up work should first inspect time-trend specification and posterior geometry using a separately versioned, pre-registered alternative only if a documented methodological hypothesis and computation budget exist. Sensitivity execution, geographic-holdout execution and identifiability analysis remain outside this review's ownership.
-
-This is a simulated observational panel. It does not establish causal effects, real-world advertiser outcomes or campaign-use fitness. The review does not assert optimization uncertainty, channel identifiability, or experimental calibration.
+This review replaces the previous current-primary narrative that cited workflow #47153434057, national holdout R² -4.8752 and 62 divergences. That older analysis may remain archived for historical comparison but must not be copied as current AKS evidence.

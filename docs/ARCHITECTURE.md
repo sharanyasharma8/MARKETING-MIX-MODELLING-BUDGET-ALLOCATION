@@ -4,7 +4,7 @@
 
 1. Reproducibility: immutable dataset revision, Git blob verification, pinned framework versions, fixed random seed and run manifest.
 2. Statistical defensibility: retain geo-time structure, fit one primary Bayesian MMM, compare with a transparent predictive benchmark and record uncertainty/diagnostics.
-3. Understandability: each component has one job; avoid services, databases or dashboards not required by this analytical workflow.
+3. Understandability: each component has one clear purpose; avoid services, databases or dashboards not required by this analytical workflow.
 4. Boundary clarity: preprocessing is shared; EDA, OLS and Meridian consume the same quality-checked panel.
 
 ## Data flow

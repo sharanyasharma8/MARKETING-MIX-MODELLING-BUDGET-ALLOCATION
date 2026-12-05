@@ -82,12 +82,12 @@ Input provenance for the range projection is recorded in meridian_run_manifest.j
 ## Output contract
 
 The output directory contains:
-- identifiability_assessment.json — schema version mmm-channel-identifiability.v1, status, run dates, provenance, criteria, warnings, errors and channel-support summary.
-- channel_identifiability.csv — one row per channel; spend and impression fields remain separate.
-- channel_correlation_matrix.csv — row-oriented square matrices keyed by basis, transformation and residualization scope.
-- media_design_diagnostics.csv — one row per design and channel, with rank, condition number, VIF and VIF status.
-- identifiability_report.md — generated report with interpretation and tables.
-- response_curve_support.csv — optional when response curves are supplied.
+- identifiability_assessment.json: schema version mmm-channel-identifiability.v1, status, run dates, provenance, criteria, warnings, errors and channel-support summary.
+- channel_identifiability.csv: one row per channel; spend and impression fields remain separate.
+- channel_correlation_matrix.csv: row-oriented square matrices keyed by basis, transformation and residualization scope.
+- media_design_diagnostics.csv: one row per design and channel, with rank, condition number, VIF and VIF status.
+- identifiability_report.md: generated report with interpretation and tables.
+- response_curve_support.csv: optional when response curves are supplied.
 
 JSON null represents undefined or unavailable quantities; CSV cells are blank. Status values include completed_with_no_threshold_flags, review_required, insufficient_observations, blocked_provenance_mismatch, blocked_invalid_manifest, blocked_invalid_panel and blocked_invalid_input. Warnings are non-blocking; errors describe rejected inputs. Increment the schema version for a breaking contract change.
 
