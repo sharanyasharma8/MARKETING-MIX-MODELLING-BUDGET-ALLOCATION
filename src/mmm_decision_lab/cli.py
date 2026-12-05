@@ -159,6 +159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         from mmm_decision_lab.experiment_analysis import (
             analyze_randomized_experiment,
             write_experiment_analysis_outputs,
+            write_experiment_readiness_report,
         )
 
         result = analyze_randomized_experiment(
@@ -171,7 +172,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             write_experiment_analysis_outputs(result, args.output)
             result = {key: value for key, value in result.items() if not key.startswith("_")}
         else:
-            _write_json(args.output / "experiment_analysis.json", result)
+            write_experiment_readiness_report(result, args.output)
         print(json.dumps(result, indent=2, default=str))
         return 2 if result.get("status") == "DATA_INVALID" else 0
 
