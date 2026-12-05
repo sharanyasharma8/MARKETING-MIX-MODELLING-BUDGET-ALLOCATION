@@ -8,6 +8,7 @@ on:
       - "src/mmm_decision_lab/experiment_design.py"
       - "src/mmm_decision_lab/experiment_analysis.py"
       - "src/mmm_decision_lab/experiment_calibration.py"
+      - "src/mmm_decision_lab/experiment_budget.py"
       - "src/mmm_decision_lab/cli.py"
       - "tests/test_experiments.py"
       - "tests/test_experiment_framework.py"
@@ -44,6 +45,7 @@ jobs:
           src/mmm_decision_lab/experiment_design.py
           src/mmm_decision_lab/experiment_analysis.py
           src/mmm_decision_lab/experiment_calibration.py
+          src/mmm_decision_lab/experiment_budget.py
           src/mmm_decision_lab/cli.py
           tests/test_experiments.py
           tests/test_experiment_framework.py
