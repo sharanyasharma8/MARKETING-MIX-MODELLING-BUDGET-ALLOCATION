@@ -94,6 +94,49 @@ jobs:
           print("Google Meridian", meridian.__version__)
           PY
 
+      - name: Record workflow and candidate provenance
+        env:
+          CANDIDATE_SHA: ${{ steps.candidate.outputs.head_sha }}
+          WORKFLOW_REF: ${{ github.ref }}
+          WORKFLOW_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          mkdir -p artifacts/meridian-standard-train-only-aks
+          python - <<'PY'
+          import json
+          import os
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          record = {
+              "schema_version": "mmm-standard-aks-candidate-source.v1",
+              "workflow": "Priority 1 standard AKS validation",
+              "workflow_ref": os.environ["WORKFLOW_REF"],
+              "workflow_sha": os.environ["WORKFLOW_SHA"],
+              "candidate_repository": "sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION",
+              "candidate_branch": "priority1/aks-posterior-diagnostics",
+              "candidate_commit": os.environ["CANDIDATE_SHA"],
+              "pull_request": int(os.environ["PR_NUMBER"]),
+              "workflow_run_id": int(os.environ["RUN_ID"]),
+              "workflow_run_attempt": int(os.environ["RUN_ATTEMPT"]),
+              "profile": "standard",
+              "time_effects": "training-only-aks",
+              "meridian_version": "2.2.2",
+              "seed": 2026,
+              "holdout_weeks": 13,
+              "created_at_utc": datetime.now(UTC).isoformat(),
+              "interpretation": (
+                  "The workflow runs in the main default-branch context but checks out "
+                  "the exact open PR head so the candidate can be evaluated before merge."
+              ),
+          }
+          Path("artifacts/meridian-standard-train-only-aks/candidate_source.json").write_text(
+              json.dumps(record, indent=2) + "\\n", encoding="utf-8"
+          )
+          PY
+
       - name: Run full standard-profile training-only AKS model
         env:
           XLA_PYTHON_CLIENT_PREALLOCATE: "false"
