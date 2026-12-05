@@ -902,16 +902,47 @@ def analyze_randomized_experiment(
         ).mean()
     )
     media_by_arm = treatment_active.groupby("assignment")["media_spend"].mean().to_dict()
+    exposure_by_arm = (
+        treatment_active.groupby("assignment")["treatment_exposure"].mean().to_dict()
+    )
+    media_spend_difference = (
+        float(media_by_arm["treatment"] - media_by_arm["control"])
+        if {"treatment", "control"}.issubset(media_by_arm)
+        else None
+    )
+    neighbor_control_share = (
+        float(
+            post.loc[
+                post["assignment"] == "control", "neighbor_treatment_share"
+            ].mean()
+        )
+        if "neighbor_treatment_share" in post
+        else None
+    )
+    concurrent_share = (
+        float(post["concurrent_intervention"].astype(bool).mean())
+        if "concurrent_intervention" in post
+        else None
+    )
+    migration_share = (
+        float(post["geo_migration"].astype(bool).mean())
+        if "geo_migration" in post
+        else None
+    )
     diagnostics: dict[str, Any] = {
         "control_treatment_exposure_share": control_exposure_share,
         "treatment_no_recorded_exposure_share": treated_no_delivery_share,
-        "post_mean_media_spend_by_arm": {
+        "treatment_window_mean_exposure_by_arm": {
+            str(key): float(value) for key, value in exposure_by_arm.items()
+        },
+        "treatment_window_mean_media_spend_by_arm": {
             str(key): float(value) for key, value in media_by_arm.items()
         },
+        "treatment_window_media_spend_difference_treatment_minus_control": media_spend_difference,
         "concurrent_interventions": (
             {
                 "status": "ASSESSED",
-                "flagged_share": float(post["concurrent_intervention"].astype(bool).mean()),
+                "flagged_share": concurrent_share,
             }
             if "concurrent_intervention" in post
             else {"status": "NOT_ASSESSED", "reason": "No concurrent_intervention field supplied."}
@@ -919,7 +950,7 @@ def analyze_randomized_experiment(
         "geography_migration": (
             {
                 "status": "ASSESSED",
-                "flagged_share": float(post["geo_migration"].astype(bool).mean()),
+                "flagged_share": migration_share,
             }
             if "geo_migration" in post
             else {"status": "NOT_ASSESSED", "reason": "No geo_migration field supplied."}
@@ -927,9 +958,7 @@ def analyze_randomized_experiment(
         "cross_geo_spillovers": (
             {
                 "status": "ASSESSED",
-                "control_mean_neighbor_treatment_share": float(
-                    post.loc[post["assignment"] == "control", "neighbor_treatment_share"].mean()
-                ),
+                "control_mean_neighbor_treatment_share": neighbor_control_share,
             }
             if "neighbor_treatment_share" in post
             else {"status": "NOT_ASSESSED", "reason": "No neighbour exposure measure supplied."}
@@ -974,6 +1003,12 @@ def analyze_randomized_experiment(
         warnings.append("Some assigned treatment geographies have no recorded post-period treatment exposure.")
     if _flag(manifest.get("shared_national_campaigns")) is True:
         warnings.append("A shared national campaign is recorded and may create cross-geo interference.")
+    if concurrent_share is not None and concurrent_share > 0:
+        warnings.append("Concurrent interventions are recorded in some post-period observations.")
+    if migration_share is not None and migration_share > 0:
+        warnings.append("Geography migration or market-composition changes are recorded in some post-period observations.")
+    if neighbor_control_share is not None and neighbor_control_share > 0:
+        warnings.append("Control geographies have measured neighbouring treatment exposure; assess cross-geo spillovers.")
     if pretrend.get("p_value") is not None and pretrend["p_value"] < 0.05:
         warnings.append("Pre-treatment slopes differ between arms at the 5% level; review the parallel-trends assumption.")
 
