@@ -137,7 +137,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    args.output.mkdir(parents=True, exist_ok=True)
+    if getattr(args, "output", None) is not None:
+        args.output.mkdir(parents=True, exist_ok=True)
 
     if args.command in {"experiment-design", "experiment-power"}:
         if not args.data.exists():
