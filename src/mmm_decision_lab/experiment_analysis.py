@@ -115,6 +115,27 @@ def _date(value: Any, name: str) -> pd.Timestamp:
     return pd.Timestamp(result).normalize()
 
 
+def _parse_covariates(value: Any) -> dict[str, float]:
+    if isinstance(value, Mapping):
+        parsed = dict(value)
+    elif isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError("pre_treatment_covariates must be a JSON object") from exc
+    else:
+        raise ValueError("pre_treatment_covariates must be a JSON object")
+    if not isinstance(parsed, dict):
+        raise ValueError("pre_treatment_covariates must be a JSON object")
+    result = {}
+    for key, item in parsed.items():
+        number = pd.to_numeric(item, errors="coerce")
+        if pd.isna(number) or not np.isfinite(float(number)):
+            raise ValueError(f"Baseline covariate {key!r} must be finite and numeric")
+        result[str(key)] = float(number)
+    return result
+
+
 def _is_sha256(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{64}", value) is not None
 
