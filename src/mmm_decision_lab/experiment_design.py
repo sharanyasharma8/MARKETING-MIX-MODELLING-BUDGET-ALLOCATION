@@ -734,9 +734,10 @@ def simulate_geo_power(
 
     base = features["pre_kpi_per_1000"].to_numpy(dtype=float)
     log_population = features["log_population"].to_numpy(dtype=float)
-    post_starts = len(dates) - treatment_weeks + 1
+    resampled_window_weeks = baseline_weeks + treatment_weeks
+    post_starts = len(dates) - resampled_window_weeks + 1
     if post_starts < 1:
-        raise ValueError("Not enough training weeks for the treatment window")
+        raise ValueError("Not enough training weeks for the baseline and treatment windows")
 
     if effect_grid is None:
         maximum = max(3.0 * residual_sd / np.sqrt(treatment_weeks), 0.05)
@@ -765,9 +766,13 @@ def simulate_geo_power(
             significant = 0
             for _ in range(simulations):
                 start = int(rng.integers(0, post_starts))
-                error_block = residuals[:, start : start + treatment_weeks].mean(axis=1)
-                if len(error_block) != len(geographies):
-                    raise RuntimeError("Residual block selection returned an incomplete window")
+                sampled_window = residuals[
+                    :, start : start + resampled_window_weeks
+                ]
+                if sampled_window.shape != (len(geographies), resampled_window_weeks):
+                    raise RuntimeError("Resampled baseline and treatment window is incomplete")
+                sampled_baseline = base + sampled_window[:, :baseline_weeks].mean(axis=1)
+                sampled_post = base + sampled_window[:, baseline_weeks:].mean(axis=1)
                 assignment, _ = _assign(
                     geographies,
                     method,
@@ -775,9 +780,9 @@ def simulate_geo_power(
                     ratio=float(ratio),
                     blocks=blocks or None,
                 )
-                outcome = base + error_block + float(effect) * assignment
+                outcome = sampled_post + float(effect) * assignment
                 _, _, p_value = _fit_cluster_level_effect(
-                    outcome, assignment, base, log_population
+                    outcome, assignment, sampled_baseline, log_population
                 )
                 if np.isfinite(p_value) and p_value < alpha:
                     significant += 1
@@ -935,7 +940,10 @@ def simulate_geo_power(
             "baseline_mean_kpi_per_1000": baseline_mean_per_1000,
             "temporal_resampling": {
                 "method": "common contiguous weekly blocks sampled with replacement",
-                "block_length_weeks": treatment_weeks,
+                "block_length_weeks": resampled_window_weeks,
+                "baseline_block_weeks": baseline_weeks,
+                "treatment_block_weeks": treatment_weeks,
+                "baseline_post_temporal_link_preserved": True,
                 "two_way_demeaning": True,
                 "geography_unit_preserved": True,
             },
