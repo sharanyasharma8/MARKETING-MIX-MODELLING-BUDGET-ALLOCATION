@@ -126,6 +126,11 @@ def summarize_experiment_budget_evidence(
                 "primary_estimator": analysis.get("primary_estimator"),
                 "kpi_definition": metadata.get("kpi_definition"),
                 "kpi_unit": metadata.get("kpi_unit"),
+                "population_definition": metadata.get("population_definition"),
+                "pre_period_start": metadata.get("pre_period_start"),
+                "pre_period_end": metadata.get("pre_period_end"),
+                "treatment_start": metadata.get("treatment_start"),
+                "treatment_end": metadata.get("treatment_end"),
                 "geography_count": analysis.get("geography_count"),
                 "treatment_geographies": analysis.get("treatment_geographies"),
                 "control_geographies": analysis.get("control_geographies"),
@@ -136,6 +141,12 @@ def summarize_experiment_budget_evidence(
                 "confidence_interval_high": primary.get("ci_high"),
                 "incremental_percent_lift": primary.get("incremental_percent_lift"),
                 "randomization_p_value": analysis.get("randomization_inference", {}).get("p_value"),
+                "analysis_warnings": analysis.get("warnings", []),
+                "small_cluster_warning": (
+                    "Fewer than 20 independent geographies"
+                    if int(analysis.get("geography_count", 0)) < 20
+                    else None
+                ),
                 "calibration_status": comparison.get("status", "NOT_ASSESSED"),
                 "mmm_experiment_difference": comparison.get(
                     "difference_mmm_median_minus_experiment"
