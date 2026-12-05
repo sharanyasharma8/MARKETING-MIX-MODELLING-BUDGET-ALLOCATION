@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -125,6 +126,21 @@ def _experiment_fixture(n_geos: int = 20, n_weeks: int = 16):
         "pre_analysis_plan_reference": "synthetic test fixture only",
     }
     return manifest, observations
+
+
+def test_versioned_json_schemas_cover_manifest_and_observation_contract() -> None:
+    root = Path(__file__).resolve().parents[1]
+    manifest_schema = json.loads(
+        (root / "schemas/geo-incrementality-experiment.v1.schema.json").read_text()
+    )
+    observation_schema = json.loads(
+        (root / "schemas/geo-incrementality-observation.v1.schema.json").read_text()
+    )
+    assert manifest_schema["properties"]["schema_version"]["const"] == "geo-incrementality-experiment.v1"
+    assert "synthetic" in manifest_schema["required"]
+    assert "source" in manifest_schema["required"]
+    assert "treatment_exposure" in observation_schema["required"]
+    assert "assignment" in observation_schema["required"]
 
 
 def test_no_experiment_evidence_is_not_assessed() -> None:
