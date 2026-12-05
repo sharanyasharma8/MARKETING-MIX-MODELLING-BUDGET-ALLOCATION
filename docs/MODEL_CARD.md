@@ -69,7 +69,7 @@ The source panel is simulated. No genuine geo-lift, conversion-lift or randomize
 
 ## Status
 
-- **Portfolio/software:** `RELEASED_WITH_DOCUMENTED_LIMITATIONS` — engineering and reproducibility evidence is complete on the current PR stack; integration and refresh of the generated stakeholder HTML remain pending.
+- **Portfolio/software:** `COMPLETE` — release candidate; not yet tagged. CI, packaging, clean-clone and saved-posterior restoration checks have passed. Final integration and correction of the generated stakeholder HTML remain pending.
 - **Statistical/campaign use:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 This model card describes the evidence, not an approval decision.
