@@ -678,6 +678,12 @@ def analyze_randomized_experiment(
         group = frame.loc[frame["geo"] == geo]
         pre = group.loc[group["period"] == "pre"]
         post = group.loc[group["period"] == "post"]
+        treatment_window = post.loc[
+            post["time"].between(
+                _date(manifest["treatment_start"], "treatment_start"),
+                _date(manifest["treatment_end"], "treatment_end"),
+            )
+        ]
         row = {
             "geo": geo,
             "assignment": str(group["assignment"].iloc[0]),
@@ -690,8 +696,8 @@ def analyze_randomized_experiment(
             ),
             "pre_observations": int(len(pre)),
             "post_observations": int(len(post)),
-            "post_treatment_exposure": float(post["treatment_exposure"].mean()),
-            "post_media_spend": float(post["media_spend"].mean()),
+            "treatment_window_exposure": float(treatment_window["treatment_exposure"].mean()),
+            "treatment_window_media_spend": float(treatment_window["media_spend"].mean()),
         }
         geo_rows.append(row)
     geo_frame = pd.DataFrame(geo_rows)
