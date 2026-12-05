@@ -213,6 +213,45 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty() -> None:
     assert "DESIGN_ONLY" in (output / "power_report.md").read_text()
 
 
+def test_pre_registered_exclusions_are_removed_from_design_and_power() -> None:
+    panel = _planning_panel(24, 52)
+    exclusions = [
+        {
+            "geo": "Geo00",
+            "reason": "Did not meet the pre-specified market eligibility rule",
+            "decision_date": "2022-01-03",
+            "pre_randomization": True,
+        },
+        {
+            "geo": "Geo01",
+            "reason": "Did not meet the pre-specified market eligibility rule",
+            "decision_date": "2022-01-03",
+            "pre_randomization": True,
+        },
+    ]
+    design = plan_geo_experiment(
+        panel,
+        method="blocked",
+        seed=31,
+        planned_exclusions=exclusions,
+    )
+    assert design["manifest"]["status"] == "DESIGN_ONLY"
+    assert design["manifest"]["n_geographies"] == 22
+    assert design["manifest"]["excluded_geographies"] == ["Geo00", "Geo01"]
+    assert not set(design["assignment"]["geo"]) & {"Geo00", "Geo01"}
+
+    power = simulate_geo_power(
+        panel,
+        design["manifest"],
+        effect_grid=[0.0, 2.0, 4.0],
+        simulations=50,
+        seed=19,
+        allocation_ratios=(0.5, 0.7),
+    )
+    assert power["geographies"] == 22
+    assert power["status"] == "DESIGN_ONLY"
+
+
 def test_power_requires_design_only_manifest() -> None:
     with pytest.raises(ValueError, match="DESIGN_ONLY"):
         simulate_geo_power(
