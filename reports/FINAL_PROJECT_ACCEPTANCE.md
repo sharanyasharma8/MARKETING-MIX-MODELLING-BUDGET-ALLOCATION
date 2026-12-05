@@ -116,12 +116,12 @@ The future-media lead result is a diagnostic warning compatible with reverse tar
 
 | Check | Evidence | Result |
 |---|---|---|
-| PR #60 exact-head CI | [run #47544416375](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544416375) | Success on Python 3.11 and 3.12; includes saved AKS restore validation |
-| PR #60 exact-head release packaging | [run #47544416426](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544416426) | Success on Python 3.11 and 3.12 |
-| PR #60 experiment-calibration validation | [run #47544416531](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544416531) | Success on Python 3.11 and 3.12 |
+| PR #60 exact-head CI | [run #47545120461](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47545120461) | Success on Python 3.11 and 3.12; includes saved AKS restore validation |
+| PR #60 exact-head release packaging | [run #47545120432](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47545120432) | Success on Python 3.11 and 3.12 |
+| PR #60 experiment-calibration validation | [run #47545120457](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47545120457) | Success on Python 3.11 and 3.12 |
 | PR #61 exact-head CI | [run #47544316012](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544316012) | Success on Python 3.11 and 3.12 |
 | PR #61 exact-head release packaging | [run #47544316013](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544316013) | Success on Python 3.11 and 3.12 |
-| PR #61 clean-clone and saved-evidence review | [run #47544315991](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544315991), [artifact #15943441132](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544315991/artifacts/15943441132) | Success on Python 3.11 and 3.12; report generated and provenance reconciled |
+| PR #61 clean-clone and saved-evidence review | [run #47544315991](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544315991), [artifact #15943441132](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47544315991/artifacts/15943441132) | Success on Python 3.11 and 3.12; saved-evidence manifest PASS with no errors; HTML generated but has three remaining presentation defects listed in Section 9 |
 | Saved-posterior restoration | [PR #65 / run #47542460150](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150), [artifact #15942610117](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150/artifacts/15942610117) | Pass; retained posterior restored without MCMC or posterior resampling; strict convergence gate remains FAIL |
 
 The latest clean-clone bundle manifest records `reproduction_status=PASS`, `errors=[]`, the current primary AKS run #47525444481 / artifact #15935818860 and matching artifact digest, and successful integrated JSON/HTML status reconciliation. Both Python matrix jobs completed the deterministic data, OLS and identifiability checks. These engineering and evidence-processing checks do **not** re-run Meridian MCMC or prove convergence.
@@ -164,7 +164,7 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 | PR #61 clean-clone/report bundle | FAIL / REPAIR IDENTIFIED | Run #47543879240; both deterministic Python jobs passed, but report assembly stopped at geo artifact download because the workflow artifact name omitted a trailing `4` |
 | Saved-posterior restoration | PASS | PR #65 / run #47542460150 / artifact #15942610117; no MCMC or resampling; strict gate remains FAIL |
 | Documentation PR | READY FOR INTEGRATION | PR #60; rebased onto main `9b7fa5f6...`; exact-head CI #47543495968, packaging #47543495982 and calibration validation #47543496051 passed |
-| Current stakeholder HTML | INTERIM / NOT FINAL | Last completed artifact #15942845618 uses current AKS metrics but still mislabels sensitivity execution, omits per-geo rows and lacks separate portfolio status; latest report job failed at geo artifact download |
+| Current stakeholder HTML | INTERIM / NOT FINAL | Latest successful bundle #47544315991 / artifact #15943441132 includes current AKS and PR #62 transportability evidence; still needs sensitivity wording, eight-row geo table, portfolio status and explicit `tau_g[Geo10]` display corrections |
 | Portfolio/software status | `COMPLETE` | Release candidate; engineering, tests, documentation and reproducibility checks have passed; not yet tagged/released |
 | Statistical/campaign-use status | `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` | Strict convergence failure, predictive/geographic limits, no experiment evidence |
 
