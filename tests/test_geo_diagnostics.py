@@ -206,7 +206,17 @@ def test_output_writer_emits_json_csv_and_independent_report(synthetic_inputs, t
     findings = json.loads((output / "geo_diagnostic_findings.json").read_text())
     assert findings["decision_boundary"]["project_status"] == "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS"
     assert findings["uncertainty"]["cluster_count"] == 8
-    assert len(findings["uncertainty"]["metric_intervals"]) == 6
+    intervals = findings["uncertainty"]["metric_intervals"]
+    assert len(intervals) == 6
+    assert all(row["estimate_from_original_eight_geographies"] is not None for row in intervals)
+    assert "| geo_r_squared |" in (output / "GEO_TRANSPORTABILITY_REVIEW.md").read_text()
+    per_geo_csv = pd.read_csv(output / "geo_error_attribution.csv")
+    assert "naive_baseline_mae" in per_geo_csv
+    assert "meridian_baseline_wmape" in per_geo_csv
+    assert not any(
+        per_geo_csv[column].astype(str).str.startswith("{").any()
+        for column in per_geo_csv.columns
+    )
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in (
         output / "GEO_TRANSPORTABILITY_REVIEW.md"
     ).read_text()
