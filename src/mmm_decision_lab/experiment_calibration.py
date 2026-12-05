@@ -42,6 +42,18 @@ def _read_mapping(source: Mapping[str, Any] | str | Path) -> dict[str, Any]:
     return payload
 
 
+def _read_registry(source: list[dict[str, Any]] | str | Path | None) -> list[dict[str, Any]] | None:
+    if source is None:
+        return None
+    if isinstance(source, list):
+        payload = source
+    else:
+        payload = json.loads(Path(source).read_text(encoding="utf-8"))
+    if not isinstance(payload, list) or any(not isinstance(item, dict) for item in payload):
+        raise ValueError("Experiment evidence registry must contain a JSON list of objects")
+    return payload
+
+
 def _canonical_json_value(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(key): _canonical_json_value(item) for key, item in value.items()}
@@ -89,6 +101,7 @@ def compare_experiment_with_mmm_posterior(
     experiment_manifest_source: Mapping[str, Any] | str | Path | None,
     mmm_posterior_draws: Any | None,
     mmm_metadata_source: Mapping[str, Any] | str | Path | None,
+    evidence_registry_source: list[dict[str, Any]] | str | Path | None = None,
 ) -> dict[str, Any]:
     """Compare posterior draws for an experimental estimand with a genuine experiment.
 
@@ -153,6 +166,48 @@ def compare_experiment_with_mmm_posterior(
     ):
         return _not_comparable(
             ["The analysed observation checksum does not match the experiment manifest."]
+        )
+    try:
+        registry = _read_registry(evidence_registry_source)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": [str(exc)],
+        }
+    if registry is None:
+        return _not_comparable(
+            ["The independently reviewed experiment evidence registry was not supplied."]
+        )
+    analysis_payload = {
+        key: value for key, value in experiment_result.items() if not key.startswith("_")
+    }
+    analysis_hash = hashlib.sha256(
+        json.dumps(
+            _canonical_json_value(analysis_payload),
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+    registry_record = next(
+        (
+            item
+            for item in registry
+            if str(item.get("experiment_id", "")) == str(experiment_manifest["experiment_id"])
+        ),
+        None,
+    )
+    if (
+        registry_record is None
+        or registry_record.get("status") != "INDEPENDENTLY_REVIEWED"
+        or registry_record.get("synthetic") is not False
+        or registry_record.get("analysis_file_hash") != analysis_hash
+        or registry_record.get("review") != review
+    ):
+        return _not_comparable(
+            [
+                "The evidence registry does not contain a matching independently reviewed "
+                "record and analysis hash for this experiment."
+            ]
         )
 
     posterior_kind = str(mmm_metadata.get("posterior_kind", "")).strip().lower()
