@@ -250,7 +250,18 @@ def _preregistration(
     n_control: int,
     alpha: float,
     target_power: float,
+    eligibility_criteria: list[str],
+    planned_exclusions: list[dict[str, Any]],
 ) -> str:
+    exclusion_text = (
+        "\\n".join(
+            f"- {item['geo']}: {item['reason']} (decision date {item['decision_date']})"
+            for item in planned_exclusions
+        )
+        if planned_exclusions
+        else "No planned exclusions are recorded for this design."
+    )
+    eligibility_text = "\\n".join(f"- {item}" for item in eligibility_criteria)
     return f"""# Pre-registration template: geographic incrementality study
 
 ## Objective
@@ -282,10 +293,16 @@ Primary KPI: conversions per 1,000 residents, unless a different pre-specified K
 documented before the study starts. The retrospective planning window uses
 {baseline_weeks} baseline weeks and {treatment_weeks} treatment weeks.
 
-## Planned exclusions
-Define exclusions before randomization. Record any excluded geography, reason, date and
-whether the exclusion was decided before assignment. Do not remove geographies because
-their observed outcome is inconvenient.
+## Eligibility and planned exclusions
+Eligibility criteria:
+{eligibility_text}
+
+Planned exclusions:
+{exclusion_text}
+
+Record any excluded geography, reason, decision date and whether the exclusion was
+decided before assignment. Do not remove geographies because their observed outcome is
+inconvenient.
 
 ## Statistical analysis
 Primary estimator: unadjusted geo-level ITT difference in post-period KPI rate.
@@ -323,8 +340,31 @@ def plan_geo_experiment(
     alpha: float = 0.05,
     target_power: float = 0.80,
     source_provenance: dict[str, Any] | None = None,
+    eligibility_criteria: list[str] | tuple[str, ...] = (
+        "Complete historical weekly KPI and population data are available for the geography.",
+    ),
+    planned_exclusions: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Create a reproducible, non-evidence geo assignment plan from historical data."""
+    if not isinstance(eligibility_criteria, (list, tuple)) or not eligibility_criteria or any(
+        not isinstance(item, str) or not item.strip() for item in eligibility_criteria
+    ):
+        raise ValueError("eligibility_criteria must contain non-empty strings")
+    exclusions = list(planned_exclusions or [])
+    excluded_geos = []
+    for exclusion in exclusions:
+        if not isinstance(exclusion, dict):
+            raise ValueError("Each planned exclusion must be an object")
+        geo = str(exclusion.get("geo", "")).strip()
+        reason = str(exclusion.get("reason", "")).strip()
+        decision_date = pd.to_datetime(exclusion.get("decision_date"), errors="coerce")
+        if not geo or not reason or pd.isna(decision_date):
+            raise ValueError("Each planned exclusion requires a geography, reason and valid decision date")
+        if exclusion.get("pre_randomization") is not True:
+            raise ValueError("Each planned exclusion must be declared pre_randomization=true")
+        excluded_geos.append(geo)
+    if len(excluded_geos) != len(set(excluded_geos)):
+        raise ValueError("Planned exclusion geography identifiers must be unique")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
     for name, value in (
@@ -346,7 +386,15 @@ def plan_geo_experiment(
     if method not in {"simple_random", "matched_pair", "blocked"}:
         raise ValueError("method must be simple_random, matched_pair, or blocked")
 
-    training, dates, training_end = _training_panel(panel, holdout_weeks=holdout_weeks)
+    panel_for_design = panel.copy()
+    panel_geos = panel_for_design["geo"].astype(str).str.strip()
+    missing_exclusions = sorted(set(excluded_geos) - set(panel_geos.unique()))
+    if missing_exclusions:
+        raise ValueError(f"Planned exclusions refer to unknown geographies: {missing_exclusions}")
+    panel_for_design = panel_for_design.loc[~panel_geos.isin(excluded_geos)].copy()
+    training, dates, training_end = _training_panel(
+        panel_for_design, holdout_weeks=holdout_weeks
+    )
     features = _baseline_features(
         training,
         dates,
@@ -413,6 +461,9 @@ def plan_geo_experiment(
         "n_treatment": n_treatment,
         "n_control": n_control,
         "min_geos_per_arm": min_geos_per_arm,
+        "eligibility_criteria": list(eligibility_criteria),
+        "planned_exclusions": _json_safe(exclusions),
+        "excluded_geographies": excluded_geos,
         "channel_group": channel_group,
         "kpi_definition": "Weekly conversions per 1,000 residents",
         "estimand": "itt_geo_mean_post_kpi_per_1000",
@@ -428,7 +479,6 @@ def plan_geo_experiment(
         "holdout_weeks_excluded": holdout_weeks,
         "training_panel_sha256": _training_panel_sha256(training),
         "historical_planning_data_only": True,
-        "planned_exclusions": [],
         "alpha": alpha,
         "target_power": target_power,
         "warnings": warnings,
@@ -461,6 +511,8 @@ def plan_geo_experiment(
         n_control=n_control,
         alpha=alpha,
         target_power=target_power,
+        eligibility_criteria=list(eligibility_criteria),
+        planned_exclusions=exclusions,
     )
     result = {
         "status": "DESIGN_ONLY",
