@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -246,7 +246,7 @@ def summarize_experiment_budget_evidence(
                 ),
                 "evidence_age_days": (
                     (
-                        datetime.now(timezone.utc).date()
+                        datetime.now(UTC).date()
                         - pd.Timestamp(metadata["treatment_end"]).date()
                     ).days
                     if metadata.get("treatment_end")
