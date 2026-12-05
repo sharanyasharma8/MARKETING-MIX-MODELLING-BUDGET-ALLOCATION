@@ -219,7 +219,7 @@ This command records the review in the analysis and registry. It does not create
 
 ## 8. Experiment-to-budget evidence interface
 
-The budget evidence summary displays the experiments that have passed the explicit independent review step. It reports channel coverage, study windows, sample sizes, experimental effects and intervals, randomization p-values, source provenance and any available MMM comparison. Results remain at the experiment level. The framework does not average unrelated experiments or turn an effect from one campaign into a universal channel ROI.
+The budget evidence summary displays the experiments that have passed the explicit independent review step. It reports channel coverage, study windows, sample sizes, experimental effects and intervals, randomization p-values, treatment-end age, reviewer details, source provenance and any available MMM comparison. Results remain at the experiment level. It forms a descriptive channel comparison only when the KPI, estimand, population, geography set, baseline and measurement dates, counterfactual, exposure and spend definitions align. It does not pool results or perform a significance test between channel point estimates. The framework does not average unrelated experiments or turn an effect from one campaign into a universal channel ROI.
 
 ~~~bash
 mmm-lab experiment-budget-evidence \\
