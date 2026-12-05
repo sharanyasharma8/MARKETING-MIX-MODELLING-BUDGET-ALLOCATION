@@ -652,6 +652,9 @@ def simulate_geo_power(
         "synthetic", False
     ):
         raise ValueError("Power planning requires a DESIGN_ONLY manifest")
+    method = str(design_manifest.get("randomization_method", ""))
+    if method not in {"simple_random", "matched_pair", "blocked"}:
+        raise ValueError("Design manifest has an unsupported randomization_method")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
     if isinstance(simulations, bool) or not isinstance(simulations, int) or simulations < 50:
@@ -745,7 +748,6 @@ def simulate_geo_power(
         if (effects < 0).any() or not np.all(np.diff(effects) > 0):
             raise ValueError("effect_grid must be increasing and non-negative")
 
-    method = str(design_manifest["randomization_method"])
     blocks = {
         str(key): [str(item) for item in values]
         for key, values in design_manifest.get("randomization_blocks", {}).items()
