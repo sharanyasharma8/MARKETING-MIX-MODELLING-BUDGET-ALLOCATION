@@ -111,6 +111,27 @@ def build_parser() -> argparse.ArgumentParser:
     calibration.add_argument("--mmm-metadata", type=Path)
     calibration.add_argument("--output", type=Path, default=Path("artifacts/experiment-calibration-review"))
 
+    register = subparsers.add_parser(
+        "experiment-register",
+        help="Register a genuine experiment only after explicit independent review.",
+    )
+    register.add_argument("--manifest", type=Path, required=True)
+    register.add_argument("--analysis", type=Path, required=True)
+    register.add_argument("--registry", type=Path, default=Path("evidence/experiment_registry.json"))
+    register.add_argument("--reviewed-by", required=True)
+    register.add_argument("--review-reference", required=True)
+    register.add_argument("--reviewed-at", required=True)
+
+    budget_evidence = subparsers.add_parser(
+        "experiment-budget-evidence",
+        help="Summarize independently reviewed experiment coverage for budget review.",
+    )
+    budget_evidence.add_argument("--registry", type=Path)
+    budget_evidence.add_argument("--analysis", type=Path, nargs="*")
+    budget_evidence.add_argument("--calibration", type=Path, nargs="*")
+    budget_evidence.add_argument("--model-channels", nargs="*", default=[])
+    budget_evidence.add_argument("--output", type=Path, default=Path("artifacts/experiment-budget-evidence"))
+
     return parser
 
 
@@ -202,6 +223,48 @@ def main(argv: Sequence[str] | None = None) -> int:
         write_calibration_comparison(result, args.output)
         print(json.dumps(result, indent=2, default=str))
         return 2 if result.get("status") == "DATA_INVALID" else 0
+
+    if args.command == "experiment-register":
+        from mmm_decision_lab.experiment_analysis import register_experiment_evidence
+
+        analysis_result = json.loads(args.analysis.read_text(encoding="utf-8"))
+        registry_path = register_experiment_evidence(
+            analysis_result,
+            args.manifest,
+            args.registry,
+            reviewed_by=args.reviewed_by,
+            review_reference=args.review_reference,
+            reviewed_at=args.reviewed_at,
+        )
+        _write_json(args.analysis, analysis_result)
+        print(
+            json.dumps(
+                {
+                    "status": analysis_result["review_status"],
+                    "experiment_id": analysis_result["experiment_id"],
+                    "registry": str(registry_path),
+                    "review": analysis_result["independent_review"],
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.command == "experiment-budget-evidence":
+        from mmm_decision_lab.experiment_budget import (
+            summarize_experiment_budget_evidence,
+            write_experiment_budget_evidence,
+        )
+
+        result = summarize_experiment_budget_evidence(
+            args.registry,
+            args.analysis,
+            calibration_sources=args.calibration,
+            model_channels=args.model_channels,
+        )
+        write_experiment_budget_evidence(result, args.output)
+        print(json.dumps(result, indent=2, default=str))
+        return 0
 
     if not args.data.exists() or args.force_data:
         download_dataset(args.data, force=args.force_data)
