@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from types import SimpleNamespace
 
@@ -82,7 +83,6 @@ def _fake_arviz_components():
 def test_posterior_diagnostics_recompute_rank_rhat_ess_mcse_and_chain_divergences(
     tmp_path, monkeypatch
 ) -> None:
-    import json
     from mmm_decision_lab.config import PROFILES
 
     FakeArray, FakeDataset, FakePosterior = _fake_arviz_components()
@@ -282,8 +282,6 @@ def test_sampling_failure_is_persisted_with_exact_profile_and_error(tmp_path) ->
         2026,
         windows,
     )
-
-    import json
 
     failure = json.loads((tmp_path / "sampling_failure.json").read_text())
     assert failure["profile"] == "standard"
