@@ -6,7 +6,7 @@
     "branch": "main",
     "commit": "e165b18c646d65a23840987b76ca20edaf021781"
   },
-  "analysis_commit": "pending_commit_sha",
+  "analysis_commit": null,
   "verdict": "WARNING RETAINED — EXPLANATION IMPROVED",
   "governance": {
     "experiments": "NO_EXPERIMENTS_AVAILABLE",
@@ -1795,5 +1795,12 @@
       "reports/falsification_panel_descriptives.csv",
       "reports/cluster_reference_sensitivity.csv"
     ]
+  },
+  "analysis_commit_note": "The containing review commit is the GitHub PR #58 head SHA; it is intentionally not embedded in this file because doing so would make the file hash self-referential.",
+  "pull_request": {
+    "number": 58,
+    "url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/58",
+    "branch": "review/causal-falsification-audit-20261205",
+    "base_branch": "main"
   }
 }
