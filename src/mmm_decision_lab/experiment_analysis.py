@@ -38,6 +38,9 @@ REQUIRED_MANIFEST_FIELDS = (
     "spend_definition",
     "channel_group",
     "estimand",
+    "population_definition",
+    "counterfactual_definition",
+    "treatment_definition",
     "primary_estimator",
     "geographies",
     "baseline_covariates",
@@ -271,6 +274,9 @@ def validate_experiment_data(
             "spend_definition",
             "channel_group",
             "estimand",
+            "population_definition",
+            "counterfactual_definition",
+            "treatment_definition",
             "pre_analysis_plan_reference",
         ):
             if not str(manifest[key]).strip():
@@ -345,9 +351,15 @@ def validate_experiment_data(
         observed_geos = sorted(frame["geo"].unique().tolist())
         if sorted(declared_geos) != observed_geos:
             raise ValueError("Observed geographies do not match the manifest geography list")
-        population_counts = frame.groupby("geo")["population"].nunique()
-        if not population_counts.eq(1).all():
-            raise ValueError("Population must be constant within each geography")
+        population_cv = (
+            frame.groupby("geo")["population"].agg(["mean", "std"])
+            .assign(cv=lambda values: values["std"].fillna(0.0) / values["mean"])
+        )
+        if (population_cv["cv"] > 0.05).any():
+            warnings.append(
+                "Population changes by more than 5% in at least one geography. "
+                "Review changing market composition and use time-varying population in the KPI rate."
+            )
         channels = frame["channel"].astype(str).str.strip()
         if channels.eq("").any() or channels.nunique() != 1:
             raise ValueError("A single non-empty channel group must be recorded per experiment")
@@ -391,10 +403,20 @@ def validate_experiment_data(
         ]
         if len(pre_dates) < 4 or len(post_dates) < 2:
             raise ValueError("At least four pre-period and two post-period weeks are required")
-        if not pre_dates.equals(pd.DatetimeIndex(pd.date_range(pre_dates[0], pre_dates[-1], freq="7D"))):
-            raise ValueError("Pre-period observations must be consecutive weekly dates")
-        if not post_dates.equals(pd.DatetimeIndex(pd.date_range(post_dates[0], post_dates[-1], freq="7D"))):
-            raise ValueError("Post-period observations must be consecutive weekly dates")
+        expected_pre_dates = pd.DatetimeIndex(
+            pd.date_range(
+                parsed_dates["pre_period_start"], parsed_dates["pre_period_end"], freq="7D"
+            )
+        )
+        expected_post_dates = pd.DatetimeIndex(
+            pd.date_range(
+                parsed_dates["post_period_start"], parsed_dates["post_period_end"], freq="7D"
+            )
+        )
+        if not pre_dates.equals(expected_pre_dates):
+            raise ValueError("Pre-period observations must cover the full consecutive weekly window")
+        if not post_dates.equals(expected_post_dates):
+            raise ValueError("Post-period observations must cover the full consecutive weekly window")
 
         pre_exposure = frame.loc[frame["period"] == "pre", "treatment_exposure"]
         if (pre_exposure > 0).any():
@@ -542,7 +564,7 @@ def analyze_randomized_experiment(
             "geo": geo,
             "assignment": str(group["assignment"].iloc[0]),
             "treatment": int(group["assignment"].iloc[0] == "treatment"),
-            "population": float(group["population"].iloc[0]),
+            "population": float(group["population"].mean()),
             "pre_kpi_per_1000": float(pre["kpi_per_1000"].mean()),
             "post_kpi_per_1000": float(post["kpi_per_1000"].mean()),
             "did_kpi_per_1000": float(
