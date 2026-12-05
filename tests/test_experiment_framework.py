@@ -144,6 +144,20 @@ def test_versioned_json_schemas_cover_manifest_and_observation_contract() -> Non
     assert "assignment" in observation_schema["required"]
 
 
+def test_incomplete_experiment_inputs_are_not_assessed_and_designs_stay_design_only() -> None:
+    manifest, observations = _experiment_fixture()
+
+    assert validate_experiment_data(manifest, None)["status"] == "NOT_ASSESSED"
+    assert validate_experiment_data(None, observations)["status"] == "NOT_ASSESSED"
+
+    planning_panel = _planning_panel(24, 52)
+    design = plan_geo_experiment(planning_panel, method="blocked", seed=14)
+    design_validation = validate_experiment_data(design["manifest"], None)
+    assert design_validation["status"] == "DESIGN_ONLY"
+    assert design_validation["synthetic"] is True
+    assert design_validation["valid"] is False
+
+
 def test_budget_channel_comparisons_require_exact_estimand_alignment() -> None:
     base = {
         "channel_group": "Channel0",
