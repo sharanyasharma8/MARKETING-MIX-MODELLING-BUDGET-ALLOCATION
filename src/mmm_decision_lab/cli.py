@@ -22,8 +22,8 @@ from mmm_decision_lab.config import (
 from mmm_decision_lab.data import download_dataset, load_dataset
 from mmm_decision_lab.eda import profile_panel
 from mmm_decision_lab.meridian_model import run_meridian
-from mmm_decision_lab.quality import validate_panel
 from mmm_decision_lab.provenance import canonical_panel_provenance
+from mmm_decision_lab.quality import validate_panel
 
 
 def _write_json(path: Path, payload: dict) -> None:
