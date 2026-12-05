@@ -71,3 +71,26 @@ def test_duplicate_parameter_coordinates_are_rejected() -> None:
     frame.loc[6, "parameter"] = frame.loc[5, "parameter"]
     with pytest.raises(ValueError, match="duplicate parameter names"):
         verification.validate_parameter_classification(frame)
+
+
+def test_artifact_directory_resolves_downloaded_artifact_subfolder(tmp_path: Path) -> None:
+    artifact_dir = tmp_path / verification.ARTIFACT_NAME
+    artifact_dir.mkdir()
+    (artifact_dir / "candidate_source.json").write_text("{}", encoding="utf-8")
+
+    assert verification._resolve_artifact_dir(tmp_path) == artifact_dir
+
+
+def test_artifact_directory_rejects_ambiguous_candidates(tmp_path: Path) -> None:
+    for name in ("first", "second"):
+        artifact_dir = tmp_path / name
+        artifact_dir.mkdir()
+        (artifact_dir / "candidate_source.json").write_text("{}", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="exactly one candidate_source.json"):
+        verification._resolve_artifact_dir(tmp_path)
+
+
+def test_artifact_directory_accepts_direct_download_root(tmp_path: Path) -> None:
+    (tmp_path / "candidate_source.json").write_text("{}", encoding="utf-8")
+    assert verification._resolve_artifact_dir(tmp_path) == tmp_path
