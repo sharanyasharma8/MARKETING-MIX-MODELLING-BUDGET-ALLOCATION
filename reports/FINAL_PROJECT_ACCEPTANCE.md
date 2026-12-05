@@ -204,3 +204,13 @@ No champion specification, channel ranking, optimized budget mix or campaign rec
 
 **Final technical readiness: BLOCKED — not release-complete.**  
 **Decision-use status: NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.**
+
+## Causal falsification independent review — 5 December 2026
+
+**Review:** [CAUSAL_FALSIFICATION_REVIEW.md](CAUSAL_FALSIFICATION_REVIEW.md)  
+**Machine evidence:** [falsification_review.json](falsification_review.json)  
+**Supplemental CSVs:** `falsification_lead_exploration.csv`, `falsification_panel_descriptives.csv`, `cluster_reference_sensitivity.csv`
+
+The immutable original lead omnibus remains Wald chi-square 35.8312869 (15 df), p=0.00186959; no channel passes BH correction. The original circular-shift placebo remains p=0.6087824 (500 replications, seed 2026). A finite-cluster F-reference approximation leaves the omnibus below 0.05 (p=0.01476) but is sensitivity-only, not a wild-cluster bootstrap. Supplemental descriptions improve the assessment but do not identify reverse targeting, anticipation or omitted confounding.
+
+**Verdict: WARNING RETAINED — EXPLANATION IMPROVED.** This does not change the blocked integrated disposition, `NO_EXPERIMENTS_AVAILABLE`, or `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.

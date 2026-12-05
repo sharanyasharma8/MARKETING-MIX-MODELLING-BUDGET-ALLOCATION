@@ -1,0 +1,1799 @@
+{
+  "schema_version": "1.0.0",
+  "review_date": "2026-12-05",
+  "repository": "sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION",
+  "baseline": {
+    "branch": "main",
+    "commit": "e165b18c646d65a23840987b76ca20edaf021781"
+  },
+  "analysis_commit": "pending_commit_sha",
+  "verdict": "WARNING RETAINED — EXPLANATION IMPROVED",
+  "governance": {
+    "experiments": "NO_EXPERIMENTS_AVAILABLE",
+    "decision_use": "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
+    "channel_rankings_or_budget_approval": "not_approved"
+  },
+  "source_lineage": {
+    "source_repository": "google/meridian",
+    "source_commit": "4229a279581b11ee09ad6f616324f90778480a25",
+    "source_file": "meridian/data/simulated_data/csv/geo_all_channels.csv",
+    "source_git_blob_sha1": "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+    "row_count": 6240,
+    "n_geographies": 40,
+    "n_weeks": 156,
+    "date_start": "2021-01-25",
+    "date_end": "2024-01-15",
+    "canonical_panel_sha256": "88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7",
+    "primary_model_reference_run": 47153434057,
+    "primary_hash_parity": "warning_primary_hash_unavailable"
+  },
+  "evidence_workflows": {
+    "sensitivity_falsification_run": {
+      "id": 47414190377,
+      "url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377",
+      "conclusion": "success",
+      "head_sha": "121d6fd8eda9d5367bda6722ac9982c825787bf2",
+      "artifact_id": 15894617255
+    },
+    "integrated_review_run": {
+      "id": 47434253362,
+      "url": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362",
+      "conclusion": "success",
+      "head_sha": "121d6fd8eda9d5367bda6722ac9982c825787bf2",
+      "artifact_id": 15895710535,
+      "overall_disposition": "BLOCKED"
+    }
+  },
+  "original_predeclared_diagnostics": {
+    "lead_test": {
+      "status": "potential_falsification_warning",
+      "alpha": 0.05,
+      "lead_horizons_weeks": [
+        1,
+        4,
+        8
+      ],
+      "outcome": "log(1 + 1000*conversions/population)",
+      "lead": "log(1 + 1000*future_spend/future_population)",
+      "controls": [
+        "competitor_sales_control",
+        "sentiment_score_control",
+        "Promo"
+      ],
+      "fixed_effects": [
+        "geography",
+        "calendar_week"
+      ],
+      "covariance": "geography-clustered sandwich covariance with finite-sample correction",
+      "observations": 5400,
+      "geographies": 40,
+      "model_parameters": 192,
+      "residual_degrees_of_freedom": 5208,
+      "analysis_start": "2021-01-25",
+      "analysis_end": "2023-08-21",
+      "training_start": "2021-01-25",
+      "training_end": "2023-10-16",
+      "rows_excluded_at_training_lead_boundary": 320,
+      "holdout_rows_used": 0,
+      "omnibus": {
+        "statistic": 35.831286902816295,
+        "df": 15,
+        "p_value": 0.0018695939520699323,
+        "reference": "asymptotic chi-square"
+      },
+      "channel_level_tests": {
+        "Channel0": {
+          "statistic": 0.9876668540095375,
+          "df": 3,
+          "p_value": 0.8042361791104339,
+          "bh_q_value": 0.8947628508712213
+        },
+        "Channel1": {
+          "statistic": 3.418102318325546,
+          "df": 3,
+          "p_value": 0.33154034003952737,
+          "bh_q_value": 0.5525672333992123
+        },
+        "Channel2": {
+          "statistic": 6.728985957500143,
+          "df": 3,
+          "p_value": 0.08105636536900249,
+          "bh_q_value": 0.20264091342250623
+        },
+        "Channel3": {
+          "statistic": 9.605172193976681,
+          "df": 3,
+          "p_value": 0.022238429344619944,
+          "bh_q_value": 0.11119214672309972
+        },
+        "Channel4": {
+          "statistic": 0.6072840494171836,
+          "df": 3,
+          "p_value": 0.8947628508712213,
+          "bh_q_value": 0.8947628508712213
+        }
+      },
+      "coefficients": [
+        {
+          "channel": "Channel0",
+          "horizon_weeks": 1,
+          "coefficient": 0.0032948338228680207,
+          "standard_error": 0.005589730737526349,
+          "ci_lower_95": -0.008011463785376913,
+          "ci_upper_95": 0.014601131431112954,
+          "p_value": 0.5589628328001564,
+          "channel_joint_p_value": 0.8042361791104339,
+          "channel_joint_bh_q_value": 0.8947628508712213,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel0",
+          "horizon_weeks": 4,
+          "coefficient": 0.005695715475101733,
+          "standard_error": 0.00611190390481924,
+          "ci_lower_95": -0.006666777057313366,
+          "ci_upper_95": 0.018058208007516834,
+          "p_value": 0.3571189497943789,
+          "channel_joint_p_value": 0.8042361791104339,
+          "channel_joint_bh_q_value": 0.8947628508712213,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel0",
+          "horizon_weeks": 8,
+          "coefficient": 0.00016065848208401956,
+          "standard_error": 0.005403883576691766,
+          "ci_lower_95": -0.010769727761426191,
+          "ci_upper_95": 0.01109104472559423,
+          "p_value": 0.9764338580588859,
+          "channel_joint_p_value": 0.8042361791104339,
+          "channel_joint_bh_q_value": 0.8947628508712213,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel1",
+          "horizon_weeks": 1,
+          "coefficient": -0.0032701230177976694,
+          "standard_error": 0.0050213910877158026,
+          "ci_lower_95": -0.013426845176873937,
+          "ci_upper_95": 0.006886599141278598,
+          "p_value": 0.5187117098048251,
+          "channel_joint_p_value": 0.33154034003952737,
+          "channel_joint_bh_q_value": 0.5525672333992123,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel1",
+          "horizon_weeks": 4,
+          "coefficient": 0.005824269020209022,
+          "standard_error": 0.004719816751666673,
+          "ci_lower_95": -0.003722461467624557,
+          "ci_upper_95": 0.0153709995080426,
+          "p_value": 0.2245864697769349,
+          "channel_joint_p_value": 0.33154034003952737,
+          "channel_joint_bh_q_value": 0.5525672333992123,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel1",
+          "horizon_weeks": 8,
+          "coefficient": 0.005096836119214574,
+          "standard_error": 0.004386349945935291,
+          "ci_lower_95": -0.003775394088532476,
+          "ci_upper_95": 0.013969066326961625,
+          "p_value": 0.25230685971503,
+          "channel_joint_p_value": 0.33154034003952737,
+          "channel_joint_bh_q_value": 0.5525672333992123,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel2",
+          "horizon_weeks": 1,
+          "coefficient": -0.011938148278626924,
+          "standard_error": 0.006856337058230493,
+          "ci_lower_95": -0.0258063989910213,
+          "ci_upper_95": 0.0019301024337674503,
+          "p_value": 0.08953564423908908,
+          "channel_joint_p_value": 0.08105636536900249,
+          "channel_joint_bh_q_value": 0.20264091342250623,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel2",
+          "horizon_weeks": 4,
+          "coefficient": 0.003924613737646427,
+          "standard_error": 0.0049666028286884335,
+          "ci_lower_95": -0.0061212887073705605,
+          "ci_upper_95": 0.013970516182663414,
+          "p_value": 0.43418919863669436,
+          "channel_joint_p_value": 0.08105636536900249,
+          "channel_joint_bh_q_value": 0.20264091342250623,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel2",
+          "horizon_weeks": 8,
+          "coefficient": -0.00601378409753759,
+          "standard_error": 0.0056555644640653106,
+          "ci_lower_95": -0.017453242986685064,
+          "ci_upper_95": 0.005425674791609884,
+          "p_value": 0.2941680356067069,
+          "channel_joint_p_value": 0.08105636536900249,
+          "channel_joint_bh_q_value": 0.20264091342250623,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel3",
+          "horizon_weeks": 1,
+          "coefficient": 0.006348808189374298,
+          "standard_error": 0.0078041642057322756,
+          "ci_lower_95": -0.009436603888036275,
+          "ci_upper_95": 0.02213422026678487,
+          "p_value": 0.42086170444868504,
+          "channel_joint_p_value": 0.022238429344619944,
+          "channel_joint_bh_q_value": 0.11119214672309972,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel3",
+          "horizon_weeks": 4,
+          "coefficient": -0.017907105191860145,
+          "standard_error": 0.00622867600133353,
+          "ci_lower_95": -0.030505791583608357,
+          "ci_upper_95": -0.005308418800111934,
+          "p_value": 0.006513544350986891,
+          "channel_joint_p_value": 0.022238429344619944,
+          "channel_joint_bh_q_value": 0.11119214672309972,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel3",
+          "horizon_weeks": 8,
+          "coefficient": 0.001347270562959104,
+          "standard_error": 0.0077211890184663255,
+          "ci_lower_95": -0.014270308356580283,
+          "ci_upper_95": 0.01696484948249849,
+          "p_value": 0.8623830362140978,
+          "channel_joint_p_value": 0.022238429344619944,
+          "channel_joint_bh_q_value": 0.11119214672309972,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel4",
+          "horizon_weeks": 1,
+          "coefficient": -0.002984300557462854,
+          "standard_error": 0.005753553809589179,
+          "ci_lower_95": -0.014621961606061802,
+          "ci_upper_95": 0.008653360491136094,
+          "p_value": 0.6069089666486878,
+          "channel_joint_p_value": 0.8947628508712213,
+          "channel_joint_bh_q_value": 0.8947628508712213,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel4",
+          "horizon_weeks": 4,
+          "coefficient": 0.002717063627688223,
+          "standard_error": 0.004936918779700222,
+          "ci_lower_95": -0.007268797160970382,
+          "ci_upper_95": 0.012702924416346828,
+          "p_value": 0.5852138239322592,
+          "channel_joint_p_value": 0.8947628508712213,
+          "channel_joint_bh_q_value": 0.8947628508712213,
+          "n_observations": 5400,
+          "n_geographies": 40
+        },
+        {
+          "channel": "Channel4",
+          "horizon_weeks": 8,
+          "coefficient": -0.001448723192359308,
+          "standard_error": 0.005224498586453655,
+          "ci_lower_95": -0.012016269044924009,
+          "ci_upper_95": 0.009118822660205392,
+          "p_value": 0.7830187829866955,
+          "channel_joint_p_value": 0.8947628508712213,
+          "channel_joint_bh_q_value": 0.8947628508712213,
+          "n_observations": 5400,
+          "n_geographies": 40
+        }
+      ]
+    },
+    "circular_shift_placebo": {
+      "status": "no_detectable_placebo_relationship",
+      "alpha": 0.05,
+      "observed_partial_r_squared": 0.0006779361146673768,
+      "placebo_mean": 0.000917371125701405,
+      "placebo_median": 0.0008255791013312974,
+      "placebo_95th_percentile": 0.001985986430050877,
+      "exceedances": 304,
+      "replications": 500,
+      "empirical_upper_tail_probability": 0.6087824351297405,
+      "seed": 2026,
+      "carryover_weeks": 8,
+      "training_weeks": 143,
+      "admissible_offsets_inclusive": [
+        9,
+        134
+      ],
+      "number_of_admissible_offsets": 126,
+      "min_circular_distance_weeks": 9,
+      "max_circular_distance_weeks": 71,
+      "media_predictor_rank": 5,
+      "n_observations": 5720,
+      "n_geographies": 40,
+      "holdout_rows_used": 0,
+      "pairing_and_cross_channel_alignment_preserved": true,
+      "population_constant_within_geography": true,
+      "calculation": "(1 + 304)/(1 + 500)"
+    }
+  },
+  "supplemental_descriptives": {
+    "design": "pre-specified descriptive exploration of training panel only; no new hypothesis tests, no changes to original predeclared diagnostic",
+    "panel": {
+      "training_rows": 5720,
+      "n_geographies": 40,
+      "n_weeks": 143,
+      "training_start": "2021-01-25",
+      "training_end": "2023-10-16",
+      "population_constant_within_geography": true,
+      "geographies_with_population_change": 0,
+      "channel_spend_descriptives": {
+        "Channel0": {
+          "within_geography_variance_share": 0.99292851,
+          "between_geography_variance_share": 0.00707149,
+          "zero_spend_share": 0.12185315,
+          "median_spend_autocorrelation": {
+            "1": {
+              "median": 0.02953408,
+              "q25": -0.03388971,
+              "q75": 0.07145882
+            },
+            "4": {
+              "median": 0.03915586,
+              "q25": -0.05283709,
+              "q75": 0.08117544
+            },
+            "8": {
+              "median": 0.01380521,
+              "q25": -0.02976841,
+              "q75": 0.07651229
+            }
+          }
+        },
+        "Channel1": {
+          "within_geography_variance_share": 0.99304266,
+          "between_geography_variance_share": 0.00695734,
+          "zero_spend_share": 0.28566434,
+          "median_spend_autocorrelation": {
+            "1": {
+              "median": 0.00759728,
+              "q25": -0.03903222,
+              "q75": 0.05320776
+            },
+            "4": {
+              "median": 0.03513375,
+              "q25": -0.02831888,
+              "q75": 0.07364337
+            },
+            "8": {
+              "median": -0.00862658,
+              "q25": -0.08872244,
+              "q75": 0.01949215
+            }
+          }
+        },
+        "Channel2": {
+          "within_geography_variance_share": 0.99471802,
+          "between_geography_variance_share": 0.00528198,
+          "zero_spend_share": 0.65332168,
+          "median_spend_autocorrelation": {
+            "1": {
+              "median": 0.04829126,
+              "q25": -0.04846565,
+              "q75": 0.11235583
+            },
+            "4": {
+              "median": 0.05526897,
+              "q25": 0.01501014,
+              "q75": 0.11011219
+            },
+            "8": {
+              "median": 0.00241454,
+              "q25": -0.04587389,
+              "q75": 0.06886836
+            }
+          }
+        },
+        "Channel3": {
+          "within_geography_variance_share": 0.99200004,
+          "between_geography_variance_share": 0.00799996,
+          "zero_spend_share": 0.02884615,
+          "median_spend_autocorrelation": {
+            "1": {
+              "median": 0.08912066,
+              "q25": 0.03015723,
+              "q75": 0.11986937
+            },
+            "4": {
+              "median": 0.0677194,
+              "q25": 0.00966126,
+              "q75": 0.14342172
+            },
+            "8": {
+              "median": 0.03999397,
+              "q25": -0.03429543,
+              "q75": 0.0882814
+            }
+          }
+        },
+        "Channel4": {
+          "within_geography_variance_share": 0.99497247,
+          "between_geography_variance_share": 0.00502753,
+          "zero_spend_share": 0.13461538,
+          "median_spend_autocorrelation": {
+            "1": {
+              "median": 0.04027808,
+              "q25": 0.01045821,
+              "q75": 0.10194657
+            },
+            "4": {
+              "median": 0.0629385,
+              "q25": -0.01311616,
+              "q75": 0.1035041
+            },
+            "8": {
+              "median": 0.04062983,
+              "q25": -0.00475335,
+              "q75": 0.09368367
+            }
+          }
+        }
+      },
+      "two_way_demeaned_cross_channel_correlations": [
+        {
+          "channel_a": "Channel0",
+          "channel_b": "Channel1",
+          "correlation": 0.16832069,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel0",
+          "channel_b": "Channel2",
+          "correlation": 0.19157307,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel0",
+          "channel_b": "Channel3",
+          "correlation": 0.23687065,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel0",
+          "channel_b": "Channel4",
+          "correlation": 0.13276618,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel1",
+          "channel_b": "Channel2",
+          "correlation": 0.23071563,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel1",
+          "channel_b": "Channel3",
+          "correlation": 0.24873113,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel1",
+          "channel_b": "Channel4",
+          "correlation": 0.17594132,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel2",
+          "channel_b": "Channel3",
+          "correlation": 0.30846276,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel2",
+          "channel_b": "Channel4",
+          "correlation": 0.29697941,
+          "n_geo_weeks": 5720
+        },
+        {
+          "channel_a": "Channel3",
+          "channel_b": "Channel4",
+          "correlation": 0.34699699,
+          "n_geo_weeks": 5720
+        }
+      ],
+      "month_profiles": [
+        {
+          "month": 1,
+          "n_geo_weeks": 440,
+          "kpi_index": 0.96669292,
+          "Channel0_index": 0.88851278,
+          "Channel1_index": 0.90128725,
+          "Channel2_index": 0.90333342,
+          "Channel3_index": 0.96878646,
+          "Channel4_index": 1.03926772
+        },
+        {
+          "month": 2,
+          "n_geo_weeks": 480,
+          "kpi_index": 1.00030044,
+          "Channel0_index": 1.14496165,
+          "Channel1_index": 1.13805796,
+          "Channel2_index": 0.83890527,
+          "Channel3_index": 0.92477473,
+          "Channel4_index": 0.78348076
+        },
+        {
+          "month": 3,
+          "n_geo_weeks": 520,
+          "kpi_index": 0.99814505,
+          "Channel0_index": 0.79069933,
+          "Channel1_index": 0.67487445,
+          "Channel2_index": 0.70280556,
+          "Channel3_index": 0.66521101,
+          "Channel4_index": 0.73605243
+        },
+        {
+          "month": 4,
+          "n_geo_weeks": 480,
+          "kpi_index": 1.0269384,
+          "Channel0_index": 0.72469776,
+          "Channel1_index": 0.83416014,
+          "Channel2_index": 0.67221404,
+          "Channel3_index": 0.76217254,
+          "Channel4_index": 0.67270148
+        },
+        {
+          "month": 5,
+          "n_geo_weeks": 600,
+          "kpi_index": 1.02937506,
+          "Channel0_index": 0.7224973,
+          "Channel1_index": 0.76952404,
+          "Channel2_index": 0.77656214,
+          "Channel3_index": 0.83776155,
+          "Channel4_index": 0.81042486
+        },
+        {
+          "month": 6,
+          "n_geo_weeks": 480,
+          "kpi_index": 1.00940888,
+          "Channel0_index": 1.13642712,
+          "Channel1_index": 1.01401785,
+          "Channel2_index": 0.87457305,
+          "Channel3_index": 0.87649148,
+          "Channel4_index": 0.96213524
+        },
+        {
+          "month": 7,
+          "n_geo_weeks": 520,
+          "kpi_index": 1.02692164,
+          "Channel0_index": 0.81637366,
+          "Channel1_index": 0.74108289,
+          "Channel2_index": 0.92890625,
+          "Channel3_index": 0.79789862,
+          "Channel4_index": 0.95958485
+        },
+        {
+          "month": 8,
+          "n_geo_weeks": 560,
+          "kpi_index": 0.98154125,
+          "Channel0_index": 1.21194213,
+          "Channel1_index": 1.0667548,
+          "Channel2_index": 1.21454663,
+          "Channel3_index": 1.2752199,
+          "Channel4_index": 1.20738118
+        },
+        {
+          "month": 9,
+          "n_geo_weeks": 480,
+          "kpi_index": 0.95988345,
+          "Channel0_index": 1.05938259,
+          "Channel1_index": 1.35507162,
+          "Channel2_index": 1.47474679,
+          "Channel3_index": 1.35764775,
+          "Channel4_index": 1.40712176
+        },
+        {
+          "month": 10,
+          "n_geo_weeks": 480,
+          "kpi_index": 0.98899492,
+          "Channel0_index": 1.39473864,
+          "Channel1_index": 1.60452365,
+          "Channel2_index": 1.80059649,
+          "Channel3_index": 1.48365095,
+          "Channel4_index": 1.45483682
+        },
+        {
+          "month": 11,
+          "n_geo_weeks": 360,
+          "kpi_index": 0.97143624,
+          "Channel0_index": 1.49922948,
+          "Channel1_index": 1.35609895,
+          "Channel2_index": 1.41051768,
+          "Channel3_index": 1.65122073,
+          "Channel4_index": 1.47722748
+        },
+        {
+          "month": 12,
+          "n_geo_weeks": 320,
+          "kpi_index": 1.04184234,
+          "Channel0_index": 1.21390258,
+          "Channel1_index": 1.21697885,
+          "Channel2_index": 1.19142206,
+          "Channel3_index": 1.09112161,
+          "Channel4_index": 1.08479065
+        }
+      ]
+    },
+    "lead_correlations": [
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 1,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.0189431,
+        "q25": -0.07186698,
+        "q75": 0.05547539,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 1,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.03457703,
+        "q25": -0.05093472,
+        "q75": 0.10319801,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 1,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.01141487,
+        "q25": -0.13718473,
+        "q75": 0.10265985,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 1,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": -0.02490525,
+        "q25": -0.13118462,
+        "q75": 0.14369427,
+        "positive_geographies": 17,
+        "positive_geography_share": 0.425,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 4,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.01632388,
+        "q25": -0.03726689,
+        "q75": 0.08373973,
+        "positive_geographies": 22,
+        "positive_geography_share": 0.55,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 4,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.04006944,
+        "q25": -0.04787928,
+        "q75": 0.11306455,
+        "positive_geographies": 25,
+        "positive_geography_share": 0.625,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 4,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.07232918,
+        "q25": -0.16391064,
+        "q75": 0.0577415,
+        "positive_geographies": 17,
+        "positive_geography_share": 0.425,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 4,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.01834412,
+        "q25": -0.10349384,
+        "q75": 0.14191957,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 8,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.01185238,
+        "q25": -0.06941585,
+        "q75": 0.04275422,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 8,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.02161953,
+        "q25": -0.12066058,
+        "q75": 0.07925139,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 8,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.04384375,
+        "q25": -0.10849253,
+        "q75": 0.05118536,
+        "positive_geographies": 15,
+        "positive_geography_share": 0.375,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 8,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.0372071,
+        "q25": -0.15567792,
+        "q75": 0.12497516,
+        "positive_geographies": 24,
+        "positive_geography_share": 0.6,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 1,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.02592754,
+        "q25": -0.09194703,
+        "q75": 0.04422217,
+        "positive_geographies": 15,
+        "positive_geography_share": 0.375,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 1,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.02279248,
+        "q25": -0.10016051,
+        "q75": 0.06412948,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 1,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.03362606,
+        "q25": -0.14615526,
+        "q75": 0.09351338,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 1,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": -0.00300647,
+        "q25": -0.16281225,
+        "q75": 0.13761317,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 4,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.01178869,
+        "q25": -0.06087138,
+        "q75": 0.06382847,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 4,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.01768738,
+        "q25": -0.07561979,
+        "q75": 0.03781171,
+        "positive_geographies": 14,
+        "positive_geography_share": 0.35,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 4,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": 0.02753197,
+        "q25": -0.07742582,
+        "q75": 0.08923731,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 4,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.04211527,
+        "q25": -0.11223533,
+        "q75": 0.11437972,
+        "positive_geographies": 22,
+        "positive_geography_share": 0.55,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 8,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.01193241,
+        "q25": -0.03661396,
+        "q75": 0.07870339,
+        "positive_geographies": 24,
+        "positive_geography_share": 0.6,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 8,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.0087004,
+        "q25": -0.06488882,
+        "q75": 0.07473745,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 8,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": 0.02506077,
+        "q25": -0.05750882,
+        "q75": 0.12544981,
+        "positive_geographies": 25,
+        "positive_geography_share": 0.625,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 8,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.0855239,
+        "q25": -0.12060539,
+        "q75": 0.20198728,
+        "positive_geographies": 28,
+        "positive_geography_share": 0.7,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 1,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.01778409,
+        "q25": -0.07066968,
+        "q75": 0.03434629,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 1,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.0121105,
+        "q25": -0.0747772,
+        "q75": 0.0744201,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 1,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.04494328,
+        "q25": -0.11618609,
+        "q75": 0.08429468,
+        "positive_geographies": 16,
+        "positive_geography_share": 0.4,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 1,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.00874603,
+        "q25": -0.20341114,
+        "q75": 0.1007989,
+        "positive_geographies": 21,
+        "positive_geography_share": 0.525,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 4,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.01171859,
+        "q25": -0.05084708,
+        "q75": 0.05677387,
+        "positive_geographies": 22,
+        "positive_geography_share": 0.55,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 4,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.03848275,
+        "q25": -0.12206176,
+        "q75": 0.17989474,
+        "positive_geographies": 21,
+        "positive_geography_share": 0.525,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 4,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.00122541,
+        "q25": -0.08230219,
+        "q75": 0.07046822,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 4,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.03353266,
+        "q25": -0.07791103,
+        "q75": 0.07114574,
+        "positive_geographies": 24,
+        "positive_geography_share": 0.6,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 8,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.00720934,
+        "q25": -0.06478949,
+        "q75": 0.05526708,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 8,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.01631256,
+        "q25": -0.08174179,
+        "q75": 0.05786996,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 8,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.00191359,
+        "q25": -0.09580548,
+        "q75": 0.07373553,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 8,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.03164782,
+        "q25": -0.06639421,
+        "q75": 0.14105476,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 1,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.01468842,
+        "q25": -0.0898324,
+        "q75": 0.0565693,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 1,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.04477899,
+        "q25": -0.061714,
+        "q75": 0.14458475,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 1,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.0061595,
+        "q25": -0.12902703,
+        "q75": 0.09433221,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 1,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": -0.03471802,
+        "q25": -0.11564297,
+        "q75": 0.09263642,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 4,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.00716958,
+        "q25": -0.06682806,
+        "q75": 0.01683637,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 4,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.04352586,
+        "q25": -0.1202146,
+        "q75": 0.06167536,
+        "positive_geographies": 16,
+        "positive_geography_share": 0.4,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 4,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.06463852,
+        "q25": -0.1136636,
+        "q75": 0.05045223,
+        "positive_geographies": 11,
+        "positive_geography_share": 0.275,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 4,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.01572557,
+        "q25": -0.08431483,
+        "q75": 0.10401413,
+        "positive_geographies": 22,
+        "positive_geography_share": 0.55,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 8,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.00220536,
+        "q25": -0.08034617,
+        "q75": 0.06744795,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 8,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.02229649,
+        "q25": -0.0411689,
+        "q75": 0.11400817,
+        "positive_geographies": 24,
+        "positive_geography_share": 0.6,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 8,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.04130858,
+        "q25": -0.12136342,
+        "q75": 0.08467519,
+        "positive_geographies": 16,
+        "positive_geography_share": 0.4,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 8,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": -0.03831551,
+        "q25": -0.15096208,
+        "q75": 0.12682635,
+        "positive_geographies": 17,
+        "positive_geography_share": 0.425,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 1,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.00071778,
+        "q25": -0.07281888,
+        "q75": 0.03619533,
+        "positive_geographies": 20,
+        "positive_geography_share": 0.5,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 1,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.05221698,
+        "q25": -0.03751271,
+        "q75": 0.08636613,
+        "positive_geographies": 24,
+        "positive_geography_share": 0.6,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 1,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.02969821,
+        "q25": -0.11809488,
+        "q75": 0.08833831,
+        "positive_geographies": 16,
+        "positive_geography_share": 0.4,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 1,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": -0.04463416,
+        "q25": -0.11093169,
+        "q75": 0.09076271,
+        "positive_geographies": 15,
+        "positive_geography_share": 0.375,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 4,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": 0.00356085,
+        "q25": -0.07849598,
+        "q75": 0.07633728,
+        "positive_geographies": 22,
+        "positive_geography_share": 0.55,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 4,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": -0.01271701,
+        "q25": -0.08415302,
+        "q75": 0.08674314,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 4,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.03381983,
+        "q25": -0.10079788,
+        "q75": 0.05227817,
+        "positive_geographies": 16,
+        "positive_geography_share": 0.4,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 4,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.07581904,
+        "q25": -0.08247156,
+        "q75": 0.14191825,
+        "positive_geographies": 25,
+        "positive_geography_share": 0.625,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 8,
+        "period": "all_training",
+        "n_geographies": 40,
+        "median_correlation": -0.00836248,
+        "q25": -0.06091249,
+        "q75": 0.06141857,
+        "positive_geographies": 19,
+        "positive_geography_share": 0.475,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 8,
+        "period": "2021",
+        "n_geographies": 40,
+        "median_correlation": 0.00843892,
+        "q25": -0.11840141,
+        "q75": 0.0902664,
+        "positive_geographies": 22,
+        "positive_geography_share": 0.55,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 8,
+        "period": "2022",
+        "n_geographies": 40,
+        "median_correlation": -0.03282055,
+        "q25": -0.12185617,
+        "q75": 0.09942829,
+        "positive_geographies": 18,
+        "positive_geography_share": 0.45,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 8,
+        "period": "2023",
+        "n_geographies": 40,
+        "median_correlation": 0.06311257,
+        "q25": -0.14556496,
+        "q75": 0.17244288,
+        "positive_geographies": 23,
+        "positive_geography_share": 0.575,
+        "notes": "Exploratory unadjusted within-geo Pearson correlation between current log KPI and future log normalized spend; not the specified multivariate regression; no causal inference"
+      }
+    ],
+    "cluster_reference_sensitivity": [
+      {
+        "test": "All 15 lead restrictions",
+        "restrictions": 15,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 35.831286902816295,
+        "original_reference_df": "chi2(15)",
+        "original_p_value": 0.0018695939520699323,
+        "sensitivity_statistic": "F approximation W/15",
+        "sensitivity_statistic_value": 2.388752460187753,
+        "sensitivity_reference_df": "F(15,39)",
+        "sensitivity_p_value": 0.014757118261733275,
+        "multiple_testing_family": "single predeclared omnibus",
+        "sensitivity_bh_q_value": null,
+        "notes": "Finite-cluster reference approximation only; not wild-cluster bootstrap; does not replace original test"
+      },
+      {
+        "test": "Channel0 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 0.9876668540095375,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.8042361791104339,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 0.3292222846698458,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.8042246249514253,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.8940845081793759,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel1 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 3.418102318325546,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.33154034003952737,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 1.1393674394418487,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.34517305114933594,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.5752884185822266,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel2 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 6.728985957500143,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.08105636536900249,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 2.2429953191667145,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.09852325942192164,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.2463081485548041,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel3 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 9.605172193976681,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.022238429344619944,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 3.201724064658894,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.03365659963432054,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.16828299817160272,
+        "notes": "Descriptive finite-cluster sensitivity; remains unflagged after BH; not wild-cluster bootstrap"
+      },
+      {
+        "test": "Channel4 3-horizon joint",
+        "restrictions": 3,
+        "clusters": 40,
+        "original_statistic": "Wald chi-square",
+        "original_statistic_value": 0.6072840494171836,
+        "original_reference_df": "chi2(3)",
+        "original_p_value": 0.8947628508712213,
+        "sensitivity_statistic": "F approximation W/3",
+        "sensitivity_statistic_value": 0.20242801647239453,
+        "sensitivity_reference_df": "F(3,39)",
+        "sensitivity_p_value": 0.8940845081793759,
+        "multiple_testing_family": "five channel tests",
+        "sensitivity_bh_q_value": 0.8940845081793759,
+        "notes": "Descriptive finite-cluster sensitivity; not wild-cluster bootstrap"
+      }
+    ],
+    "original_lead_coefficients": [
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 1,
+        "coefficient": 0.0032948338228680207,
+        "standard_error": 0.005589730737526349,
+        "ci_lower_95": -0.008011463785376913,
+        "ci_upper_95": 0.014601131431112954,
+        "p_value": 0.5589628328001564,
+        "channel_joint_p_value": 0.8042361791104339,
+        "channel_joint_bh_q_value": 0.8947628508712213,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 4,
+        "coefficient": 0.005695715475101733,
+        "standard_error": 0.00611190390481924,
+        "ci_lower_95": -0.006666777057313366,
+        "ci_upper_95": 0.018058208007516834,
+        "p_value": 0.3571189497943789,
+        "channel_joint_p_value": 0.8042361791104339,
+        "channel_joint_bh_q_value": 0.8947628508712213,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel0",
+        "horizon_weeks": 8,
+        "coefficient": 0.00016065848208401956,
+        "standard_error": 0.005403883576691766,
+        "ci_lower_95": -0.010769727761426191,
+        "ci_upper_95": 0.01109104472559423,
+        "p_value": 0.9764338580588859,
+        "channel_joint_p_value": 0.8042361791104339,
+        "channel_joint_bh_q_value": 0.8947628508712213,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 1,
+        "coefficient": -0.0032701230177976694,
+        "standard_error": 0.0050213910877158026,
+        "ci_lower_95": -0.013426845176873937,
+        "ci_upper_95": 0.006886599141278598,
+        "p_value": 0.5187117098048251,
+        "channel_joint_p_value": 0.33154034003952737,
+        "channel_joint_bh_q_value": 0.5525672333992123,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 4,
+        "coefficient": 0.005824269020209022,
+        "standard_error": 0.004719816751666673,
+        "ci_lower_95": -0.003722461467624557,
+        "ci_upper_95": 0.0153709995080426,
+        "p_value": 0.2245864697769349,
+        "channel_joint_p_value": 0.33154034003952737,
+        "channel_joint_bh_q_value": 0.5525672333992123,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel1",
+        "horizon_weeks": 8,
+        "coefficient": 0.005096836119214574,
+        "standard_error": 0.004386349945935291,
+        "ci_lower_95": -0.003775394088532476,
+        "ci_upper_95": 0.013969066326961625,
+        "p_value": 0.25230685971503,
+        "channel_joint_p_value": 0.33154034003952737,
+        "channel_joint_bh_q_value": 0.5525672333992123,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 1,
+        "coefficient": -0.011938148278626924,
+        "standard_error": 0.006856337058230493,
+        "ci_lower_95": -0.0258063989910213,
+        "ci_upper_95": 0.0019301024337674503,
+        "p_value": 0.08953564423908908,
+        "channel_joint_p_value": 0.08105636536900249,
+        "channel_joint_bh_q_value": 0.20264091342250623,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 4,
+        "coefficient": 0.003924613737646427,
+        "standard_error": 0.0049666028286884335,
+        "ci_lower_95": -0.0061212887073705605,
+        "ci_upper_95": 0.013970516182663414,
+        "p_value": 0.43418919863669436,
+        "channel_joint_p_value": 0.08105636536900249,
+        "channel_joint_bh_q_value": 0.20264091342250623,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel2",
+        "horizon_weeks": 8,
+        "coefficient": -0.00601378409753759,
+        "standard_error": 0.0056555644640653106,
+        "ci_lower_95": -0.017453242986685064,
+        "ci_upper_95": 0.005425674791609884,
+        "p_value": 0.2941680356067069,
+        "channel_joint_p_value": 0.08105636536900249,
+        "channel_joint_bh_q_value": 0.20264091342250623,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 1,
+        "coefficient": 0.006348808189374298,
+        "standard_error": 0.0078041642057322756,
+        "ci_lower_95": -0.009436603888036275,
+        "ci_upper_95": 0.02213422026678487,
+        "p_value": 0.42086170444868504,
+        "channel_joint_p_value": 0.022238429344619944,
+        "channel_joint_bh_q_value": 0.11119214672309972,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 4,
+        "coefficient": -0.017907105191860145,
+        "standard_error": 0.00622867600133353,
+        "ci_lower_95": -0.030505791583608357,
+        "ci_upper_95": -0.005308418800111934,
+        "p_value": 0.006513544350986891,
+        "channel_joint_p_value": 0.022238429344619944,
+        "channel_joint_bh_q_value": 0.11119214672309972,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel3",
+        "horizon_weeks": 8,
+        "coefficient": 0.001347270562959104,
+        "standard_error": 0.0077211890184663255,
+        "ci_lower_95": -0.014270308356580283,
+        "ci_upper_95": 0.01696484948249849,
+        "p_value": 0.8623830362140978,
+        "channel_joint_p_value": 0.022238429344619944,
+        "channel_joint_bh_q_value": 0.11119214672309972,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 1,
+        "coefficient": -0.002984300557462854,
+        "standard_error": 0.005753553809589179,
+        "ci_lower_95": -0.014621961606061802,
+        "ci_upper_95": 0.008653360491136094,
+        "p_value": 0.6069089666486878,
+        "channel_joint_p_value": 0.8947628508712213,
+        "channel_joint_bh_q_value": 0.8947628508712213,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 4,
+        "coefficient": 0.002717063627688223,
+        "standard_error": 0.004936918779700222,
+        "ci_lower_95": -0.007268797160970382,
+        "ci_upper_95": 0.012702924416346828,
+        "p_value": 0.5852138239322592,
+        "channel_joint_p_value": 0.8947628508712213,
+        "channel_joint_bh_q_value": 0.8947628508712213,
+        "n_observations": 5400,
+        "n_geographies": 40
+      },
+      {
+        "channel": "Channel4",
+        "horizon_weeks": 8,
+        "coefficient": -0.001448723192359308,
+        "standard_error": 0.005224498586453655,
+        "ci_lower_95": -0.012016269044924009,
+        "ci_upper_95": 0.009118822660205392,
+        "p_value": 0.7830187829866955,
+        "channel_joint_p_value": 0.8947628508712213,
+        "channel_joint_bh_q_value": 0.8947628508712213,
+        "n_observations": 5400,
+        "n_geographies": 40
+      }
+    ],
+    "caution": "Descriptive within-geo correlations are unadjusted and are not substitutes for the multivariate lead model. F reference calculations are finite-cluster approximations only; no wild-cluster bootstrap was run."
+  },
+  "mechanism_assessment": {
+    "reverse_targeting": {
+      "evidence_supporting": [
+        "Original lead omnibus is significant after supplied controls and fixed effects.",
+        "Some estimated future-spend coefficients are nonzero; Channel3 four-week lead is negative and unadjusted p=0.00651."
+      ],
+      "evidence_against_or_weakening": [
+        "No channel-level three-horizon test survives BH correction.",
+        "Unadjusted within-geo correlations are weak and mixed in sign across channels and horizons."
+      ],
+      "unavailable": [
+        "No budget-allocation policy, forecast snapshots, campaign manager logs, bid/auction response logs, or decision timestamps."
+      ],
+      "distinguishable_in_simulated_panel": false
+    },
+    "demand_anticipation": {
+      "evidence_supporting": [
+        "Monthly spend profiles vary substantially (approximately 0.67 to 1.80 of the overall geometric mean by channel/month)."
+      ],
+      "evidence_against_or_weakening": [
+        "Common calendar-week fixed effects are already in the lead model, so common week-level seasonal variation is absorbed.",
+        "KPI monthly index varies only about 0.96 to 1.04 of its training mean; raw lead correlations are not consistently positive."
+      ],
+      "unavailable": [
+        "No demand forecast vintages, future event calendar, campaign flight schedules, expected demand or budget planning metadata."
+      ],
+      "distinguishable_in_simulated_panel": false
+    },
+    "omitted_temporal_confounding": {
+      "evidence_supporting": [
+        "Nuisance set has only competitor-sales, sentiment and Promo in addition to geo/week FE.",
+        "Time-varying geo-specific macro, prices, distribution, local events and demand signals are not supplied."
+      ],
+      "evidence_against_or_weakening": [
+        "Geography and calendar-week fixed effects address time-invariant geo factors and common weekly shocks; they do not remove local time-varying confounders."
+      ],
+      "unavailable": [
+        "A complete causal graph and broader confounder panel."
+      ],
+      "distinguishable_in_simulated_panel": false
+    },
+    "cross_channel_allocation": {
+      "evidence_supporting": [
+        "All-channel omnibus is jointly significant while individual adjusted tests are not.",
+        "Two-way demeaned channel spend correlations range from 0.133 to 0.347."
+      ],
+      "evidence_against_or_weakening": [
+        "Correlations are moderate rather than near-perfect; no individual test survives multiplicity adjustment."
+      ],
+      "unavailable": [
+        "Shared budget constraints, campaign-level flighting, channel substitution and allocation-rule metadata."
+      ],
+      "distinguishable_in_simulated_panel": false
+    },
+    "measurement_and_timing": {
+      "evidence_supporting": [
+        "Weekly aggregation cannot resolve within-week event order or campaign-day timing; lead dates are weekly."
+      ],
+      "evidence_against_or_weakening": [
+        "Panel dates are consecutive weekly observations; lead construction verifies exact 1/4/8-week target dates; population is fixed within geography."
+      ],
+      "unavailable": [
+        "Campaign flight dates, impression delivery timestamps, KPI reporting-delay logs, date-convention documentation beyond weekly panel dates."
+      ],
+      "distinguishable_in_simulated_panel": false
+    }
+  },
+  "interpretation": {
+    "supports": "Future media leads are jointly conditionally associated with current KPI under the stated training-only regression. Original placebo statistic is not unusually large relative to the specified random circular shifts.",
+    "does_not_support": "Proof of reverse causality, proof of no confounding, conditional exchangeability, causal validity, causal invalidity or real campaign effectiveness.",
+    "verdict_rationale": "Retain the predeclared warning; the evidence narrows the interpretation and improves documentation but does not identify the cause or remove the association."
+  },
+  "recommendations": [
+    "Keep the original lead warning and original chi-square p-value visible and immutable.",
+    "Do not select specifications or tune against the final 13-week holdout.",
+    "For an inferential follow-up, pre-register a wild-cluster-bootstrap joint Wald test that respects geography clustering and the 15-restriction family; retain the original result alongside it.",
+    "Acquire campaign allocation rules, forecast vintages, flight calendars, spend decision timestamps, local demand and market covariates before attempting to distinguish reverse targeting from anticipation and omitted confounding.",
+    "Use geo randomized experiments or credible quasi-experimental budget variation and calibrate only with actual experiment results.",
+    "Keep NO_EXPERIMENTS_AVAILABLE and NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS."
+  ],
+  "research_register": [
+    {
+      "citation": "Lipsitch, M., Tchetgen Tchetgen, E., & Cohen, T. (2010). Negative controls: a tool for detecting confounding and bias in observational studies. Epidemiology, 21(3), 383–388.",
+      "doi": "10.1097/EDE.0b013e3181d61eeb",
+      "url": "https://doi.org/10.1097/EDE.0b013e3181d61eeb",
+      "principle": "A valid negative control needs explicit no-effect/no-path assumptions and shared confounding structure; a null placebo is not a generic confounding clearance."
+    },
+    {
+      "citation": "Cameron, A. C., & Miller, D. L. (2015). A practitioner's guide to cluster-robust inference. Journal of Human Resources, 50(2), 317–372.",
+      "doi": "10.3368/jhr.50.2.317",
+      "url": "https://doi.org/10.3368/jhr.50.2.317",
+      "principle": "Cluster inference, finite cluster counts, fixed effects, and reference-distribution concerns."
+    },
+    {
+      "citation": "Cameron, A. C., Gelbach, J. B., & Miller, D. L. (2008). Bootstrap-based improvements for inference with clustered errors. Review of Economics and Statistics, 90(3), 414–427.",
+      "doi": "10.1162/rest.90.3.414",
+      "url": "https://doi.org/10.1162/rest.90.3.414",
+      "principle": "Cluster bootstrap-t procedures can improve inference when conventional cluster asymptotics are unreliable with relatively few clusters."
+    },
+    {
+      "citation": "Bertrand, M., Duflo, E., & Mullainathan, S. (2004). How much should we trust differences-in-differences estimates? Quarterly Journal of Economics, 119(1), 249–275.",
+      "doi": "10.1162/003355304772839588",
+      "url": "https://doi.org/10.1162/003355304772839588",
+      "principle": "Serial correlation can materially distort inference in persistent panel/time-series settings; time-series dependence should be considered in design."
+    },
+    {
+      "citation": "Wooldridge, J. M. (2010). Econometric Analysis of Cross Section and Panel Data (2nd ed.). MIT Press.",
+      "url": "https://mitpress.mit.edu/9780262232586/econometric-analysis-of-cross-section-and-panel-data/",
+      "principle": "Panel endogeneity, dynamics, conditional assumptions and within/between variation."
+    },
+    {
+      "citation": "Google Meridian. About MMM as a causal inference methodology.",
+      "url": "https://developers.google.com/meridian/docs/causal-inference/about-mmm-causal-inference-methodology",
+      "principle": "Conditional exchangeability and the control set are untestable from observational data alone; fit is not causal validation."
+    },
+    {
+      "citation": "Google Meridian. Causal graph.",
+      "url": "https://developers.google.com/meridian/docs/causal-inference/causal-graph",
+      "principle": "Control selection should satisfy the backdoor criterion; do not condition on mediators and do account for confounders."
+    }
+  ],
+  "files": {
+    "report": "reports/CAUSAL_FALSIFICATION_REVIEW.md",
+    "machine_readable": "reports/falsification_review.json",
+    "supporting_csvs": [
+      "reports/falsification_lead_exploration.csv",
+      "reports/falsification_panel_descriptives.csv",
+      "reports/cluster_reference_sensitivity.csv"
+    ]
+  }
+}

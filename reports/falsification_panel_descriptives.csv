@@ -1,0 +1,113 @@
+section,metric,channel,period,value,q25,q75,n_geographies,n_geo_weeks,notes
+temporal_persistence,within_geo_spend_autocorrelation_lag_1w,Channel0,all_training,0.02953408,-0.03388971,0.07145882,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_4w,Channel0,all_training,0.03915586,-0.05283709,0.08117544,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_8w,Channel0,all_training,0.01380521,-0.02976841,0.07651229,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+spend_variation,within_geography_variance_share,Channel0,all_training,0.99292851,,,40,5720,"Within-geo variance averaged equally across geographies divided by total variance of log(1+spend per 1,000 residents); balanced panel"
+spend_variation,between_geography_variance_share,Channel0,all_training,0.00707149,,,40,5720,Variance of geography means divided by total variance
+spend_variation,zero_spend_share,Channel0,all_training,0.12185315,,,40,5720,Share of geo-weeks with exactly zero spend
+temporal_persistence,within_geo_spend_autocorrelation_lag_1w,Channel1,all_training,0.00759728,-0.03903222,0.05320776,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_4w,Channel1,all_training,0.03513375,-0.02831888,0.07364337,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_8w,Channel1,all_training,-0.00862658,-0.08872244,0.01949215,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+spend_variation,within_geography_variance_share,Channel1,all_training,0.99304266,,,40,5720,"Within-geo variance averaged equally across geographies divided by total variance of log(1+spend per 1,000 residents); balanced panel"
+spend_variation,between_geography_variance_share,Channel1,all_training,0.00695734,,,40,5720,Variance of geography means divided by total variance
+spend_variation,zero_spend_share,Channel1,all_training,0.28566434,,,40,5720,Share of geo-weeks with exactly zero spend
+temporal_persistence,within_geo_spend_autocorrelation_lag_1w,Channel2,all_training,0.04829126,-0.04846565,0.11235583,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_4w,Channel2,all_training,0.05526897,0.01501014,0.11011219,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_8w,Channel2,all_training,0.00241454,-0.04587389,0.06886836,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+spend_variation,within_geography_variance_share,Channel2,all_training,0.99471802,,,40,5720,"Within-geo variance averaged equally across geographies divided by total variance of log(1+spend per 1,000 residents); balanced panel"
+spend_variation,between_geography_variance_share,Channel2,all_training,0.00528198,,,40,5720,Variance of geography means divided by total variance
+spend_variation,zero_spend_share,Channel2,all_training,0.65332168,,,40,5720,Share of geo-weeks with exactly zero spend
+temporal_persistence,within_geo_spend_autocorrelation_lag_1w,Channel3,all_training,0.08912066,0.03015723,0.11986937,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_4w,Channel3,all_training,0.0677194,0.00966126,0.14342172,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_8w,Channel3,all_training,0.03999397,-0.03429543,0.0882814,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+spend_variation,within_geography_variance_share,Channel3,all_training,0.99200004,,,40,5720,"Within-geo variance averaged equally across geographies divided by total variance of log(1+spend per 1,000 residents); balanced panel"
+spend_variation,between_geography_variance_share,Channel3,all_training,0.00799996,,,40,5720,Variance of geography means divided by total variance
+spend_variation,zero_spend_share,Channel3,all_training,0.02884615,,,40,5720,Share of geo-weeks with exactly zero spend
+temporal_persistence,within_geo_spend_autocorrelation_lag_1w,Channel4,all_training,0.04027808,0.01045821,0.10194657,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_4w,Channel4,all_training,0.0629385,-0.01311616,0.1035041,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+temporal_persistence,within_geo_spend_autocorrelation_lag_8w,Channel4,all_training,0.04062983,-0.00475335,0.09368367,40,5720,"Median and IQR of geography-specific Pearson autocorrelations; descriptive, no inferential p-values"
+spend_variation,within_geography_variance_share,Channel4,all_training,0.99497247,,,40,5720,"Within-geo variance averaged equally across geographies divided by total variance of log(1+spend per 1,000 residents); balanced panel"
+spend_variation,between_geography_variance_share,Channel4,all_training,0.00502753,,,40,5720,Variance of geography means divided by total variance
+spend_variation,zero_spend_share,Channel4,all_training,0.13461538,,,40,5720,Share of geo-weeks with exactly zero spend
+cross_channel,two_way_demeaned_spend_correlation,Channel0__Channel1,all_training,0.16832069,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel0__Channel2,all_training,0.19157307,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel0__Channel3,all_training,0.23687065,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel0__Channel4,all_training,0.13276618,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel1__Channel2,all_training,0.23071563,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel1__Channel3,all_training,0.24873113,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel1__Channel4,all_training,0.17594132,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel2__Channel3,all_training,0.30846276,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel2__Channel4,all_training,0.29697941,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+cross_channel,two_way_demeaned_spend_correlation,Channel3__Channel4,all_training,0.34699699,,,40,5720,Pearson correlation of log normalized spend after removing geography and calendar-week means
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_01,0.96669292,,,40,440,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_01,0.88851278,,,40,440,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_01,0.90128725,,,40,440,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_01,0.90333342,,,40,440,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_01,0.96878646,,,40,440,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_01,1.03926772,,,40,440,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_02,1.00030044,,,40,480,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_02,1.14496165,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_02,1.13805796,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_02,0.83890527,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_02,0.92477473,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_02,0.78348076,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_03,0.99814505,,,40,520,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_03,0.79069933,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_03,0.67487445,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_03,0.70280556,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_03,0.66521101,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_03,0.73605243,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_04,1.0269384,,,40,480,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_04,0.72469776,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_04,0.83416014,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_04,0.67221404,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_04,0.76217254,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_04,0.67270148,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_05,1.02937506,,,40,600,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_05,0.7224973,,,40,600,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_05,0.76952404,,,40,600,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_05,0.77656214,,,40,600,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_05,0.83776155,,,40,600,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_05,0.81042486,,,40,600,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_06,1.00940888,,,40,480,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_06,1.13642712,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_06,1.01401785,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_06,0.87457305,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_06,0.87649148,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_06,0.96213524,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_07,1.02692164,,,40,520,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_07,0.81637366,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_07,0.74108289,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_07,0.92890625,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_07,0.79789862,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_07,0.95958485,,,40,520,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_08,0.98154125,,,40,560,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_08,1.21194213,,,40,560,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_08,1.0667548,,,40,560,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_08,1.21454663,,,40,560,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_08,1.2752199,,,40,560,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_08,1.20738118,,,40,560,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_09,0.95988345,,,40,480,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_09,1.05938259,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_09,1.35507162,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_09,1.47474679,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_09,1.35764775,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_09,1.40712176,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_10,0.98899492,,,40,480,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_10,1.39473864,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_10,1.60452365,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_10,1.80059649,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_10,1.48365095,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_10,1.45483682,,,40,480,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_11,0.97143624,,,40,360,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_11,1.49922948,,,40,360,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_11,1.35609895,,,40,360,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_11,1.41051768,,,40,360,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_11,1.65122073,,,40,360,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_11,1.47722748,,,40,360,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,kpi_geometric_index_vs_training_mean,KPI,month_12,1.04184234,,,40,320,"exp(month mean log conversions per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel0,month_12,1.21390258,,,40,320,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel1,month_12,1.21697885,,,40,320,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel2,month_12,1.19142206,,,40,320,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel3,month_12,1.09112161,,,40,320,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"
+calendar_pattern,spend_geometric_index_vs_training_mean,Channel4,month_12,1.08479065,,,40,320,"exp(month mean log spend per 1,000 minus overall training mean); descriptive"

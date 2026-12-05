@@ -37,3 +37,20 @@ No geo-lift, conversion-lift or randomized experiment data accompanies the selec
 - Controls are limited and do not constitute a complete confounder set.
 - A 40-geo weekly panel cannot demonstrate deployment, governance or measurement quality in a real US portfolio.
 - The model does not prove incremental effects, budget lift or business outcomes for any real advertiser.
+
+
+## Independent falsification review findings (5 December 2026)
+
+The training-only lead regression remains a warning, not a causal diagnosis: `Wald chi-square(15)=35.8313, p=0.00186959`; no channel passes the five-test BH adjustment. The circular-shift placebo remains `p=0.6087824` (500 replications). A conventional finite-cluster F-reference approximation gives omnibus `p=0.01476`, still below 0.05; this is not a wild-cluster bootstrap.
+
+| Candidate mechanism | Panel evidence | What remains unknown | Assessment |
+|---|---|---|---|
+| Reverse targeting | Joint future-media lead association is significant | No spend decision timestamps, policy, demand-nowcast or allocation logs | Compatible, not established |
+| Demand anticipation | Monthly spend patterns are strong and channel-specific | No budget forecasts, demand vintages, campaign calendars or planned-event metadata | Compatible, not established |
+| Omitted temporal confounding | Only competitor sales, sentiment and promotion supplement geo/week FE | No local prices, availability, distribution, geo-time macro/demand or complete causal graph | Cannot be excluded |
+| Cross-channel allocation | Two-way-demeaned spend correlations range 0.133–0.347; omnibus is significant | No cross-channel budget constraint, substitution or campaign coordination records | Possible contributor, not established |
+| Measurement/timing | Weekly aggregation cannot determine order within a week | No delivery timestamps, campaign flights, reporting-delay metadata | Cannot be resolved |
+
+The monthly spend profiles are descriptive: common calendar-week shocks are already absorbed by the lead model's calendar-week fixed effects. Geography-specific schedules or local seasonal demand could remain. Raw within-geography current-KPI/future-spend correlations are near zero and mixed in sign; they are not the multivariate adjusted test.
+
+The source panel is simulated. These diagnostics cannot show which mechanism generated the association, prove conditional exchangeability, or establish real advertising effectiveness. For interpretation, see [the full review](../reports/CAUSAL_FALSIFICATION_REVIEW.md). Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
