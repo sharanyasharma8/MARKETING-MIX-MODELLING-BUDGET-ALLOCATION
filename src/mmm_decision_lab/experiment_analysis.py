@@ -755,7 +755,9 @@ def analyze_randomized_experiment(
             "geo": geo,
             "assignment": str(group["assignment"].iloc[0]),
             "treatment": int(group["assignment"].iloc[0] == "treatment"),
-            "population": float(group["population"].mean()),
+            "population": float(pre["population"].mean()),
+            "baseline_population": float(pre["population"].mean()),
+            "post_population": float(post["population"].mean()),
             "pre_kpi_per_1000": float(pre["kpi_per_1000"].mean()),
             "post_kpi_per_1000": float(post["kpi_per_1000"].mean()),
             "did_kpi_per_1000": float(
@@ -825,14 +827,19 @@ def analyze_randomized_experiment(
         }
 
     control_mean = float(np.mean(post_values[treatment == 0]))
-    treatment_population = float(geo_frame.loc[treatment == 1, "population"].sum())
+    treatment_population = float(geo_frame.loc[treatment == 1, "post_population"].sum())
 
     def add_scale(result: dict[str, Any]) -> dict[str, Any]:
         estimate = result.get("estimate")
-        result["incremental_kpi_total"] = (
+        result["incremental_kpi_total_homogeneous_effect_approximation"] = (
             float(estimate * treatment_population / 1000.0)
             if estimate is not None and np.isfinite(estimate)
             else None
+        )
+        result["incremental_kpi_total_assumption"] = (
+            "Scenario only: applies the unweighted mean geo-level effect uniformly to the "
+            "sum of mean post-period treatment population. It is not a population-weighted "
+            "causal total when treatment effects differ across geographies."
         )
         result["incremental_percent_lift"] = (
             float(estimate / control_mean * 100.0)
@@ -840,6 +847,9 @@ def analyze_randomized_experiment(
             else None
         )
         result["treatment_population"] = treatment_population
+        result["treatment_population_basis"] = (
+            "Sum of mean post-period population across assigned treatment geographies"
+        )
         result["kpi_unit"] = "KPI per 1,000 residents"
         result["inference_unit"] = "geography"
         result["standard_error_method"] = "HC2 on one aggregated record per geography"
@@ -1049,6 +1059,10 @@ def analyze_randomized_experiment(
         warnings.append("Concurrent interventions are recorded in some post-period observations.")
     if migration_share is not None and migration_share > 0:
         warnings.append("Geography migration or market-composition changes are recorded in some post-period observations.")
+    warnings.append(
+        "Aggregate incremental KPI is reported only as a homogeneous-effect scenario: "
+        "the primary effect is an unweighted mean across geographies, not a population-weighted total."
+    )
     if neighbor_control_share is not None and neighbor_control_share > 0:
         warnings.append("Control geographies have measured neighbouring treatment exposure; assess cross-geo spillovers.")
     if pretrend.get("p_value") is not None and pretrend["p_value"] < 0.05:
@@ -1256,6 +1270,7 @@ def register_experiment_evidence(
     manifest_source: Mapping[str, Any] | str | Path,
     registry_path: str | Path,
     *,
+    observations_source: pd.DataFrame | str | Path | None = None,
     reviewed_by: str | None = None,
     review_reference: str | None = None,
     reviewed_at: str | None = None,
@@ -1269,10 +1284,15 @@ def register_experiment_evidence(
     expected_manifest_hash = hashlib.sha256(
         json.dumps(_json_safe(manifest), sort_keys=True).encode("utf-8")
     ).hexdigest()
+    source = manifest.get("source")
+    if not isinstance(source, Mapping):
+        raise ValueError("The experiment manifest must contain a provenance object")
     provenance = analysis_result.get("provenance", {})
+    if not isinstance(provenance, Mapping):
+        raise ValueError("Analysis provenance is missing or malformed")
     if provenance.get("manifest_sha256") != expected_manifest_hash:
         raise ValueError("Analysis provenance does not match the supplied experiment manifest")
-    if provenance.get("source_sha256") != str(manifest["source"].get("sha256", "")):
+    if provenance.get("source_sha256") != str(source.get("sha256", "")):
         raise ValueError("Analysis source checksum does not match the supplied experiment manifest")
     if provenance.get("source_verified_from_file") is not True:
         raise ValueError("The original experiment observation file must be checksum-verified before registration")
@@ -1280,6 +1300,50 @@ def register_experiment_evidence(
         raise ValueError("Only provenance records marked observed_experiment can be registered")
     if analysis_result.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
         raise ValueError("Only completed analysis of genuine observations can be registered")
+    if analysis_result.get("synthetic") is not False:
+        raise ValueError("Only analyses explicitly marked synthetic=false can be registered")
+    if analysis_result.get("evidence_eligible") is not False or analysis_result.get(
+        "review_status"
+    ) != "NOT_REVIEWED" or "independent_review" in analysis_result:
+        raise ValueError("Only an untouched, not-yet-reviewed analysis can be registered")
+    if not isinstance(observations_source, (str, Path)) or not Path(observations_source).is_file():
+        raise ValueError(
+            "Registration requires the original observation CSV so the analysis can be recomputed."
+        )
+    n_permutations = analysis_result.get("n_permutations")
+    inference_seed = analysis_result.get("random_seed_for_randomization_inference")
+    if (
+        isinstance(n_permutations, bool)
+        or not isinstance(n_permutations, int)
+        or n_permutations < 99
+        or isinstance(inference_seed, bool)
+        or not isinstance(inference_seed, int)
+    ):
+        raise ValueError("Analysis is missing valid randomization-inference settings")
+    recomputed = analyze_randomized_experiment(
+        manifest,
+        observations_source,
+        n_permutations=n_permutations,
+        seed=inference_seed,
+    )
+    if recomputed.get("status") != "EXPERIMENT_ANALYSIS_COMPLETE":
+        raise ValueError("The original observation file no longer produces a complete genuine analysis")
+    submitted_payload = {
+        key: value for key, value in analysis_result.items() if not key.startswith("_")
+    }
+    recomputed_payload = {
+        key: value for key, value in recomputed.items() if not key.startswith("_")
+    }
+    submitted_hash = hashlib.sha256(
+        json.dumps(_json_safe(submitted_payload), sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    recomputed_hash = hashlib.sha256(
+        json.dumps(_json_safe(recomputed_payload), sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    if submitted_hash != recomputed_hash:
+        raise ValueError(
+            "Submitted analysis does not match a fresh recomputation from the checksum-verified observation CSV."
+        )
     if not all(
         isinstance(value, str) and value.strip()
         for value in (reviewed_by, review_reference, reviewed_at)

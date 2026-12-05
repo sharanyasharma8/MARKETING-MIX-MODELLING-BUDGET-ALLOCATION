@@ -120,6 +120,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     register.add_argument("--manifest", type=Path, required=True)
     register.add_argument("--analysis", type=Path, required=True)
+    register.add_argument(
+        "--observations",
+        type=Path,
+        help="Original checksum-verified geo-week observation CSV used to create the analysis.",
+    )
     register.add_argument("--registry", type=Path, default=Path("evidence/experiment_registry.json"))
     register.add_argument("--reviewed-by", required=True)
     register.add_argument("--review-reference", required=True)
@@ -238,6 +243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             analysis_result,
             args.manifest,
             args.registry,
+            observations_source=args.observations,
             reviewed_by=args.reviewed_by,
             review_reference=args.review_reference,
             reviewed_at=args.reviewed_at,

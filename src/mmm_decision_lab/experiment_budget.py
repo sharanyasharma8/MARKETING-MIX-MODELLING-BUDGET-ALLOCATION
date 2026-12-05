@@ -27,6 +27,7 @@ def _channel_comparisons(evidence_rows: list[dict[str, Any]]) -> list[dict[str, 
     """Build descriptive channel comparisons only for aligned experiment estimands."""
     alignment_fields = (
         "estimand",
+        "primary_estimator",
         "kpi_definition",
         "kpi_unit",
         "population_definition",
@@ -179,6 +180,33 @@ def summarize_experiment_budget_evidence(
             "review_status"
         ) != "INDEPENDENTLY_REVIEWED":
             exclusion_reason = "ANALYSIS_NOT_INDEPENDENTLY_REVIEWED"
+        metadata = analysis.get("experiment_metadata", {}) if analysis else {}
+        provenance = analysis.get("provenance", {}) if analysis else {}
+        if exclusion_reason is None and analysis.get("experiment_id") != experiment_id:
+            exclusion_reason = "ANALYSIS_EXPERIMENT_ID_MISMATCH"
+        elif exclusion_reason is None and (
+            not isinstance(metadata, Mapping)
+            or record.get("version") != metadata.get("version")
+        ):
+            exclusion_reason = "REGISTRY_VERSION_MISMATCH"
+        elif exclusion_reason is None and (
+            not isinstance(analysis.get("independent_review"), Mapping)
+            or analysis.get("independent_review") != record.get("review")
+        ):
+            exclusion_reason = "REGISTRY_REVIEW_MISMATCH"
+        elif exclusion_reason is None and not isinstance(provenance, Mapping):
+            exclusion_reason = "ANALYSIS_PROVENANCE_MISSING"
+        elif exclusion_reason is None and (
+            provenance.get("source_verified_from_file") is not True
+            or provenance.get("source_kind") != "observed_experiment"
+        ):
+            exclusion_reason = "OBSERVED_SOURCE_NOT_VERIFIED"
+        elif exclusion_reason is None and (
+            not isinstance(record.get("source"), Mapping)
+            or record["source"].get("kind") != provenance.get("source_kind")
+            or record["source"].get("sha256") != provenance.get("source_sha256")
+        ):
+            exclusion_reason = "REGISTRY_SOURCE_MISMATCH"
         if exclusion_reason is not None:
             registry_exclusions.append(
                 {"experiment_id": experiment_id or None, "reason": exclusion_reason}

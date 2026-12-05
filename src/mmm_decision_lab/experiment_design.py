@@ -632,7 +632,8 @@ def _analytical_power(
     if n_control < 2 or n_treat < 2 or sd <= 0:
         return 0.0
     se = sd * np.sqrt(1.0 / n_treat + 1.0 / n_control)
-    df = n_geo - 4
+    # A two-sample test estimates two group means; no ANCOVA covariates are fitted here.
+    df = n_geo - 2
     if df <= 0:
         return 0.0
     critical = float(t.ppf(1.0 - alpha / 2.0, df))

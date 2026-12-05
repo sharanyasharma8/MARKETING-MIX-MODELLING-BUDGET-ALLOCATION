@@ -145,7 +145,46 @@ def compare_experiment_with_mmm_posterior(
         return _not_comparable(
             ["The independent review record is missing reviewer identity, reference or date."]
         )
+    if experiment_result.get("experiment_id") != experiment_manifest.get("experiment_id"):
+        return _not_comparable(["The analysed experiment ID does not match the supplied manifest."])
+    if experiment_result.get("primary_estimand") != experiment_manifest.get("estimand"):
+        return _not_comparable(["The analysed primary estimand does not match the supplied manifest."])
+    if experiment_result.get("primary_estimator") != experiment_manifest.get("primary_estimator"):
+        return _not_comparable(["The analysed primary estimator does not match the supplied manifest."])
+    analysis_metadata = experiment_result.get("experiment_metadata")
+    if not isinstance(analysis_metadata, Mapping):
+        return _not_comparable(["The experiment analysis metadata are missing or malformed."])
+    metadata_mismatches = []
+    for field in ALIGNMENT_FIELDS:
+        if field == "estimand":
+            continue
+        analysis_value = analysis_metadata.get(field)
+        manifest_value = experiment_manifest.get(field)
+        if field == "geographies":
+            analysis_value = sorted(str(value) for value in (analysis_value or []))
+            manifest_value = sorted(str(value) for value in (manifest_value or []))
+        if analysis_value != manifest_value:
+            metadata_mismatches.append(field)
+    if metadata_mismatches:
+        return _not_comparable(
+            [f"Analysis metadata do not match the manifest for: {metadata_mismatches}."]
+        )
+    estimators = experiment_result.get("estimators")
+    primary_name = experiment_result.get("primary_estimator")
+    primary_effect = experiment_result.get("primary_effect")
+    if (
+        not isinstance(estimators, Mapping)
+        or not isinstance(primary_effect, Mapping)
+        or not isinstance(estimators.get(primary_name), Mapping)
+        or dict(primary_effect) != dict(estimators[primary_name])
+    ):
+        return _not_comparable(
+            ["The reported primary effect does not match the selected estimator output."]
+        )
+
     provenance = experiment_result.get("provenance", {})
+    if not isinstance(provenance, Mapping):
+        return _not_comparable(["The analysis provenance is missing or malformed."])
     manifest_hash = hashlib.sha256(
         json.dumps(
             _canonical_json_value(experiment_manifest),
@@ -199,6 +238,10 @@ def compare_experiment_with_mmm_posterior(
         registry_record is None
         or registry_record.get("status") != "INDEPENDENTLY_REVIEWED"
         or registry_record.get("synthetic") is not False
+        or registry_record.get("version") != experiment_manifest.get("version")
+        or registry_record.get("source") != experiment_manifest.get("source")
+        or registry_record.get("pre_analysis_plan_reference")
+        != experiment_manifest.get("pre_analysis_plan_reference")
         or registry_record.get("analysis_file_hash") != analysis_hash
         or registry_record.get("review") != review
     ):

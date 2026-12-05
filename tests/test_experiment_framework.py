@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from mmm_decision_lab.experiment_calibration import (
     compare_experiment_with_mmm_posterior,
 )
 from mmm_decision_lab.experiment_design import (
+    _analytical_power,
     plan_geo_experiment,
     simulate_geo_power,
     write_power_outputs,
@@ -204,6 +206,121 @@ def test_budget_channel_comparisons_require_exact_estimand_alignment() -> None:
     assert comparisons[0]["intervals_overlap_descriptively"] is True
     assert comparisons[0]["significance_test_performed"] is False
 
+
+
+def test_two_sample_power_approximation_uses_n_minus_two_degrees_of_freedom() -> None:
+    from scipy.stats import nct, t
+
+    effect = 4.0
+    standard_deviation = 12.0
+    geography_count = 20
+    treatment_count = 10
+    control_count = 10
+    standard_error = standard_deviation * np.sqrt(
+        1.0 / treatment_count + 1.0 / control_count
+    )
+    degrees_freedom = geography_count - 2
+    critical = t.ppf(0.975, degrees_freedom)
+    noncentrality = effect / standard_error
+    expected = nct.sf(critical, degrees_freedom, noncentrality) + nct.cdf(
+        -critical, degrees_freedom, noncentrality
+    )
+
+    assert _analytical_power(effect, standard_deviation, geography_count, 0.5, 0.05) == pytest.approx(expected)
+
+
+def test_ancova_baseline_population_uses_pre_period_values_only() -> None:
+    manifest, observations = _experiment_fixture()
+    observations = observations.copy()
+    for geo in manifest["geographies"]:
+        assigned_treatment = (
+            observations.loc[observations["geo"] == geo, "assignment"].iloc[0]
+            == "treatment"
+        )
+        post_mask = (observations["geo"] == geo) & (observations["period"] == "post")
+        multiplier = 1.25 if assigned_treatment else 1.0
+        original_population = observations.loc[post_mask, "population"].copy()
+        observations.loc[post_mask, "population"] = original_population * multiplier
+        observations.loc[post_mask, "kpi_value"] *= multiplier
+
+    result = analyze_randomized_experiment(
+        manifest, observations, allow_synthetic=True, n_permutations=99, seed=17
+    )
+    geo_effects = result["_geo_effects"].set_index("geo")
+    expected_treatment_population = 0.0
+    for index, geo in enumerate(manifest["geographies"]):
+        original_population = 100_000 + index * 2_500
+        assert geo_effects.loc[geo, "baseline_population"] == pytest.approx(original_population)
+        multiplier = 1.25 if geo_effects.loc[geo, "assignment"] == "treatment" else 1.0
+        assert geo_effects.loc[geo, "post_population"] == pytest.approx(
+            original_population * multiplier
+        )
+        if geo_effects.loc[geo, "assignment"] == "treatment":
+            expected_treatment_population += original_population * multiplier
+
+    primary_effect = result["primary_effect"]
+    assert primary_effect["treatment_population"] == pytest.approx(expected_treatment_population)
+    assert primary_effect["incremental_kpi_total_homogeneous_effect_approximation"] is not None
+    assert "unweighted mean geo-level effect" in primary_effect["incremental_kpi_total_assumption"]
+    assert "Aggregate incremental KPI is reported only as a homogeneous-effect scenario" in result["warnings"][-1]
+
+
+def _make_genuine_experiment_inputs(tmp_path):
+    manifest, observations = _experiment_fixture()
+    manifest["synthetic"] = False
+    observation_path = tmp_path / "observed_geo_week.csv"
+    observations.to_csv(observation_path, index=False, date_format="%Y-%m-%d")
+    manifest["source"] = {
+        "kind": "observed_experiment",
+        "name": "Test observation CSV",
+        "uri": str(observation_path),
+        "sha256": hashlib.sha256(observation_path.read_bytes()).hexdigest(),
+    }
+    return manifest, observation_path
+
+
+def test_registration_recomputes_source_before_accepting_review(tmp_path) -> None:
+    manifest, observation_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observation_path, n_permutations=99, seed=23
+    )
+    assert analysis["status"] == "EXPERIMENT_ANALYSIS_COMPLETE"
+    registry = tmp_path / "registry.json"
+
+    register_experiment_evidence(
+        analysis,
+        manifest,
+        registry,
+        observations_source=observation_path,
+        reviewed_by="Independent reviewer",
+        review_reference="https://example.test/review/42",
+        reviewed_at="2026-12-05",
+    )
+
+    payload = json.loads(registry.read_text())
+    assert analysis["review_status"] == "INDEPENDENTLY_REVIEWED"
+    assert payload[0]["status"] == "INDEPENDENTLY_REVIEWED"
+    assert payload[0]["source"]["sha256"] == manifest["source"]["sha256"]
+
+
+def test_registration_rejects_forged_analysis_even_with_valid_source_hash(tmp_path) -> None:
+    manifest, observation_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observation_path, n_permutations=99, seed=29
+    )
+    analysis["primary_effect"]["estimate"] += 10.0
+
+    with pytest.raises(ValueError, match="fresh recomputation"):
+        register_experiment_evidence(
+            analysis,
+            manifest,
+            tmp_path / "registry.json",
+            observations_source=observation_path,
+            reviewed_by="Independent reviewer",
+            review_reference="review/43",
+            reviewed_at="2026-12-05",
+        )
+    assert not (tmp_path / "registry.json").exists()
 
 def test_no_experiment_evidence_is_not_assessed() -> None:
     result = validate_experiment_data(None, None)
