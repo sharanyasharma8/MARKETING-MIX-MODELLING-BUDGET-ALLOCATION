@@ -17,6 +17,7 @@ from mmm_decision_lab.experiment_calibration import (
 from mmm_decision_lab.experiment_design import (
     plan_geo_experiment,
     simulate_geo_power,
+    write_power_outputs,
 )
 
 
@@ -203,6 +204,13 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty() -> None:
     assert all(row["monte_carlo_se"] >= 0 for row in first["power_curve"])
     assert first["temporal_resampling"]["geography_unit_preserved"] is True
     assert first["approximate_required_geographies"] is not None
+
+    output = tmp_path / "power-output"
+    write_power_outputs(first, output)
+    assert (output / "power_analysis.json").is_file()
+    assert (output / "power_curve.csv").is_file()
+    assert "<svg" in (output / "power_curve.svg").read_text()
+    assert "DESIGN_ONLY" in (output / "power_report.md").read_text()
 
 
 def test_power_requires_design_only_manifest() -> None:
