@@ -301,9 +301,9 @@ def validate_experiment_data(
         ):
             raise ValueError("Pre-period, treatment and post-period dates are not ordered")
         if parsed_dates["post_period_start"] != parsed_dates["treatment_start"]:
-            raise ValueError("Version 1 requires post_period_start to match treatment_start")
-        if parsed_dates["post_period_end"] != parsed_dates["treatment_end"]:
-            raise ValueError("Version 1 requires post_period_end to match treatment_end")
+            raise ValueError("post_period_start must match treatment_start")
+        if parsed_dates["post_period_end"] < parsed_dates["treatment_end"]:
+            raise ValueError("The post-treatment measurement window must include the full treatment period")
         if not isinstance(manifest["geographies"], list) or not manifest["geographies"]:
             raise ValueError("geographies must be a non-empty list")
         declared_geos = [str(value).strip() for value in manifest["geographies"]]
@@ -850,13 +850,27 @@ def analyze_randomized_experiment(
     }
 
     post = frame.loc[frame["period"] == "post"]
+    treatment_active = post.loc[
+        post["time"].between(
+            _date(manifest["treatment_start"], "treatment_start"),
+            _date(manifest["treatment_end"], "treatment_end"),
+        )
+    ]
     control_exposure_share = float(
-        (post.loc[post["assignment"] == "control", "treatment_exposure"] > 0).mean()
+        (
+            treatment_active.loc[
+                treatment_active["assignment"] == "control", "treatment_exposure"
+            ] > 0
+        ).mean()
     )
     treated_no_delivery_share = float(
-        (post.loc[post["assignment"] == "treatment", "treatment_exposure"] <= 0).mean()
+        (
+            treatment_active.loc[
+                treatment_active["assignment"] == "treatment", "treatment_exposure"
+            ] <= 0
+        ).mean()
     )
-    media_by_arm = post.groupby("assignment")["media_spend"].mean().to_dict()
+    media_by_arm = treatment_active.groupby("assignment")["media_spend"].mean().to_dict()
     diagnostics: dict[str, Any] = {
         "control_treatment_exposure_share": control_exposure_share,
         "treatment_no_recorded_exposure_share": treated_no_delivery_share,
