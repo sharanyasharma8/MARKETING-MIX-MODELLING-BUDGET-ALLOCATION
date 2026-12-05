@@ -51,51 +51,218 @@ def test_resolve_time_windows_rejects_missing_dates(panel) -> None:
         _resolve_time_windows(panel, holdout_weeks=13)
 
 
-def test_posterior_diagnostics_write_numeric_rhat_and_divergence_outputs(
+def _fake_arviz_components():
+    class FakeArray:
+        def __init__(self, values, dims=(), coords=None):
+            self.values = np.asarray(values)
+            self.dims = dims
+            self.coords = coords or {}
+
+    class FakeDataset:
+        def __init__(self, data_vars):
+            self.data_vars = data_vars
+
+        def __getitem__(self, key):
+            return self.data_vars[key]
+
+        def __contains__(self, key):
+            return key in self.data_vars
+
+    class FakePosterior:
+        def __init__(self, data_vars, sizes):
+            self.data_vars = data_vars
+            self.sizes = sizes
+
+        def __getitem__(self, keys):
+            return FakeDataset({key: self.data_vars[key] for key in keys})
+
+    return FakeArray, FakeDataset, FakePosterior
+
+
+def test_posterior_diagnostics_recompute_rank_rhat_ess_mcse_and_chain_divergences(
     tmp_path, monkeypatch
 ) -> None:
-    posterior_summary = pd.DataFrame(
+    import json
+    from mmm_decision_lab.config import PROFILES
+
+    FakeArray, FakeDataset, FakePosterior = _fake_arviz_components()
+    posterior = FakePosterior(
         {
-            "mean": [0.7, 1.2],
-            "sd": [0.1, 0.2],
-            "hdi_5%": [0.5, 0.8],
-            "hdi_95%": [0.9, 1.6],
-            "mcse_mean": [0.01, 0.02],
-            "ess_bulk": [300.0, 250.0],
-            "ess_tail": [280.0, 240.0],
-            "r_hat": [1.005, 1.02],
+            "alpha": FakeArray(
+                [1.0, 2.0],
+                dims=("channel",),
+                coords={"channel": ["Channel0", "Channel1"]},
+            ),
+            "beta": FakeArray(0.5),
         },
-        index=pd.Index(["alpha", "beta"], name="parameter"),
+        sizes={"chain": 4, "draw": 1000, "channel": 2},
     )
-    monkeypatch.setitem(
-        sys.modules,
-        "arviz",
-        SimpleNamespace(
-            summary=lambda posterior, **kwargs: posterior_summary,
+    summary_frames = {
+        "alpha": pd.DataFrame(
+            {
+                "mean": [0.7, 1.2],
+                "sd": [0.1, 0.2],
+                "hdi_5%": [0.5, 0.8],
+                "hdi_95%": [0.9, 1.6],
+                "mcse_mean": [0.01, 0.02],
+                "mcse_sd": [0.001, 0.002],
+                "ess_bulk": [250.0, 40.0],
+                "ess_tail": [200.0, 30.0],
+                "r_hat": [1.005, 1.02],
+            },
+            index=pd.Index(["alpha[Channel0]", "alpha[Channel1]"], name="parameter"),
+        ),
+        "beta": pd.DataFrame(
+            {
+                "mean": [0.5],
+                "sd": [0.0],
+                "hdi_5%": [0.5],
+                "hdi_95%": [0.5],
+                "mcse_mean": [0.0],
+                "mcse_sd": [0.0],
+                "ess_bulk": [4000.0],
+                "ess_tail": [4000.0],
+                "r_hat": [np.nan],
+            },
+            index=pd.Index(["beta"], name="parameter"),
+        ),
+    }
+
+    class FakeArviz:
+        @staticmethod
+        def summary(target, **kwargs):
+            name = next(iter(target.data_vars))
+            assert kwargs["hdi_prob"] == 0.90
+            return summary_frames[name].copy()
+
+        @staticmethod
+        def rhat(target, method):
+            assert method == "rank"
+            name = next(iter(target.data_vars))
+            values = {"alpha": [1.005, 1.02], "beta": np.nan}[name]
+            return FakeDataset({name: FakeArray(values)})
+
+        @staticmethod
+        def ess(target, method):
+            name = next(iter(target.data_vars))
+            values = {
+                "bulk": {"alpha": [250.0, 40.0], "beta": 4000.0},
+                "tail": {"alpha": [200.0, 30.0], "beta": 4000.0},
+            }[method][name]
+            return FakeDataset({name: FakeArray(values)})
+
+        @staticmethod
+        def mcse(target, method):
+            assert method == "mean"
+            name = next(iter(target.data_vars))
+            values = {"alpha": [0.01, 0.02], "beta": 0.0}[name]
+            return FakeDataset({name: FakeArray(values)})
+
+    monkeypatch.setitem(sys.modules, "arviz", FakeArviz)
+    divergence_values = np.zeros((4, 5), dtype=bool)
+    divergence_values[0, 1] = True
+    divergence_values[2, 4] = True
+    inference_data = SimpleNamespace(
+        posterior=posterior,
+        sample_stats=FakeDataset(
+            {"diverging": FakeArray(divergence_values, dims=("chain", "draw"))}
         ),
     )
-    inference_data = SimpleNamespace(
-        posterior=SimpleNamespace(sizes={"chain": 2, "draw": 200}),
-        sample_stats={
-            "diverging": SimpleNamespace(
-                values=np.asarray([[False, False], [True, False]])
-            )
-        },
+
+    result = _write_posterior_diagnostics(
+        inference_data, tmp_path, "standard", PROFILES["standard"]
     )
 
-    result = _write_posterior_diagnostics(inference_data, tmp_path)
-
-    assert result["chains"] == 2
-    assert result["kept_draws_per_chain"] == 200
+    assert result["chains"] == 4
+    assert result["kept_draws_per_chain"] == 1000
+    assert result["parameter_count"] == 3
+    assert result["rhat_method"] == "ArviZ az.rhat(method='rank')"
+    assert result["rhat_parameters_assessed"] == 2
+    assert result["rhat_parameters_unassessed"] == 1
     assert result["max_r_hat"] == pytest.approx(1.02)
     assert result["parameters_r_hat_over_1_01"] == 1
-    assert result["parameters_r_hat_over_1_05"] == 0
-    assert result["divergence_count"] == 1
-    assert result["divergence_rate"] == pytest.approx(0.25)
-    assert (tmp_path / "posterior_summary.csv").is_file()
-    assert (tmp_path / "rhat_by_parameter.csv").is_file()
-    assert (tmp_path / "posterior_diagnostics.json").is_file()
+    assert result["bulk_ess_min"] == pytest.approx(40.0)
+    assert result["tail_ess_min"] == pytest.approx(30.0)
+    assert result["mcse_mean_max"] == pytest.approx(0.02)
+    assert result["divergence_count"] == 2
+    assert result["divergence_rate"] == pytest.approx(0.10)
+    assert result["divergences_by_chain"] == [1, 0, 1, 0]
+    assert result["convergence_gate"]["status"] == "FAIL"
+    assert not result["convergence_gate"]["checks"]["all_parameter_rhat_defined"]
 
+    exported = pd.read_csv(tmp_path / "rhat_by_parameter.csv")
+    beta = exported.loc[exported["parameter"] == "beta"].iloc[0]
+    assert pd.isna(beta["r_hat"])
+    assert beta["rhat_status"] == "undefined"
+    assert bool(beta["diagnostic_summary_consistent"])
+
+    persisted = json.loads((tmp_path / "posterior_diagnostics.json").read_text())
+    assert persisted["rhat_parameters_unassessed"] == 1
+    assert persisted["divergences_by_chain"] == [1, 0, 1, 0]
+
+
+def test_convergence_gate_requires_all_diagnostics_and_exact_standard_profile(
+    tmp_path, monkeypatch
+) -> None:
+    from mmm_decision_lab.config import PROFILES
+
+    FakeArray, FakeDataset, FakePosterior = _fake_arviz_components()
+    summary = pd.DataFrame(
+        {
+            "mean": [0.7],
+            "sd": [0.1],
+            "hdi_5%": [0.5],
+            "hdi_95%": [0.9],
+            "mcse_mean": [0.01],
+            "mcse_sd": [0.001],
+            "ess_bulk": [500.0],
+            "ess_tail": [450.0],
+            "r_hat": [1.01],
+        },
+        index=pd.Index(["alpha"], name="parameter"),
+    )
+
+    class FakeArviz:
+        @staticmethod
+        def summary(target, **kwargs):
+            return summary.copy()
+
+        @staticmethod
+        def rhat(target, method):
+            assert method == "rank"
+            return FakeDataset({"alpha": FakeArray(1.01)})
+
+        @staticmethod
+        def ess(target, method):
+            return FakeDataset({"alpha": FakeArray(500.0 if method == "bulk" else 450.0)})
+
+        @staticmethod
+        def mcse(target, method):
+            return FakeDataset({"alpha": FakeArray(0.01)})
+
+    monkeypatch.setitem(sys.modules, "arviz", FakeArviz)
+    posterior = FakePosterior(
+        {"alpha": FakeArray(0.5)},
+        sizes={"chain": 4, "draw": 1000},
+    )
+    inference_data = SimpleNamespace(
+        posterior=posterior,
+        sample_stats=FakeDataset(
+            {"diverging": FakeArray(np.zeros((4, 1000), dtype=bool), dims=("chain", "draw"))}
+        ),
+    )
+
+    standard = _write_posterior_diagnostics(
+        inference_data, tmp_path / "standard", "standard", PROFILES["standard"]
+    )
+    assert standard["convergence_gate"]["status"] == "PASS"
+    assert standard["convergence_gate"]["checks"]["maximum_rank_normalized_rhat_at_most_1_01"]
+
+    smoke = _write_posterior_diagnostics(
+        inference_data, tmp_path / "smoke", "smoke", PROFILES["smoke"]
+    )
+    assert smoke["convergence_gate"]["status"] == "FAIL"
+    assert not smoke["convergence_gate"]["checks"]["full_standard_profile"]
 
 def test_sampling_failure_is_persisted_with_exact_profile_and_error(tmp_path) -> None:
     from mmm_decision_lab.config import PROFILES
