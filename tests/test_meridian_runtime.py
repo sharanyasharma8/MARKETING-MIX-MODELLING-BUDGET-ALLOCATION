@@ -382,6 +382,7 @@ def test_cli_exposes_training_only_aks_as_an_opt_in_flag() -> None:
     assert default_args.train_only_aks is False
     assert aks_args.train_only_aks is True
 
+
 def test_training_only_aks_is_invariant_to_holdout_kpi_changes(panel) -> None:
     dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
     training_end = dates[-14].date().isoformat()
