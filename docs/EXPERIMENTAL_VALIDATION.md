@@ -33,8 +33,9 @@ The manifest uses schema version geo-incrementality-experiment.v1. The required 
 | counterfactual_definition | What the control condition represents. |
 | estimand, primary_estimator | Pre-specified effect and primary analysis. The estimator is itt, ancova or difference_in_differences. |
 | geographies | Complete list of assigned geography identifiers. |
+| eligibility_criteria | Non-empty list of pre-specified geography eligibility rules. |
 | baseline_covariates | List of pre-treatment covariate names, which must be present in the row data. |
-| planned_exclusions | Exclusions declared before assignment, with reasons. |
+| planned_exclusions | Exclusions declared before assignment. Each exclusion records a geography, reason, decision date and pre_randomization=true. Excluded geographies cannot appear in the randomized observations. |
 | source | Source identity and provenance. |
 | pre_analysis_plan_reference | A supplied reference to the signed or versioned analysis plan. |
 
@@ -88,7 +89,7 @@ Supported assignments:
 - matched_pair: greedily match geographies on standardized baseline KPI and population, then randomly assign one member of each pair to treatment.
 - blocked: sort geographies by pre-treatment KPI and population, form blocks and randomize within each block.
 
-The seed, method, block membership, assignment, dates, minimum cluster count and warnings are written to design_manifest.json and design_assignment.csv. A pre-registration template is written to pre_analysis_plan.md. No experiment identifier is created. The manifest has status=DESIGN_ONLY, synthetic=true and evidence_eligible=false.
+The seed, method, block membership, assignment, dates, minimum cluster count and warnings are written to design_manifest.json and design_assignment.csv. The manifest also records the training-only panel checksum, pinned source repository identity when run through the project CLI, and the exact excluded holdout length. A pre-registration template is written to pre_analysis_plan.md. No experiment identifier is created. The manifest has status=DESIGN_ONLY, synthetic=true and evidence_eligible=false.
 
 The planner reports a warning if fewer than the requested minimum number of geographies are assigned to either arm. A matched-pair plan requires an even geography count.
 
@@ -174,7 +175,7 @@ The comparison accepts posterior draws only when the supplied metadata identifie
 
 Historical channel ROI, historical mROI, posterior channel means and generic predictive draws do not represent the randomized experiment estimand. They return NOT_COMPARABLE.
 
-When aligned posterior draws and genuine experiment analysis are supplied, the framework reports the experimental estimate and 95% confidence interval, MMM posterior mean and 90% credible interval, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM calibration ratio when its denominator is non-zero.
+When aligned posterior draws and genuine experiment analysis that has been independently reviewed and registered are supplied, the framework reports the experimental estimate and 95% confidence interval, MMM posterior mean and 90% credible interval, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM calibration ratio when its denominator is non-zero.
 
 CALIBRATION_COMPLETE means only that an aligned comparison was calculated and the two intervals overlap. CALIBRATION_FAILED means the intervals do not overlap and should trigger investigation. Neither status validates every channel, geography or time period. No existing Meridian fit is altered and no calibrated prior is applied automatically.
 
@@ -193,7 +194,7 @@ The existing Meridian model artifacts do not currently provide posterior draws f
 
 ## 7. Evidence registry and synthetic-data safeguards
 
-The evidence registry is append-only and accepts only analysis results marked EXPERIMENT_ANALYSIS_COMPLETE with synthetic=false and design_only=false. It also requires the supplied provenance and analysis status. Duplicate experiment identifiers are rejected. Design plans, simulated power runs and unit fixtures cannot enter the registry.
+The evidence registry is append-only and accepts only analysis results marked EXPERIMENT_ANALYSIS_COMPLETE with synthetic=false and design_only=false. It also requires a matching manifest checksum, the original observation file to have been checked against its SHA-256, and an explicit independent review record containing reviewer identity, review reference and review date. Registering an experiment changes its review status to INDEPENDENTLY_REVIEWED. Duplicate experiment identifiers are rejected. Design plans, simulated power runs and unit fixtures cannot enter the registry.
 
 The repository's current registry remains empty. No experiment outcomes, experiment IDs, dates, source links or randomized treatment effects have been created for this project.
 
@@ -214,5 +215,7 @@ The design and analysis choices are informed by the following sources. They moti
 The panel has 40 simulated geographies. This is a small number of independent clusters for many cluster-randomized designs. The planner can show balance and power sensitivity, but it cannot guarantee that the real campaign has enough independent markets. Shared national campaigns, geo spillovers, cross-market travel, treatment leakage and concurrent interventions require operational measurements that are not in the historical panel.
 
 The framework does not duplicate the project's lead-variable or placebo falsification tests. It evaluates future randomized evidence. Predictive performance, observational attribution, a design plan, a simulated power calculation and a passed code test are not randomized experiment evidence.
+
+A schema-valid observation set is not automatically decision eligible. Analysed genuine data remain NOT_REVIEWED until the explicit independent review and registration step is completed.
 
 The current real-world experimental status remains NOT_ASSESSED. The project continues to report NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
