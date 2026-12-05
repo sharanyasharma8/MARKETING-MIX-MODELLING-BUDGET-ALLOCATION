@@ -26,9 +26,13 @@ The resulting integer knot locations are then used in the full model's `ModelSpe
 
 The fit manifest records:
 - the time-effect selection method;
-- the selected knot indices and corresponding dates;
+- the selected knot indices, explicit knot count and corresponding dates on the full panel timeline;
 - the training cutoff used for selection;
-- `holdout_kpi_used_for_selection=false`.
+- `holdout_kpi_used_for_selection=false`;
+- the versioned canonical panel SHA-256 and source/panel metadata;
+- the complete model specification and standard sampling settings.
+
+The runtime also exports direct ArviZ rank-normalized R-hat, bulk/tail ESS and mean-MCSE values for every scalar parameter, checks those values against the ArviZ summary, counts undefined diagnostics explicitly, and records divergent transitions by chain. The independent convergence gate remains strict: the exact standard profile, all defined parameter diagnostics, maximum R-hat at most 1.01, zero divergences, finite positive bulk/tail ESS and consistent summary exports are all required. No numerical ESS cutoff is added. These are reporting and evidence-integrity controls; they do not change AKS selection or make a candidate pass by construction.
 
 The selection is rejected if it returns non-integer, duplicate, empty or out-of-training-period knot positions. The existing default model path is unchanged.
 
