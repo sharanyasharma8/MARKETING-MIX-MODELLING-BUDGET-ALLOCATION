@@ -845,10 +845,18 @@ def run_posterior_allocation_assessment(
             "spend": candidate_spend.tolist(),
             "share": (candidate_spend / total_budget).tolist(),
             "source_export_spend_before_rebalance": (
-                existing_spend_raw.tolist() if candidate_name == "existing_point_estimate_optimized" else None
+                baseline_export_spend_before_rebalance.tolist()
+                if candidate_name == "historical_allocation"
+                else existing_spend_raw.tolist()
+                if candidate_name == "existing_point_estimate_optimized"
+                else None
             ),
             "budget_rebalancing_factor": (
-                existing_budget_rebalancing_factor if candidate_name == "existing_point_estimate_optimized" else 1.0
+                historical_budget_rebalancing_factor
+                if candidate_name == "historical_allocation"
+                else existing_budget_rebalancing_factor
+                if candidate_name == "existing_point_estimate_optimized"
+                else 1.0
             ),
             "objective_summary": summarize_draws(objective_draws),
             "objective_lower_5pct_expected_value": lower_tail_expected_value(objective_draws, 0.05),
@@ -1110,7 +1118,9 @@ def run_posterior_allocation_assessment(
         ] = objective > historical_objective
 
     # Native mean-grid optima and the saved ±30% point solution are separately reconciled.
-    source_solution = np.array([optimized_export[channel] for channel in channels], dtype=float)
+    # Compare like-for-like fixed-budget mixes: the archived proposal is normalized
+    # to Meridian's rounded total before reporting the grid discretization delta.
+    source_solution = existing_point_spend.copy()
     reference_solution = native_mean_results["reference_30"]["spend"]
     reference_delta = np.asarray(reference_solution) - source_solution
     reference_reconciliation = {
@@ -1166,6 +1176,11 @@ def run_posterior_allocation_assessment(
                     "probability_spend_equal_historical": float(np.mean(spend[:, index] == historical[index])),
                     "probability_spend_above_existing_point_estimate": float(
                         np.mean(spend[:, index] > existing_point_spend[index])
+                    ),
+                    "probability_largest_incremental_revenue_contributor": float(
+                        rank_probabilities(result["outcome"].reshape(-1, len(channels)), channels)[
+                            "rank_1_probability"
+                        ].iloc[index]
                     ),
                     "probability_lower_constraint_binding": float(
                         np.mean(np.isclose(spend[:, index], lower[index], atol=tolerance, rtol=0))
