@@ -192,7 +192,7 @@ The independent analysis is documented in [CAUSAL_FALSIFICATION_REVIEW.md](CAUSA
 
 Original lead p=0.00186959 and circular-shift p=0.6087824 are unchanged. The omnibus remains below 0.05 under a conventional finite-cluster F-reference sensitivity (p=0.01476); no channel survives BH. The new evidence narrows plausible explanations but does not distinguish them. No implementation code was changed and no parallel diagnostic framework was added.
 
-**Verdict: The warning remains; its explanation is clearer.**
+**Verdict: The warning remains; its explanation is clearer.** Integrated readiness remains BLOCKED; `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` remain in force.
 
 
 ## Current project and release disposition: 6 December 2026
