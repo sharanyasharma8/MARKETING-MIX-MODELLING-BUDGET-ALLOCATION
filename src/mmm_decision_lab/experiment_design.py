@@ -770,6 +770,29 @@ def _validate_design_assignment(
         if method == "blocked" and not blocks:
             raise ValueError("Blocked designs require at least one randomization block")
 
+    replay_rng = np.random.default_rng(design_seed)
+    expected_blocks = _make_blocks(
+        features.reset_index(),
+        method,
+        replay_rng,
+        block_count=len(blocks),
+    )
+    if expected_blocks != blocks:
+        raise ValueError("Randomization blocks do not match the declared planning method and seed")
+    expected_assignment, expected_labels = _assign(
+        geographies,
+        method,
+        replay_rng,
+        blocks=expected_blocks or None,
+    )
+    observed_assignment = (
+        indexed["assignment"].eq("treatment").to_numpy(dtype=int)
+    )
+    if not np.array_equal(expected_assignment, observed_assignment):
+        raise ValueError("Design assignment does not match its declared randomization seed")
+    if expected_labels != indexed["randomization_block"].astype(str).tolist():
+        raise ValueError("Design assignment block labels do not match the seeded planner output")
+
     if design_manifest.get("training_end") != training_end:
         raise ValueError("Design manifest training_end does not match the planning panel")
     pre_dates = dates[-(baseline_weeks + treatment_weeks) : -treatment_weeks]

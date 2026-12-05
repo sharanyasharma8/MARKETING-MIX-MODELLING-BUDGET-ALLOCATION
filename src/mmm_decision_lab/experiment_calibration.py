@@ -11,6 +11,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .experiment_analysis import _json_safe
+
 ALIGNMENT_FIELDS = (
     "kpi_definition",
     "kpi_unit",
@@ -187,7 +189,7 @@ def compare_experiment_with_mmm_posterior(
         return _not_comparable(["The analysis provenance is missing or malformed."])
     manifest_hash = hashlib.sha256(
         json.dumps(
-            _canonical_json_value(experiment_manifest),
+            _json_safe(experiment_manifest),
             sort_keys=True,
         ).encode("utf-8")
     ).hexdigest()
@@ -232,7 +234,7 @@ def compare_experiment_with_mmm_posterior(
     }
     analysis_hash = hashlib.sha256(
         json.dumps(
-            _canonical_json_value(analysis_payload),
+            _json_safe(analysis_payload),
             sort_keys=True,
         ).encode("utf-8")
     ).hexdigest()
@@ -250,6 +252,7 @@ def compare_experiment_with_mmm_posterior(
         or registry_record.get("synthetic") is not False
         or registry_record.get("version") != experiment_manifest.get("version")
         or registry_record.get("source") != experiment_manifest.get("source")
+        or registry_record.get("manifest_sha256") != manifest_hash
         or registry_record.get("pre_analysis_plan_reference")
         != experiment_manifest.get("pre_analysis_plan_reference")
         or registry_record.get("analysis_file_hash") != analysis_hash

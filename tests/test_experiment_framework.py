@@ -370,6 +370,33 @@ def test_power_rejects_edited_assignment_and_block_manifest() -> None:
         )
 
 
+
+def test_power_rejects_balanced_assignment_edit_against_declared_seed() -> None:
+    panel = _planning_panel(24, 52)
+    design = plan_geo_experiment(panel, method="blocked", seed=97)
+    manifest = json.loads(json.dumps(design["manifest"]))
+    members = manifest["randomization_blocks"]["BLOCK-01"]
+    records = {item["geo"]: item for item in manifest["assignment"]}
+    treatment_geo = next(
+        geo for geo in members if records[geo]["assignment"] == "treatment"
+    )
+    control_geo = next(
+        geo for geo in members if records[geo]["assignment"] == "control"
+    )
+    records[treatment_geo]["assignment"] = "control"
+    records[control_geo]["assignment"] = "treatment"
+
+    with pytest.raises(ValueError, match="declared randomization seed"):
+        simulate_geo_power(
+            panel,
+            manifest,
+            effect_grid=[0.0, 2.0],
+            simulations=50,
+            randomization_permutations=99,
+            seed=11,
+        )
+
+
 def test_calibration_uses_verified_posterior_file_and_95_percent_intervals(tmp_path) -> None:
     manifest, observations_path = _make_genuine_experiment_inputs(tmp_path)
     analysis = analyze_randomized_experiment(
@@ -405,7 +432,7 @@ def test_calibration_uses_verified_posterior_file_and_95_percent_intervals(tmp_p
         analysis, manifest, posterior_path, metadata, registry
     )
 
-    assert comparison["status"] in {"CALIBRATION_COMPLETE", "CALIBRATION_FAILED"}
+    assert comparison["status"] in {"CALIBRATION_COMPLETE", "CALIBRATION_FAILED"}, comparison
     assert comparison["comparison_interval_level"].startswith("95% experimental")
     assert len(comparison["mmm_95_percent_credible_interval"]) == 2
     assert comparison["posterior_draws_sha256"] == posterior_hash
@@ -445,7 +472,7 @@ def test_calibration_rejects_posterior_file_with_wrong_checksum(tmp_path) -> Non
         analysis, manifest, posterior_path, metadata, registry
     )
 
-    assert result["status"] == "DATA_INVALID"
+    assert result["status"] == "DATA_INVALID", result
     assert "SHA-256" in result["reasons"][0]
 
 
@@ -556,7 +583,7 @@ def test_calibration_rejects_duplicate_registry_ids(tmp_path) -> None:
         registry,
     )
 
-    assert result["status"] == "DATA_INVALID"
+    assert result["status"] == "DATA_INVALID", result
     assert "duplicate experiment IDs" in result["reasons"][0]
 
 
