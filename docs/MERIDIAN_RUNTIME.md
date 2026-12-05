@@ -53,7 +53,8 @@ A completed run writes files beneath the selected output directory. Important ev
 | `meridian_model.binpb` | Serialized input data, model specification and fitted inference data |
 | `model_health.html`, `model_health.json` | Meridian reviewer report, overall status, health score, individual checks and channel calibration flags |
 | `posterior_summary.csv` | Numeric parameter means, uncertainty intervals, Monte Carlo errors, effective sample sizes and R-hat |
-| `rhat_by_parameter.csv`, `posterior_diagnostics.json` | Numeric R-hat summary, chain/draw counts and sampler divergence counts/rates |
+| `rhat_by_parameter.csv`, `posterior_diagnostics.json` | Direct ArviZ rank-normalized R-hat, bulk/tail ESS and mean MCSE for every scalar parameter; explicit undefined counts/statuses; divergences and per-chain counts; strict independent gate |
+| `run_manifest.json` | Full Meridian specification and sampling settings, AKS knot indices/count/dates and training cutoff, plus versioned canonical panel SHA-256 provenance |
 | `rhat_diagnostics.html` | Meridian's R-hat plot, when the framework can generate it |
 | `predictive_accuracy.csv`, `analyzer_predictive_accuracy.csv` | Predictive accuracy metrics, including train/test evaluation sets when present |
 | `prior_posterior_roi.html` | Prior and posterior ROI distributions |
@@ -64,6 +65,18 @@ A completed run writes files beneath the selected output directory. Important ev
 | `budget_optimization.html`, `budget_optimized.csv`, `budget_nonoptimized.csv` | Constrained training-window allocation and baseline scenario |
 
 The numeric posterior summaries are produced from the actual inference data. R-hat values above 1.01 or 1.05 are exposed as counts for review, not converted into an approval flag. If Meridian refuses to create its R-hat plot because sampling did not converge, the runtime records the exception in `rhat_plot_unavailable.json` and retains the numeric posterior diagnostics; unrelated plotting exceptions still fail the run.
+
+## Independent posterior-diagnostic contract
+
+The runtime exports direct calls to ArviZ rank-normalized R-hat, bulk/tail ESS and mean MCSE, one posterior variable at a time. Results are cross-checked against ArviZ summary output. The parameter CSV retains one row for every scalar parameter.
+
+Meridian 2.2.2's default slope_m and slope_om priors are Deterministic(1.0); ArviZ therefore returns undefined R-hat for these fixed quantities, and Meridian's own R-hat visualizer drops deterministic-prior parameters for this reason. The runtime detects deterministic prior families from the actual ModelSpec prior, keeps their rows in the CSV, and labels R-hat, ESS and MCSE as not_applicable_deterministic_prior. They are excluded from stochastic diagnostic denominators. See the pinned [Meridian 2.2.2 prior definitions](https://github.com/google/meridian/blob/v2.2.2/meridian/model/prior_distribution.py) and [R-hat visualizer handling](https://github.com/google/meridian/blob/v2.2.2/meridian/analysis/visualizer.py).
+
+The runtime does not infer a deterministic prior from a zero empirical standard deviation. Any undefined R-hat for a stochastic or unknown parameter remains undefined and fails the convergence gate. For example, the smoke artifact's constant tau_g[Geo10] remains unassessed because its prior is stochastic; it is not reclassified as deterministic merely because all recorded draws are zero.
+
+posterior_diagnostics.json reports assessed, unassessed and not-applicable counts separately, finite-positive ESS coverage and minima for stochastic parameters, MCSE summaries (including MCSE/SD where defined), diagnostic-summary mismatches, total and per-chain divergent transitions, and the individual checks behind convergence_gate. The gate cannot pass with an undefined stochastic-parameter diagnostic, non-positive or non-finite stochastic ESS, missing divergence evidence, any divergence, a summary/direct-statistic mismatch, or a non-standard profile. It uses the unchanged R-hat limit of 1.01 and does not impose an additional numerical ESS threshold.
+
+The primary `run_manifest.json` also includes the versioned `panel_provenance.canonical_panel_sha256`, source identity and panel dimensions. For the training-only AKS path, `meridian.time_effects` records the selected knot indices, explicit knot count, corresponding full-timeline dates, and training selection cutoff. The complete profile settings and fixed model specification remain alongside these fields. The original historical artifact predates canonical SHA-256 recording; its missing hash remains an explicit historical limitation, not a value to backfill by assertion.
 
 ## Review and interpretation
 

@@ -183,66 +183,441 @@ def _write_xarray_table(dataset: Any, path: Path) -> None:
         )
 
 
-def _write_posterior_diagnostics(inference_data: Any, output: Path) -> dict[str, Any]:
-    """Persist numeric posterior summaries, R-hat, effective samples and divergences."""
+def _posterior_diagnostic_targets(posterior: Any):
+    """Yield one posterior variable at a time to bound diagnostic memory use."""
+    variable_names = tuple(getattr(posterior, "data_vars", {}))
+    if not variable_names:
+        raise ValueError("Meridian inference data contains no posterior variables.")
+    for variable_name in variable_names:
+        yield variable_name, posterior[[variable_name]]
+
+
+def _finite_number(value: Any) -> float | None:
+    """Convert a diagnostic scalar to JSON-safe float, preserving undefined values."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if np.isfinite(number) else None
+
+
+def _diagnostic_values(dataset: Any, variable_name: str, expected: int, metric: str) -> np.ndarray:
+    """Return one ArviZ variable's flattened diagnostic values without losing scalars."""
+    data_vars = getattr(dataset, "data_vars", {})
+    if variable_name not in data_vars:
+        raise ValueError(f"ArviZ {metric} output omitted posterior variable {variable_name!r}.")
+    data_array = dataset[variable_name]
+    values = np.asarray(getattr(data_array, "values", data_array), dtype=float).reshape(-1)
+    if values.size != expected:
+        raise ValueError(
+            f"ArviZ {metric} returned {values.size} values for {variable_name!r}; "
+            f"the posterior summary contains {expected}."
+        )
+    return values
+
+
+def _deterministic_prior_families(model_spec: Any, posterior: Any) -> set[str]:
+    """Identify posterior variables whose configured prior is deterministic."""
+    prior = getattr(model_spec, "prior", None)
+    if prior is None:
+        return set()
+
+    deterministic_families: set[str] = set()
+    checker = getattr(prior, "has_deterministic_param", None)
+    for variable_name in getattr(posterior, "data_vars", {}):
+        is_deterministic = False
+        if callable(checker):
+            try:
+                is_deterministic = bool(checker(variable_name))
+            except (AttributeError, TypeError):
+                pass
+
+        distribution = getattr(prior, variable_name, None)
+        while not is_deterministic and distribution is not None:
+            if type(distribution).__name__ == "Deterministic":
+                is_deterministic = True
+                break
+            nested_distribution = getattr(distribution, "distribution", None)
+            if nested_distribution is None or nested_distribution is distribution:
+                break
+            distribution = nested_distribution
+
+        if is_deterministic:
+            deterministic_families.add(variable_name)
+    return deterministic_families
+
+
+def _write_posterior_diagnostics(
+    inference_data: Any,
+    output: Path,
+    profile_name: str = "unknown",
+    sampling: Any = None,
+    model_spec: Any = None,
+) -> dict[str, Any]:
+    """Export independent rank-R-hat, bulk/tail ESS, MCSE and divergence evidence.
+
+    ArviZ is evaluated one posterior variable at a time. Every scalar parameter is
+    retained, including undefined R-hat/ESS/MCSE values. Summary statistics are
+    compared with the direct ArviZ calls so an export discrepancy cannot silently
+    become a convergence pass.
+    """
     try:
         import arviz as az
     except ImportError as exc:  # pragma: no cover - included by Google Meridian
         raise RuntimeError("ArviZ is required to export numeric posterior diagnostics") from exc
 
+    output.mkdir(parents=True, exist_ok=True)
     posterior = inference_data.posterior
-    summary = az.summary(posterior, hdi_prob=0.90, kind="all", round_to=None)
-    summary.index.name = "parameter"
-    summary.reset_index().to_csv(output / "posterior_summary.csv", index=False)
+    deterministic_families = _deterministic_prior_families(model_spec, posterior)
+    summary_parts: list[pd.DataFrame] = []
+    diagnostic_records: list[dict[str, Any]] = []
 
-    diagnostic_columns = [
-        column
-        for column in ("parameter", "mean", "sd", "hdi_5%", "hdi_95%", "mcse_mean", "ess_bulk", "ess_tail", "r_hat")
-        if column in summary.reset_index().columns
+    for variable_name, target in _posterior_diagnostic_targets(posterior):
+        deterministic_prior = variable_name in deterministic_families
+        summary = az.summary(target, hdi_prob=0.90, kind="all", round_to=10)
+        if "r_hat" not in summary.columns:
+            raise ValueError(f"ArviZ summary omitted R-hat for {variable_name!r}.")
+        summary.index.name = "parameter"
+
+        direct_rhat = _diagnostic_values(
+            az.rhat(target, method="rank"),
+            variable_name,
+            len(summary),
+            "rank-normalized R-hat",
+        )
+        direct_bulk_ess = _diagnostic_values(
+            az.ess(target, method="bulk"),
+            variable_name,
+            len(summary),
+            "bulk ESS",
+        )
+        direct_tail_ess = _diagnostic_values(
+            az.ess(target, method="tail"),
+            variable_name,
+            len(summary),
+            "tail ESS",
+        )
+        direct_mcse = _diagnostic_values(
+            az.mcse(target, method="mean"),
+            variable_name,
+            len(summary),
+            "mean MCSE",
+        )
+
+        summary_parts.append(summary)
+        for position, (parameter, summary_row) in enumerate(summary.iterrows()):
+            summary_rhat = _finite_number(summary_row.get("r_hat"))
+            summary_bulk_ess = _finite_number(summary_row.get("ess_bulk"))
+            summary_tail_ess = _finite_number(summary_row.get("ess_tail"))
+            summary_mcse = _finite_number(summary_row.get("mcse_mean"))
+
+            rhat = _finite_number(direct_rhat[position])
+            bulk_ess = _finite_number(direct_bulk_ess[position])
+            tail_ess = _finite_number(direct_tail_ess[position])
+            mcse = _finite_number(direct_mcse[position])
+            sd = _finite_number(summary_row.get("sd"))
+
+            comparisons = {
+                "rhat_summary_matches_direct": (
+                    (summary_rhat is None and rhat is None)
+                    or (
+                        summary_rhat is not None
+                        and rhat is not None
+                        and np.isclose(summary_rhat, rhat, rtol=1e-7, atol=1e-9)
+                    )
+                ),
+                "bulk_ess_summary_matches_direct": (
+                    (summary_bulk_ess is None and bulk_ess is None)
+                    or (
+                        summary_bulk_ess is not None
+                        and bulk_ess is not None
+                        and np.isclose(summary_bulk_ess, bulk_ess, rtol=1e-7, atol=1e-9)
+                    )
+                ),
+                "tail_ess_summary_matches_direct": (
+                    (summary_tail_ess is None and tail_ess is None)
+                    or (
+                        summary_tail_ess is not None
+                        and tail_ess is not None
+                        and np.isclose(summary_tail_ess, tail_ess, rtol=1e-7, atol=1e-9)
+                    )
+                ),
+                "mcse_summary_matches_direct": (
+                    (summary_mcse is None and mcse is None)
+                    or (
+                        summary_mcse is not None
+                        and mcse is not None
+                        and np.isclose(summary_mcse, mcse, rtol=1e-7, atol=1e-9)
+                    )
+                ),
+            }
+            record = summary_row.to_dict()
+            record.update(
+                {
+                    "parameter": str(parameter),
+                    "parameter_family": variable_name,
+                    "deterministic_prior": deterministic_prior,
+                    "summary_r_hat": summary_rhat,
+                    "r_hat": rhat,
+                    "rhat_status": (
+                        "not_applicable_deterministic_prior"
+                        if deterministic_prior
+                        else "assessed" if rhat is not None else "undefined"
+                    ),
+                    "summary_ess_bulk": summary_bulk_ess,
+                    "ess_bulk": bulk_ess,
+                    "ess_bulk_status": (
+                        "not_applicable_deterministic_prior"
+                        if deterministic_prior
+                        else "assessed" if bulk_ess is not None and bulk_ess > 0
+                        else "undefined_or_nonpositive"
+                    ),
+                    "summary_ess_tail": summary_tail_ess,
+                    "ess_tail": tail_ess,
+                    "ess_tail_status": (
+                        "not_applicable_deterministic_prior"
+                        if deterministic_prior
+                        else "assessed" if tail_ess is not None and tail_ess > 0
+                        else "undefined_or_nonpositive"
+                    ),
+                    "summary_mcse_mean": summary_mcse,
+                    "mcse_mean": mcse,
+                    "mcse_status": (
+                        "not_applicable_deterministic_prior"
+                        if deterministic_prior
+                        else "assessed" if mcse is not None and mcse >= 0
+                        else "undefined_or_negative"
+                    ),
+                    "mcse_mean_over_sd": (
+                        mcse / sd
+                        if mcse is not None and sd is not None and sd > 0
+                        else None
+                    ),
+                    **comparisons,
+                    "diagnostic_summary_consistent": all(comparisons.values()),
+                }
+            )
+            diagnostic_records.append(record)
+
+        del direct_rhat, direct_bulk_ess, direct_tail_ess, direct_mcse, target
+
+    summary_all = pd.concat(summary_parts, axis=0)
+    summary_all.index.name = "parameter"
+    summary_frame = summary_all.reset_index()
+    summary_frame.to_csv(output / "posterior_summary.csv", index=False)
+
+    diagnostics_frame = pd.DataFrame.from_records(diagnostic_records)
+    diagnostics_frame.to_csv(output / "rhat_by_parameter.csv", index=False)
+
+    rhat_values = pd.to_numeric(diagnostics_frame["r_hat"], errors="coerce").to_numpy(
+        dtype=float
+    )
+    bulk_ess_values = pd.to_numeric(diagnostics_frame["ess_bulk"], errors="coerce").to_numpy(
+        dtype=float
+    )
+    tail_ess_values = pd.to_numeric(diagnostics_frame["ess_tail"], errors="coerce").to_numpy(
+        dtype=float
+    )
+    mcse_values = pd.to_numeric(diagnostics_frame["mcse_mean"], errors="coerce").to_numpy(
+        dtype=float
+    )
+    mcse_ratio_values = pd.to_numeric(
+        diagnostics_frame["mcse_mean_over_sd"], errors="coerce"
+    ).to_numpy(dtype=float)
+
+    parameter_count = int(len(diagnostics_frame))
+    deterministic_mask = diagnostics_frame["deterministic_prior"].astype(bool).to_numpy()
+    stochastic_mask = ~deterministic_mask
+    stochastic_parameter_count = int(stochastic_mask.sum())
+    deterministic_parameter_count = parameter_count - stochastic_parameter_count
+    finite_rhat = rhat_values[stochastic_mask & np.isfinite(rhat_values)]
+    valid_bulk_ess = bulk_ess_values[
+        stochastic_mask & np.isfinite(bulk_ess_values) & (bulk_ess_values > 0)
     ]
-    summary.reset_index()[diagnostic_columns].to_csv(
-        output / "rhat_by_parameter.csv", index=False
-    )
-
-    rhat_values = (
-        summary["r_hat"].to_numpy(dtype=float)
-        if "r_hat" in summary.columns
-        else np.asarray([], dtype=float)
-    )
-    finite_rhat = rhat_values[np.isfinite(rhat_values)]
+    valid_tail_ess = tail_ess_values[
+        stochastic_mask & np.isfinite(tail_ess_values) & (tail_ess_values > 0)
+    ]
+    valid_mcse = mcse_values[
+        stochastic_mask & np.isfinite(mcse_values) & (mcse_values >= 0)
+    ]
+    valid_mcse_ratio = mcse_ratio_values[
+        stochastic_mask & np.isfinite(mcse_ratio_values) & (mcse_ratio_values >= 0)
+    ]
 
     sample_stats = getattr(inference_data, "sample_stats", None)
     divergence_count = None
     divergence_rate = None
+    divergences_by_chain = None
+    divergence_rate_by_chain = None
     if sample_stats is not None and "diverging" in sample_stats:
-        divergences = np.asarray(sample_stats["diverging"].values, dtype=bool)
-        divergence_count = int(divergences.sum())
-        divergence_rate = float(divergences.mean()) if divergences.size else None
+        divergence_data = sample_stats["diverging"]
+        raw_divergences = np.asarray(
+            getattr(divergence_data, "values", divergence_data)
+        )
+        if np.issubdtype(raw_divergences.dtype, np.number) and not np.isfinite(
+            raw_divergences
+        ).all():
+            raise ValueError("Sampler divergence indicators contain non-finite values.")
+        divergences = raw_divergences.astype(bool)
+        dimensions = tuple(getattr(divergence_data, "dims", ()))
+        if "chain" in dimensions:
+            chain_axis = dimensions.index("chain")
+            by_chain = np.moveaxis(divergences, chain_axis, 0).reshape(
+                divergences.shape[chain_axis], -1
+            )
+        elif divergences.ndim >= 2:
+            by_chain = divergences.reshape(divergences.shape[0], -1)
+        else:
+            by_chain = divergences.reshape(1, -1)
+        per_chain_counts = by_chain.sum(axis=1)
+        per_chain_draws = by_chain.shape[1]
+        divergence_count = int(per_chain_counts.sum())
+        divergence_rate = (
+            float(divergence_count / divergences.size) if divergences.size else None
+        )
+        divergences_by_chain = [int(value) for value in per_chain_counts.tolist()]
+        divergence_rate_by_chain = (
+            [float(value / per_chain_draws) for value in per_chain_counts.tolist()]
+            if per_chain_draws
+            else None
+        )
 
     posterior_sizes = posterior.sizes
+    chains = int(posterior_sizes.get("chain", 0))
+    kept_draws = int(posterior_sizes.get("draw", 0))
+    divergence_dimensions_match_posterior = (
+        divergence_count is not None
+        and divergences_by_chain is not None
+        and len(divergences_by_chain) == chains
+        and divergence_rate_by_chain is not None
+        and all(rate >= 0.0 for rate in divergence_rate_by_chain)
+        and (
+            sample_stats is not None
+            and "diverging" in sample_stats
+            and int(np.asarray(sample_stats["diverging"].values).size)
+            == chains * kept_draws
+        )
+    )
+    standard = PROFILES["standard"]
+    exact_standard_profile = (
+        profile_name == "standard"
+        and sampling is not None
+        and sampling == standard
+        and chains == standard.chains
+        and kept_draws == standard.draws
+    )
+    summary_mismatch_count = int(
+        (~diagnostics_frame["diagnostic_summary_consistent"].astype(bool)).sum()
+    )
+    rhat_unassessed = stochastic_parameter_count - int(finite_rhat.size)
+    bulk_ess_unassessed = stochastic_parameter_count - int(valid_bulk_ess.size)
+    tail_ess_unassessed = stochastic_parameter_count - int(valid_tail_ess.size)
+    mcse_unassessed = stochastic_parameter_count - int(valid_mcse.size)
+
+    checks = {
+        "full_standard_profile": bool(exact_standard_profile),
+        "all_stochastic_parameter_rhat_defined": bool(
+            stochastic_parameter_count > 0 and rhat_unassessed == 0
+        ),
+        "maximum_rank_normalized_rhat_at_most_1_01": bool(
+            finite_rhat.size > 0 and float(finite_rhat.max()) <= 1.01
+        ),
+        "no_stochastic_parameter_rhat_over_1_01": bool(
+            finite_rhat.size > 0 and int((finite_rhat > 1.01).sum()) == 0
+        ),
+        "divergence_dimensions_match_posterior": bool(
+            divergence_dimensions_match_posterior
+        ),
+        "zero_divergent_transitions": divergence_count == 0,
+        "bulk_ess_finite_and_positive_for_every_stochastic_parameter": bool(
+            stochastic_parameter_count > 0 and bulk_ess_unassessed == 0
+        ),
+        "tail_ess_finite_and_positive_for_every_stochastic_parameter": bool(
+            stochastic_parameter_count > 0 and tail_ess_unassessed == 0
+        ),
+        "mcse_finite_and_nonnegative_for_every_stochastic_parameter": bool(
+            stochastic_parameter_count > 0 and mcse_unassessed == 0
+        ),
+        "summary_statistics_match_direct_arviz": summary_mismatch_count == 0,
+    }
     diagnostics = {
-        "rhat_method": "ArviZ rank-normalized split R-hat",
+        "profile": profile_name,
+        "sampling_settings": (
+            {
+                "chains": sampling.chains,
+                "adapt_draws_per_chain": sampling.adapt,
+                "burnin_draws_per_chain": sampling.burnin,
+                "kept_draws_per_chain": sampling.draws,
+                "prior_draws": sampling.prior_draws,
+            }
+            if sampling is not None
+            else None
+        ),
+        "rhat_method": "ArviZ az.rhat(method='rank')",
+        "bulk_ess_method": "ArviZ az.ess(method='bulk')",
+        "tail_ess_method": "ArviZ az.ess(method='tail')",
+        "mcse_method": "ArviZ az.mcse(method='mean')",
+        "summary_cross_check": "Direct ArviZ diagnostics compared with az.summary per parameter",
+        "rhat_threshold": 1.01,
         "credible_interval": 0.90,
-        "chains": int(posterior_sizes.get("chain", 0)),
-        "kept_draws_per_chain": int(posterior_sizes.get("draw", 0)),
-        "parameter_count": int(len(summary)),
+        "chains": chains,
+        "kept_draws_per_chain": kept_draws,
+        "parameter_count": parameter_count,
+        "stochastic_parameter_count": stochastic_parameter_count,
+        "deterministic_prior_parameter_count": deterministic_parameter_count,
+        "deterministic_prior_families": sorted(deterministic_families),
+        "rhat_parameters_assessed": int(finite_rhat.size),
+        "rhat_parameters_unassessed": int(rhat_unassessed),
+        "rhat_parameters_not_applicable": deterministic_parameter_count,
         "max_r_hat": float(finite_rhat.max()) if finite_rhat.size else None,
         "median_r_hat": float(np.median(finite_rhat)) if finite_rhat.size else None,
         "parameters_r_hat_over_1_01": int((finite_rhat > 1.01).sum()),
         "parameters_r_hat_over_1_05": int((finite_rhat > 1.05).sum()),
+        "bulk_ess_parameters_assessed": int(valid_bulk_ess.size),
+        "bulk_ess_parameters_unassessed": int(bulk_ess_unassessed),
+        "bulk_ess_parameters_not_applicable": deterministic_parameter_count,
+        "bulk_ess_min": float(valid_bulk_ess.min()) if valid_bulk_ess.size else None,
+        "bulk_ess_median": float(np.median(valid_bulk_ess)) if valid_bulk_ess.size else None,
+        "tail_ess_parameters_assessed": int(valid_tail_ess.size),
+        "tail_ess_parameters_unassessed": int(tail_ess_unassessed),
+        "tail_ess_parameters_not_applicable": deterministic_parameter_count,
+        "tail_ess_min": float(valid_tail_ess.min()) if valid_tail_ess.size else None,
+        "tail_ess_median": float(np.median(valid_tail_ess)) if valid_tail_ess.size else None,
+        "mcse_parameters_assessed": int(valid_mcse.size),
+        "mcse_parameters_unassessed": int(mcse_unassessed),
+        "mcse_parameters_not_applicable": deterministic_parameter_count,
+        "mcse_mean_max": float(valid_mcse.max()) if valid_mcse.size else None,
+        "mcse_mean_median": float(np.median(valid_mcse)) if valid_mcse.size else None,
+        "mcse_mean_over_sd_parameters_assessed": int(valid_mcse_ratio.size),
+        "mcse_mean_over_sd_max": (
+            float(valid_mcse_ratio.max()) if valid_mcse_ratio.size else None
+        ),
+        "mcse_mean_over_sd_median": (
+            float(np.median(valid_mcse_ratio)) if valid_mcse_ratio.size else None
+        ),
+        "diagnostic_summary_mismatches": summary_mismatch_count,
         "divergence_count": divergence_count,
         "divergence_rate": divergence_rate,
+        "divergences_by_chain": divergences_by_chain,
+        "divergence_rate_by_chain": divergence_rate_by_chain,
+        "convergence_gate": {
+            "status": "PASS" if all(checks.values()) else "FAIL",
+            "checks": checks,
+            "interpretation": (
+                "Independent convergence evidence only. A PASS is not model approval, "
+                "causal validation or authorization for campaign use."
+            ),
+        },
         "interpretation": (
-            "Descriptive MCMC diagnostics only. These values do not constitute "
-            "model-use approval or prove causal validity."
+            "Descriptive MCMC diagnostics only. Deterministic-prior parameters are "
+            "marked not applicable; undefined diagnostics for stochastic or unknown "
+            "parameters are counted as unassessed and never treated as passes."
         ),
     }
     (output / "posterior_diagnostics.json").write_text(
         json.dumps(diagnostics, indent=2, default=str), encoding="utf-8"
     )
     return diagnostics
-
-
 
 def _write_sampling_failure(
     output: Path,
@@ -385,7 +760,13 @@ def run_meridian(
     # Save the fitted model before optional reporting so that a downstream chart failure
     # cannot discard the actual posterior and input-data/model specification.
     meridian_serde.save_meridian(mmm, str(output / "meridian_model.binpb"))
-    posterior_diagnostics = _write_posterior_diagnostics(mmm.inference_data, output)
+    posterior_diagnostics = _write_posterior_diagnostics(
+        mmm.inference_data,
+        output,
+        profile_name,
+        sampling,
+        model_spec=model_spec,
+    )
 
     health = reviewer.ModelReviewer(mmm).run()
     health.output_model_health_card(filename="model_health.html", filepath=str(output))
@@ -525,6 +906,9 @@ def run_meridian(
                 "training_only_automatic_a_spline" if train_only_aks else "meridian_geo_default"
             ),
             "selected_knot_locations": actual_knot_locations,
+            "selected_knot_count": (
+                len(actual_knot_locations) if actual_knot_locations is not None else None
+            ),
             "selected_knot_dates": (
                 [
                     pd.Timestamp(full_dates[index]).date().isoformat()

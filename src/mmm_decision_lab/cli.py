@@ -22,6 +22,7 @@ from mmm_decision_lab.config import (
 from mmm_decision_lab.data import download_dataset, load_dataset
 from mmm_decision_lab.eda import profile_panel
 from mmm_decision_lab.meridian_model import run_meridian
+from mmm_decision_lab.provenance import canonical_panel_provenance
 from mmm_decision_lab.quality import validate_panel
 
 
@@ -117,6 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "dataset_source_commit": SOURCE_COMMIT,
         "dataset_git_blob_sha1": SOURCE_GIT_BLOB_SHA1,
         "dataset_rows": len(frame),
+        "panel_provenance": canonical_panel_provenance(frame),
         "runtime": {
             "polars": pl.__version__,
             "duckdb": duckdb.__version__,
