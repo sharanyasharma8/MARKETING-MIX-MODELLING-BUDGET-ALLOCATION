@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from pathlib import Path
@@ -103,6 +104,11 @@ def summarize_experiment_budget_evidence(
             or analysis.get("evidence_eligible") is not True
             or analysis.get("review_status") != "INDEPENDENTLY_REVIEWED"
         ):
+            continue
+        analysis_hash = hashlib.sha256(
+            json.dumps(analysis, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        if analysis_hash != record.get("analysis_file_hash"):
             continue
 
         metadata = analysis.get("experiment_metadata", {})
