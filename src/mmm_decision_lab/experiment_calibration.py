@@ -178,10 +178,14 @@ def compare_experiment_with_mmm_posterior(
         not isinstance(estimators, Mapping)
         or not isinstance(primary_effect, Mapping)
         or not isinstance(estimators.get(primary_name), Mapping)
-        or dict(primary_effect) != dict(estimators[primary_name])
+        or any(
+            key not in estimators[primary_name]
+            or estimators[primary_name][key] != value
+            for key, value in primary_effect.items()
+        )
     ):
         return _not_comparable(
-            ["The reported primary effect does not match the selected estimator output."]
+            ["The reported primary effect fields do not match the selected estimator output."]
         )
 
     provenance = experiment_result.get("provenance", {})
