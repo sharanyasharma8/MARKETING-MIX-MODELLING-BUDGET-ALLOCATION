@@ -1,0 +1,167 @@
+name: Priority 1 standard AKS validation
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# Use the same serialized lane as the primary Meridian and seven-scenario workflows.
+concurrency:
+  group: account3-standard-evidence-refs/heads/main-v3
+  cancel-in-progress: false
+
+jobs:
+  standard-aks:
+    name: Standard AKS candidate on PR #56
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/run-standard-aks' &&
+      github.event.comment.user.login == 'sharanyasharma8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Resolve and validate the exact candidate pull request head
+        id: candidate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pullNumber = context.issue.number;
+            const { data: pull } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: pullNumber,
+            });
+
+            const expectedRepository = `${owner}/${repo}`;
+            if (pull.state !== "open") {
+              core.setFailed("The candidate pull request must remain open during standard validation.");
+              return;
+            }
+            if (pull.base.ref !== "main") {
+              core.setFailed("The candidate pull request must target main.");
+              return;
+            }
+            if (pull.head.ref !== "priority1/aks-posterior-diagnostics") {
+              core.setFailed("This command is restricted to priority1/aks-posterior-diagnostics.");
+              return;
+            }
+            if (!pull.head.repo || pull.head.repo.full_name !== expectedRepository) {
+              core.setFailed("The candidate must come from a branch in this repository, not a fork.");
+              return;
+            }
+            if (pull.user.login !== "sharanyasharma8") {
+              core.setFailed("The candidate pull request author does not match the repository owner.");
+              return;
+            }
+
+            core.setOutput("head_sha", pull.head.sha);
+            core.notice(`Validating PR #${pull.number} head ${pull.head.sha} on the main-branch workflow context.`);
+
+      - name: Check out the exact candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.candidate.outputs.head_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify candidate checkout
+        env:
+          EXPECTED_SHA: ${{ steps.candidate.outputs.head_sha }}
+        run: |
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Candidate SHA: $ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install pinned Meridian and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+
+      - name: Verify the required runtime
+        run: |
+          python --version
+          python - <<'PY'
+          import meridian
+          assert meridian.__version__ == "2.2.2", meridian.__version__
+          print("Google Meridian", meridian.__version__)
+          PY
+
+      - name: Record workflow and candidate provenance
+        env:
+          CANDIDATE_SHA: ${{ steps.candidate.outputs.head_sha }}
+          WORKFLOW_REF: ${{ github.ref }}
+          WORKFLOW_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          mkdir -p artifacts/meridian-standard-train-only-aks
+          python - <<'PY'
+          import json
+          import os
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          record = {
+              "schema_version": "mmm-standard-aks-candidate-source.v1",
+              "workflow": "Priority 1 standard AKS validation",
+              "workflow_ref": os.environ["WORKFLOW_REF"],
+              "workflow_sha": os.environ["WORKFLOW_SHA"],
+              "candidate_repository": "sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION",
+              "candidate_branch": "priority1/aks-posterior-diagnostics",
+              "candidate_commit": os.environ["CANDIDATE_SHA"],
+              "pull_request": int(os.environ["PR_NUMBER"]),
+              "workflow_run_id": int(os.environ["RUN_ID"]),
+              "workflow_run_attempt": int(os.environ["RUN_ATTEMPT"]),
+              "profile": "standard",
+              "time_effects": "training-only-aks",
+              "meridian_version": "2.2.2",
+              "seed": 2026,
+              "holdout_weeks": 13,
+              "created_at_utc": datetime.now(UTC).isoformat(),
+              "interpretation": (
+                  "The workflow runs in the main default-branch context but checks out "
+                  "the exact open PR head so the candidate can be evaluated before merge."
+              ),
+          }
+          Path("artifacts/meridian-standard-train-only-aks/candidate_source.json").write_text(
+              json.dumps(record, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+
+      - name: Run full standard-profile training-only AKS model
+        env:
+          XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+          XLA_FLAGS: "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+          TF_CPP_MIN_LOG_LEVEL: "2"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          NUMEXPR_NUM_THREADS: "1"
+          TF_NUM_INTRAOP_THREADS: "1"
+          TF_NUM_INTEROP_THREADS: "1"
+        run: |
+          mmm-lab run \
+            --profile standard \
+            --holdout-weeks 13 \
+            --seed 2026 \
+            --spend-constraint 0.30 \
+            --train-only-aks \
+            --output artifacts/meridian-standard-train-only-aks
+
+      - name: Upload complete standard AKS candidate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meridian-standard-train-only-aks-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: artifacts/meridian-standard-train-only-aks/
+          if-no-files-found: warn
+          retention-days: 30
