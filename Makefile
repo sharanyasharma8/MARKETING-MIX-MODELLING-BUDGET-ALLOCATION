@@ -1,7 +1,10 @@
-.PHONY: install test lint validate baseline run
+.PHONY: install install-core test lint validate baseline run reproduce-clean-room
 
 install:
 	python -m pip install -e ".[mmm,dev]"
+
+install-core:
+	python -m pip install -e ".[dev]"
 
 test:
 	pytest -q
@@ -17,3 +20,6 @@ baseline:
 
 run:
 	mmm-lab run --profile standard
+
+reproduce-clean-room:
+	python scripts/run_clean_room_reproduction.py

@@ -1,6 +1,53 @@
 name: Reproducible MMM post-fit decision review
 
 on:
+  workflow_call:
+    inputs:
+      model_run_id:
+        description: Actions run containing the retained standard primary Meridian fit
+        type: string
+        required: false
+        default: "47525444481"
+      sensitivity_run_id:
+        description: Completed seven-scenario sensitivity and falsification workflow run
+        type: string
+        required: false
+        default: "47414190377"
+      falsification_run_id:
+        description: Must be the same completed run as sensitivity_run_id
+        type: string
+        required: false
+        default: "47414190377"
+      geo_predictive_run_id:
+        description: Geographic predictive evidence workflow run
+        type: string
+        required: false
+        default: "47321619817"
+      geo_health_run_id:
+        description: Geographic health evidence workflow run
+        type: string
+        required: false
+        default: "47320126129"
+      geo_diagnostics_run_id:
+        description: Geographic convergence evidence workflow run
+        type: string
+        required: false
+        default: "47320126129"
+      geo_transportability_run_id:
+        description: Saved independent geographic transportability review (no refit)
+        type: string
+        required: false
+        default: "47529071237"
+      identifiability_run_id:
+        description: Training-period identifiability workflow run
+        type: string
+        required: false
+        default: "47328402592"
+      require_clean_room:
+        description: Require a successful Python 3.11 and 3.12 clean-room matrix from the caller workflow
+        type: boolean
+        required: false
+        default: false
   workflow_run:
     workflows:
       - MMM sensitivity and falsification evidence
@@ -13,7 +60,7 @@ on:
       model_run_id:
         description: Actions run containing the standard primary Meridian fit
         required: true
-        default: "47153434057"
+        default: "47525444481"
       sensitivity_run_id:
         description: sensitivity evidence workflow run containing the seven scenario-start and result artifacts
         required: true
@@ -32,10 +79,19 @@ on:
         description: Actions run containing geographic sampler diagnostics
         required: true
         default: "47320126129"
+      geo_transportability_run_id:
+        description: Actions run containing the saved independent geographic transportability review
+        required: true
+        default: "47529071237"
       identifiability_run_id:
         description: Actions run containing the identifiability assessment artifact
         required: true
         default: "47328402592"
+      require_clean_room:
+        description: Require a successful clean-room reproduction manifest for each supported Python version
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   actions: read
@@ -51,12 +107,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      MODEL_RUN_ID: ${{ inputs.model_run_id || '47153434057' }}
+      MODEL_RUN_ID: ${{ inputs.model_run_id || '47525444481' }}
       SENSITIVITY_RUN_ID: ${{ inputs.sensitivity_run_id || github.event.workflow_run.id || '' }}
       FALSIFICATION_RUN_ID: ${{ inputs.falsification_run_id || github.event.workflow_run.id || '' }}
       GEO_PREDICTIVE_RUN_ID: ${{ inputs.geo_predictive_run_id || '47321619817' }}
       GEO_HEALTH_RUN_ID: ${{ inputs.geo_health_run_id || '47320126129' }}
       GEO_DIAGNOSTICS_RUN_ID: ${{ inputs.geo_diagnostics_run_id || '47320126129' }}
+      GEO_TRANSPORTABILITY_RUN_ID: ${{ inputs.geo_transportability_run_id || '47529071237' }}
       IDENTIFIABILITY_RUN_ID: ${{ inputs.identifiability_run_id || '47328402592' }}
     steps:
       - name: Checkout repository
@@ -69,7 +126,7 @@ jobs:
           cache: pip
 
       - name: Install project and review dependencies
-        run: python -m pip install -e ".[dev]"
+        run: python -m pip install -e ".[mmm,dev]"
 
       - name: Validate the completed sensitivity evidence run and resolve its analysis revision
         env:
@@ -128,10 +185,17 @@ jobs:
           }, indent=2))
           PY
 
+      - name: Enforce pinned primary AKS model identity
+        run: |
+          if [ "$MODEL_RUN_ID" != "47525444481" ]; then
+            echo "This release review is pinned to standard AKS run #47525444481; refusing a different model artifact."
+            exit 1
+          fi
+
       - name: Download standard primary Meridian artifact
         uses: actions/download-artifact@v4
         with:
-          name: meridian-model-${{ env.MODEL_RUN_ID }}
+          name: meridian-standard-train-only-aks-${{ env.MODEL_RUN_ID }}-attempt-1
           repository: ${{ github.repository }}
           run-id: ${{ env.MODEL_RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -189,6 +253,15 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: artifacts/downloads/geo-diagnostics
 
+      - name: Download independent post-fit geographic transportability assessment
+        uses: actions/download-artifact@v4
+        with:
+          name: geo-transportability-review-d533b0892d2d36da5e7395c1e5f6fd7086f5d4a4
+          repository: ${{ github.repository }}
+          run-id: ${{ env.GEO_TRANSPORTABILITY_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/downloads/geo-transportability
+
       - name: Download identifiability assessment
         uses: actions/download-artifact@v4
         with:
@@ -244,26 +317,34 @@ jobs:
             --geo-diagnostics-source artifacts/downloads/geo-diagnostics \
             --identifiability-source artifacts/downloads/identifiability \
             --falsification-source artifacts/downloads/evidence \
+            --geo-transportability-source artifacts/downloads/geo-transportability \
             --output-root artifacts/prepared
 
-      - name: Generate independent model diagnostics from the saved primary artifact
+      - name: Recompute prior-aware diagnostics from the saved AKS model (no refit)
+        run: |
+          python scripts/recompute_saved_aks_diagnostics.py --artifact-dir artifacts/prepared/model_run
+
+      - name: Generate independent model diagnostics from the saved AKS artifact
         run: |
           python - <<'PY'
+          import json
           from pathlib import Path
           from mmm_decision_lab import predictive_diagnostics
 
 
+          artifact = Path("artifacts/prepared/model_run")
+          candidate = json.loads((artifact / "candidate_source.json").read_text(encoding="utf-8"))
           result = predictive_diagnostics.run_review(
-              artifact_dir=Path("artifacts/prepared/model_run"),
+              artifact_dir=artifact,
               output_dir=Path("artifacts/prepared/model_diagnostics"),
               revenue_panel_path=Path("artifacts/inputs/geo_all_channels.csv"),
-              workflow_run_id=47153434057,
-              artifact_id=15753848694,
-              original_model_commit="d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
-              workflow_head_sha="d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc",
-              artifact_sha256="f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf",
+              workflow_run_id=47525444481,
+              artifact_id=15935818860,
+              original_model_commit=candidate["candidate_commit"],
+              workflow_head_sha=candidate["workflow_sha"],
+              artifact_sha256="7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316",
           )
-          print({"disposition": result["disposition"], "diagnostics": "saved-artifact-only"})
+          print({"disposition": result["disposition"], "diagnostics": "saved-model-only"})
           PY
 
       - name: Execute integrated mmm-review
@@ -278,6 +359,15 @@ jobs:
             --identifiability-dir artifacts/prepared/identifiability \
             --diagnostics-dir artifacts/prepared/model_diagnostics \
             --calibration-dir artifacts/prepared/calibration
+
+
+      - name: Download clean-room Python matrix evidence
+        if: ${{ inputs.require_clean_room }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mmm-clean-room-py*
+          path: artifacts/reproducibility/clean-room
+          merge-multiple: false
 
       - name: Summarize integrated review status
         if: always()
@@ -295,14 +385,32 @@ jobs:
               print(f"{stage['status']:12} {stage['name']}: {stage['summary']}")
           PY
 
+
+      - name: Verify saved evidence and reconcile report provenance
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODEL_RUN_ID: ${{ inputs.model_run_id || '47525444481' }}
+          SENSITIVITY_RUN_ID: ${{ inputs.sensitivity_run_id || '47414190377' }}
+          GEO_PREDICTIVE_RUN_ID: ${{ inputs.geo_predictive_run_id || '47321619817' }}
+          GEO_HEALTH_RUN_ID: ${{ inputs.geo_health_run_id || '47320126129' }}
+          GEO_DIAGNOSTICS_RUN_ID: ${{ inputs.geo_diagnostics_run_id || '47320126129' }}
+          GEO_TRANSPORTABILITY_RUN_ID: ${{ inputs.geo_transportability_run_id || '47529071237' }}
+          IDENTIFIABILITY_RUN_ID: ${{ inputs.identifiability_run_id || '47328402592' }}
+          REQUIRE_CLEAN_ROOM: ${{ inputs.require_clean_room || false }}
+        run: python scripts/finalize_reproducibility_manifest.py --root .
+
       - name: Upload the complete review bundle
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mmm-final-review-${{ github.run_id }}
           path: |
-            artifacts/final_review/
+            artifacts/downloads/
+            artifacts/inputs/
             artifacts/prepared/
             artifacts/aggregate-sensitivity/
+            artifacts/reproducibility/clean-room/
+            artifacts/final_review/
           if-no-files-found: error
           retention-days: 30

@@ -377,6 +377,8 @@ def _panel_provenance_stage(
             expected_geo_ids = PRIMARY_MODEL_REFERENCE.get("geography_ids")
         else:
             expected_geo_ids = None
+    candidate_panel = manifest.get("panel_provenance")
+    candidate_panel = candidate_panel if isinstance(candidate_panel, dict) else {}
     expected = {
         "source_commit": manifest.get("dataset_source_commit"),
         "source_git_blob_sha1": manifest.get("dataset_git_blob_sha1"),
@@ -415,6 +417,24 @@ def _panel_provenance_stage(
     try:
         frame = pd.read_csv(panel_path)
         actual = canonical_panel_provenance(frame)
+        candidate_fields = (
+            "source_repository",
+            "source_commit",
+            "source_git_blob_sha1",
+            "row_count",
+            "geography_count",
+            "geography_ids",
+            "week_count",
+            "panel_start",
+            "panel_end",
+            "fingerprint_version",
+            "canonical_panel_sha256",
+        )
+        candidate_panel_mismatches = [
+            f"run_manifest panel_provenance {key} differs from the independently fingerprinted panel"
+            for key in candidate_fields
+            if key in candidate_panel and candidate_panel.get(key) != actual.get(key)
+        ]
     except Exception as exc:
         return (
             _stage(
@@ -466,9 +486,25 @@ def _panel_provenance_stage(
         "historical_panel_git_blob_sha1": computed_git_blob_sha1,
         "expected_geography_ids": expected_ids,
         "geography_ids_verified": bool(expected_ids and actual_ids and sorted(str(v) for v in expected_ids) == sorted(str(v) for v in actual_ids)),
+        "candidate_manifest_canonical_panel_sha256": candidate_panel.get("canonical_panel_sha256"),
+        "candidate_manifest_fingerprint_version": candidate_panel.get("fingerprint_version"),
+        "candidate_manifest_hash_status": "NOT_ASSESSED",
         "archived_primary_canonical_sha256": None,
         "archived_primary_hash_status": "unavailable_in_original_primary_manifest",
     }
+    mismatches.extend(candidate_panel_mismatches)
+    candidate_hash = candidate_panel.get("canonical_panel_sha256")
+    candidate_fingerprint_version = candidate_panel.get("fingerprint_version")
+    candidate_hash_status = "NOT_ASSESSED"
+    if candidate_hash and candidate_fingerprint_version:
+        candidate_hash_status = (
+            "MATCHED"
+            if candidate_hash == actual.get("canonical_panel_sha256")
+            and candidate_fingerprint_version == actual.get("fingerprint_version")
+            else "MISMATCHED"
+        )
+    detail["candidate_manifest_hash_status"] = candidate_hash_status
+
     if mismatches:
         return (
             _stage(
@@ -482,16 +518,42 @@ def _panel_provenance_stage(
             ),
             actual,
         )
+    if candidate_hash_status == "MATCHED":
+        return (
+            _stage(
+                "panel_provenance",
+                "PASS",
+                "The current model candidate's versioned canonical panel SHA-256, pinned source commit/blob, dimensions, geography IDs and date coverage match the independently fingerprinted panel. The historical baseline's missing canonical hash remains NOT_ASSESSED for direct historical comparison.",
+                inputs=[str(panel_path), "run_manifest.json", "data_profile.json"],
+                provenance=detail,
+                details={
+                    "fingerprint_version": actual.get("fingerprint_version"),
+                    "candidate_manifest_hash_status": candidate_hash_status,
+                    "historical_primary_hash_status": "NOT_ASSESSED",
+                    "expected_geography_ids": expected_ids,
+                    "actual_geography_ids": actual_ids,
+                    "geography_ids_verified": bool(
+                        expected_ids
+                        and actual_ids
+                        and sorted(str(value) for value in expected_ids)
+                        == sorted(str(value) for value in actual_ids)
+                    ),
+                },
+            ),
+            actual,
+        )
+
     return (
         _stage(
             "panel_provenance",
             "WARNING",
-            "The historical panel's raw Git blob SHA-1, pinned source commit, dimensions, geography IDs and date coverage match. The archived primary fit still has no versioned canonical panel SHA-256 for direct canonical-fingerprint equality.",
+            "The pinned source commit/blob, dimensions, geography IDs and date coverage match. The current model manifest does not provide a comparable versioned canonical panel SHA-256; direct canonical-fingerprint verification is therefore NOT_ASSESSED.",
             inputs=[str(panel_path), "run_manifest.json", "data_profile.json"],
-            warnings=["archived primary run has no canonical panel SHA-256"],
+            warnings=["current model manifest has no comparable canonical panel SHA-256"],
             provenance=detail,
             details={
                 "fingerprint_version": actual.get("fingerprint_version"),
+                "candidate_manifest_hash_status": candidate_hash_status,
                 "expected_geography_ids": expected_ids,
                 "actual_geography_ids": actual_ids,
                 "geography_ids_verified": bool(

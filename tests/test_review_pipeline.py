@@ -293,6 +293,38 @@ def test_manifest_and_quality_dimensions_must_match_data_profile(tmp_path: Path)
     assert any("dataset_rows differs" in error for error in stage["errors"])
 
 
+def test_current_candidate_panel_fingerprint_is_verified_and_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mmm_decision_lab import review_pipeline
+    from mmm_decision_lab.provenance import canonical_panel_provenance
+
+    monkeypatch.setattr(
+        review_pipeline,
+        "_git_blob_sha1",
+        lambda path: "855e25fe5f76cc895d458f456f7a1d45ba5d87b8",
+    )
+    artifacts = _model_artifacts(tmp_path / "model_run")
+    panel = _historical_panel()
+    manifest = json.loads((artifacts / "run_manifest.json").read_text(encoding="utf-8"))
+    manifest["panel_provenance"] = canonical_panel_provenance(panel)
+    _write_json(artifacts / "run_manifest.json", manifest)
+    panel_path = tmp_path / "current-candidate-panel.csv"
+    panel.to_csv(panel_path, index=False)
+
+    result = run_review_pipeline(
+        artifacts,
+        tmp_path / "review",
+        historical_panel=panel_path,
+    )
+
+    stage = next(item for item in result["stages"] if item["name"] == "panel_provenance")
+    assert stage["status"] == "PASS"
+    assert stage["provenance"]["candidate_manifest_hash_status"] == "MATCHED"
+    assert stage["details"]["historical_primary_hash_status"] == "NOT_ASSESSED"
+    assert "current model candidate's versioned canonical panel SHA-256" in stage["summary"]
+
+
 def test_historical_panel_geography_ids_are_verified(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from mmm_decision_lab import review_pipeline
 

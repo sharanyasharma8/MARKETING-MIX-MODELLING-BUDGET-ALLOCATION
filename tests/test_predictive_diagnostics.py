@@ -152,9 +152,10 @@ def _make_artifact(tmp_path):
         ]
     )
     posterior.to_csv(artifact / "posterior_summary.csv", index=False)
-    posterior[["parameter", "r_hat", "ess_bulk", "ess_tail"]].to_csv(
-        artifact / "rhat_by_parameter.csv", index=False
-    )
+    parameter_diagnostics = posterior[["parameter", "r_hat", "ess_bulk", "ess_tail"]].copy()
+    # Synthetic fixtures have no serialized ModelSpec, so declare their parameters stochastic.
+    parameter_diagnostics["deterministic_prior"] = False
+    parameter_diagnostics.to_csv(artifact / "rhat_by_parameter.csv", index=False)
     channel_rows = []
     for channel, prior_roi, post_roi in [("Channel0", 1.5, 1.0), ("Channel1", 1.7, 1.2)]:
         for distribution, roi, mroi in [("prior", prior_roi, 0.5), ("posterior", post_roi, 0.4)]:
@@ -341,14 +342,15 @@ def test_default_run_identity_does_not_pass_for_synthetic_manifest(tmp_path):
 
     review = run_review(artifact, output)
 
-    assert DEFAULT_WORKFLOW_RUN_ID == 47153434057
-    assert DEFAULT_ARTIFACT_ID == 15753848694
-    assert DEFAULT_MODEL_COMMIT == "d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc"
-    assert DEFAULT_RUN_HEAD_SHA == DEFAULT_MODEL_COMMIT
-    assert DEFAULT_ARTIFACT_SHA256 == "f9d116a2a87db0c360ff94c23bfc838f46a67ce20bd7b05400d4f1affd065abf"
+    assert DEFAULT_WORKFLOW_RUN_ID == 47525444481
+    assert DEFAULT_ARTIFACT_ID == 15935818860
+    assert DEFAULT_MODEL_COMMIT == "4164295340a186fa0c4af6457ba5a28c00a9209d"
+    assert DEFAULT_RUN_HEAD_SHA == "f1223c5f1e8fcabb76fb35ee86c92918c8556c49"
+    assert DEFAULT_ARTIFACT_SHA256 == "7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316"
     assert review["provenance"]["workflow_run_id"] == DEFAULT_WORKFLOW_RUN_ID
     assert review["provenance"]["artifact_id"] == DEFAULT_ARTIFACT_ID
     assert review["provenance"]["artifact_run_association_status"] == "WARNING"
+    assert review["provenance"]["artifact_name"] is None
     assert review["dispositions"]["provenance"] == "WARNING"
     assert review["dispositions"]["artifact_run_association"] == "WARNING"
     assert "dataset_source_commit" in review["provenance"]["manifest_identity_mismatches"]

@@ -9,7 +9,7 @@ A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** pr
 
 ## Current project and decision-use status
 
-**Portfolio/software status: `COMPLETE` (release candidate; not yet tagged).** Core CI, cross-version packaging, clean-clone reproducibility and saved-posterior restoration checks have passed on the current PR stack. PR #60 documentation and PR #61 report-bundle integration remain open; a release tag has not yet been created, so this is not labelled `RELEASED_WITH_DOCUMENTED_LIMITATIONS` yet.
+**Portfolio/software status: `COMPLETE` (release candidate; not yet tagged).** PR #60 documentation closeout is merged at `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`. PR #61 has been rebased onto that main revision at head `c8266270cf84ac1494278bea53c0aa90aa15cd09`; exact-head CI [#47551439500](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439500), packaging [#47551439577](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439577), and clean-clone/review [#47551439733](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733) all passed. The post-rebase run produced stakeholder bundle [#15945289288](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733/artifacts/15945289288), SHA-256 `20ba34aa3973e1386184d91cd522113f5a105e768017b11f7cd198a59bc62d05`. The project remains a release candidate until PR #61 is merged and the `v1.0.0` tag is created; only then should the software label become `RELEASED_WITH_DOCUMENTED_LIMITATIONS`.
 
 **Statistical/campaign-use status: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.** The current standard AKS fit fails its strict convergence gate, national temporal predictive fit remains weak, held-out geography results do not establish transportability, sensitivity has 0/7 decision-evidence-eligible scenarios, and no genuine advertiser experiment data are available. Successful code execution, model-health summaries, packaging or report generation do not override these limitations.
 
@@ -195,6 +195,31 @@ Observational MMM relies on assumptions about conditional exchangeability, unmea
 
 This is an educational implementation, not a production decision system or formal model-validation opinion. See [causal assumptions](docs/CAUSAL_ASSUMPTIONS.md).
 
+## Clean-clone deterministic reproduction
+
+For a reproducible software/data check without Bayesian sampling, install the declared core and development dependencies:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+python -m pip check
+ruff check .
+pytest -q
+make reproduce-clean-room
+```
+
+The clean-room command forces retrieval of the immutable Google Meridian CSV into a temporary directory, verifies its Git blob SHA-1 and canonical panel fingerprint, rebuilds the data-quality and profile outputs, regenerates the chronological OLS benchmark and training-period identifiability assessment, and records command exit codes, dependency versions, logs and file SHA-256 hashes under `artifacts/clean-room-reproduction/`. It rejects a dirty checkout, a commit mismatch in CI, an unsupported Python version, missing outputs or panel-provenance mismatch.
+
+GitHub Actions repeats this exercise from fresh checkouts on Python 3.11 and 3.12. It then assembles the retained saved-model and independent-evidence artifacts and regenerates the integrated JSON/HTML review. That saved-evidence stage does not run Meridian MCMC. The separate Bayesian workflow remains an explicit, expensive model-fit operation and is not part of deterministic reproduction.
+
+The `.[dev]` extra is sufficient for the deterministic pipeline and saved-evidence review. Install `.[mmm,dev]` only when deliberately running the optional Google Meridian model runtime. A technically successful reproduction does not imply statistical model acceptance or campaign-use approval; the governance status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+
+See [the reproducible runbook](docs/REPRODUCIBLE_RUNBOOK.md) for the retained workflow run IDs, artifact digests, evidence freshness handling and complete end-to-end procedure.
+
+
 ## Tests and CI
 
     ruff check .
@@ -241,7 +266,7 @@ After a modelling run, generate an evidence-based review and a self-contained HT
     python -m mmm_decision_lab.governance --artifacts artifacts
     python -m mmm_decision_lab.reporting --artifacts artifacts
 
-Governance writes a machine-readable assessment, a severity-based findings register and a Markdown summary. Reporting renders available evidence into a self-contained HTML stakeholder report and explicitly labels missing results. The report renderer is the project's stakeholder-facing presentation output; it is not a model approval and it does not replace an evidence review. The earlier HTML in [artifact #15936993978](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47530683131/artifacts/15936993978) is superseded because it used the old #471534 primary. The latest successful exact-head clean-clone bundle is [run #47547421973 / artifact #15944002339](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973/artifacts/15944002339). It correctly shows current AKS temporal metrics, primary artifact ID/SHA, 7/7 sensitivity executions with 0/7 eligible, all eight PR #62 per-geography negative R² rows, the separate portfolio/campaign statuses and `tau_g[Geo10]` unassessed. One optional native `geo_level_metrics.csv` warning remains next to the supplementary per-geography table and is being clarified by Account 1. The generated HTML is not tracked in the repository. The experiment-intake module validates genuine incrementality-study evidence and can prepare Meridian ROI-prior calibration, but **the repository currently contains no genuine geo-lift, conversion-lift or randomized experiment results**; its evidence state is `NO_EXPERIMENTS_AVAILABLE`. A complete technical evidence set may become ready for independent review, but the project remains **not approved for real campaign decisions** because it uses simulated data and has no external experimental calibration.
+Governance writes a machine-readable assessment, a severity-based findings register and a Markdown summary. Reporting renders available evidence into a self-contained HTML stakeholder report and explicitly labels unavailable results. The report is a presentation of retained evidence, not a model approval or substitute for independent review. The earlier HTML in [artifact #15936993978](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47530683131/artifacts/15936993978) is historical because it used the superseded #471534 primary model. The latest post-rebase clean-clone bundle is [run #47551439733 / artifact #15945289288](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733/artifacts/15945289288), archive SHA-256 `20ba34aa3973e1386184d91cd522113f5a105e768017b11f7cd198a59bc62d05`. The run completed both clean-room Python environments and rebuilt the saved-evidence review from the current AKS, sensitivity/falsification and supplementary geographic artifacts. The optional primary/native `geo_level_metrics.csv` export is not supplied; the separate PR #62 post-fit table contains the eight held-out geography rows, so the native-export empty-state wording is only a minor presentation note and does not mean those supplementary rows are missing. Generated HTML is retained in the workflow artifact, not tracked in Git. The experiment-intake module validates genuine incrementality-study evidence and can prepare Meridian ROI-prior calibration, but **the repository currently contains no genuine geo-lift, conversion-lift or randomized experiment results**; its evidence state is `NO_EXPERIMENTS_AVAILABLE`. The project remains **not approved for real campaign decisions** because it uses simulated data and has no external experimental calibration.
 
 ## One-command integrated review
 
