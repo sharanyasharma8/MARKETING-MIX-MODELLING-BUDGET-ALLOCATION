@@ -199,9 +199,10 @@ def compare_experiment_with_mmm_posterior(
         return _not_comparable(
             ["The original experiment observation file was not checksum-verified."]
         )
-    if provenance.get("source_sha256") != str(
-        experiment_manifest.get("source", {}).get("sha256", "")
-    ):
+    manifest_source = experiment_manifest.get("source")
+    if not isinstance(manifest_source, Mapping):
+        return _not_comparable(["The experiment manifest source provenance is missing or malformed."])
+    if provenance.get("source_sha256") != str(manifest_source.get("sha256", "")):
         return _not_comparable(
             ["The analysed observation checksum does not match the experiment manifest."]
         )
@@ -217,6 +218,15 @@ def compare_experiment_with_mmm_posterior(
         return _not_comparable(
             ["The independently reviewed experiment evidence registry was not supplied."]
         )
+    registry_ids = [str(item.get("experiment_id", "")).strip() for item in registry]
+    if any(not identifier for identifier in registry_ids) or len(registry_ids) != len(
+        set(registry_ids)
+    ):
+        return {
+            "status": "DATA_INVALID",
+            "calibration_claimed": False,
+            "reasons": ["The evidence registry contains missing or duplicate experiment IDs."],
+        }
     analysis_payload = {
         key: value for key, value in experiment_result.items() if not key.startswith("_")
     }

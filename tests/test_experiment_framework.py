@@ -13,7 +13,10 @@ from mmm_decision_lab.experiment_analysis import (
     register_experiment_evidence,
     validate_experiment_data,
 )
-from mmm_decision_lab.experiment_budget import _channel_comparisons
+from mmm_decision_lab.experiment_budget import (
+    _channel_comparisons,
+    summarize_experiment_budget_evidence,
+)
 from mmm_decision_lab.experiment_calibration import (
     ALIGNMENT_FIELDS,
     compare_experiment_with_mmm_posterior,
@@ -444,6 +447,117 @@ def test_calibration_rejects_posterior_file_with_wrong_checksum(tmp_path) -> Non
 
     assert result["status"] == "DATA_INVALID"
     assert "SHA-256" in result["reasons"][0]
+
+
+
+def test_budget_view_ignores_calibration_not_bound_to_registered_analysis(tmp_path) -> None:
+    manifest, observations_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observations_path, n_permutations=99, seed=47
+    )
+    registry_path = tmp_path / "registry.json"
+    register_experiment_evidence(
+        analysis,
+        manifest,
+        registry_path,
+        observations_source=observations_path,
+        reviewed_by="Independent reviewer",
+        review_reference="review/46",
+        reviewed_at="2026-12-05",
+    )
+    analysis_path = tmp_path / "analysis.json"
+    analysis_payload = {
+        key: value for key, value in analysis.items() if not key.startswith("_")
+    }
+    analysis_path.write_text(json.dumps(analysis_payload), encoding="utf-8")
+    stale_comparison_path = tmp_path / "stale_comparison.json"
+    stale_comparison_path.write_text(
+        json.dumps(
+            {
+                "experiment_id": manifest["experiment_id"],
+                "estimand": manifest["estimand"],
+                "manifest_sha256": json.loads(registry_path.read_text())[0]["manifest_sha256"],
+                "analysis_file_hash": "f" * 64,
+                "status": "CALIBRATION_COMPLETE",
+                "difference_mmm_median_minus_experiment": 12.0,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = summarize_experiment_budget_evidence(
+        registry_path,
+        [analysis_path],
+        calibration_sources=[stale_comparison_path],
+    )
+
+    assert result["experiment_count"] == 1
+    row = result["evidence_rows"][0]
+    assert row["calibration_status"] == "NOT_ASSESSED"
+    assert row["calibration_provenance_status"] == "STALE_OR_UNVERIFIED_COMPARISON"
+    assert row["mmm_experiment_difference"] is None
+
+
+def test_budget_view_rejects_duplicate_analysis_ids(tmp_path) -> None:
+    manifest, observations_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observations_path, n_permutations=99, seed=53
+    )
+    registry_path = tmp_path / "registry.json"
+    register_experiment_evidence(
+        analysis,
+        manifest,
+        registry_path,
+        observations_source=observations_path,
+        reviewed_by="Independent reviewer",
+        review_reference="review/47",
+        reviewed_at="2026-12-05",
+    )
+    analysis_path = tmp_path / "analysis.json"
+    analysis_payload = {
+        key: value for key, value in analysis.items() if not key.startswith("_")
+    }
+    analysis_path.write_text(json.dumps(analysis_payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Duplicate experiment IDs"):
+        summarize_experiment_budget_evidence(
+            registry_path, [analysis_path, analysis_path]
+        )
+
+
+def test_calibration_rejects_duplicate_registry_ids(tmp_path) -> None:
+    manifest, observations_path = _make_genuine_experiment_inputs(tmp_path)
+    analysis = analyze_randomized_experiment(
+        manifest, observations_path, n_permutations=99, seed=59
+    )
+    register_experiment_evidence(
+        analysis,
+        manifest,
+        tmp_path / "registry.json",
+        observations_source=observations_path,
+        reviewed_by="Independent reviewer",
+        review_reference="review/48",
+        reviewed_at="2026-12-05",
+    )
+    registry = json.loads((tmp_path / "registry.json").read_text(encoding="utf-8"))
+    registry.append(dict(registry[0]))
+    posterior_path = tmp_path / "posterior.csv"
+    pd.DataFrame({"posterior_effect": np.linspace(0.0, 1.0, 200)}).to_csv(
+        posterior_path, index=False
+    )
+    metadata = {field: manifest[field] for field in ALIGNMENT_FIELDS}
+    metadata["posterior_kind"] = "experimental_estimand_posterior"
+
+    result = compare_experiment_with_mmm_posterior(
+        analysis,
+        manifest,
+        posterior_path,
+        metadata,
+        registry,
+    )
+
+    assert result["status"] == "DATA_INVALID"
+    assert "duplicate experiment IDs" in result["reasons"][0]
 
 
 def test_no_experiment_evidence_is_not_assessed() -> None:

@@ -1,6 +1,8 @@
 name: Experiment calibration validation
 
 on:
+  push:
+    branches: [experimental-calibration]
   pull_request:
     branches: [main]
     paths:
