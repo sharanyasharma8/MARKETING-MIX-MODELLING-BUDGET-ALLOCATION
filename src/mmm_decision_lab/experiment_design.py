@@ -60,6 +60,8 @@ def _training_panel(
         raise ValueError("holdout_weeks must be a positive integer")
 
     data = panel.loc[:, ["geo", "time", "conversions", "population"]].copy()
+    if data[["geo", "time"]].isna().any().any():
+        raise ValueError("Planning panel contains missing geography or weekly date identifiers")
     data["geo"] = data["geo"].astype(str).str.strip()
     data["time"] = pd.to_datetime(data["time"], errors="coerce")
     data["conversions"] = pd.to_numeric(data["conversions"], errors="coerce")
@@ -311,10 +313,24 @@ def plan_geo_experiment(
     """Create a reproducible, non-evidence geo assignment plan from historical data."""
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise ValueError("seed must be an integer")
+    for name, value in (
+        ("baseline_weeks", baseline_weeks),
+        ("treatment_weeks", treatment_weeks),
+        ("min_geos_per_arm", min_geos_per_arm),
+        ("block_count", block_count),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{name} must be an integer")
+    if baseline_weeks < 4 or treatment_weeks < 2:
+        raise ValueError("baseline_weeks must be at least four and treatment_weeks at least two")
     if not 0 < alpha < 1 or not 0 < target_power < 1:
         raise ValueError("alpha and target_power must be between zero and one")
     if min_geos_per_arm < 2:
         raise ValueError("min_geos_per_arm must be at least two")
+    if block_count < 2:
+        raise ValueError("block_count must be at least two")
+    if method not in {"simple_random", "matched_pair", "blocked"}:
+        raise ValueError("method must be simple_random, matched_pair, or blocked")
 
     training, dates, training_end = _training_panel(panel, holdout_weeks=holdout_weeks)
     features = _baseline_features(
@@ -518,10 +534,12 @@ def simulate_geo_power(
         "synthetic", False
     ):
         raise ValueError("Power planning requires a DESIGN_ONLY manifest")
-    if not 0 < alpha < 1:
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
+    if isinstance(simulations, bool) or not isinstance(simulations, int) or simulations < 50:
+        raise ValueError("simulations must be an integer of at least 50")
+    if isinstance(alpha, bool) or not 0 < alpha < 1:
         raise ValueError("alpha must be between zero and one")
-    if simulations < 50:
-        raise ValueError("simulations must be at least 50")
     if not target_powers or any(not 0 < value < 1 for value in target_powers):
         raise ValueError("target_powers must contain values between zero and one")
 
