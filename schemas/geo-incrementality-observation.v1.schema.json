@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/schemas/geo-incrementality-observation.v1.schema.json",
+  "title": "Geo incrementality observation row",
+  "description": "One KPI, exposure and spend measurement for one assigned geography and week. Global uniqueness and balance checks are enforced by the Python validator.",
+  "type": "object",
+  "required": [
+    "experiment_id",
+    "geo",
+    "assignment",
+    "time",
+    "kpi_value",
+    "treatment_exposure",
+    "media_spend",
+    "channel",
+    "population"
+  ],
+  "properties": {
+    "experiment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "geo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assignment": {
+      "enum": [
+        "treatment",
+        "control"
+      ]
+    },
+    "time": {
+      "type": "string",
+      "format": "date"
+    },
+    "period": {
+      "enum": [
+        "pre",
+        "post"
+      ]
+    },
+    "kpi_value": {
+      "type": "number",
+      "minimum": 0
+    },
+    "treatment_exposure": {
+      "type": "number",
+      "minimum": 0
+    },
+    "media_spend": {
+      "type": "number",
+      "minimum": 0
+    },
+    "channel": {
+      "type": "string",
+      "minLength": 1
+    },
+    "population": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "randomization_block": {
+      "type": "string"
+    },
+    "pre_treatment_covariates": {
+      "type": [
+        "object",
+        "string"
+      ]
+    },
+    "concurrent_intervention": {
+      "type": [
+        "boolean",
+        "string",
+        "integer"
+      ]
+    },
+    "geo_migration": {
+      "type": [
+        "boolean",
+        "string",
+        "integer"
+      ]
+    },
+    "neighbor_treatment_share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "additionalProperties": true
+}
