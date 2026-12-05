@@ -118,7 +118,7 @@ service shuts down before recovery executes, only the earlier started record may
 available; aggregation then keeps the scenario PARTIAL and states that the terminal
 cause was not captured. No estimate or convergence result is inferred.
 
-To resume a workflow without repeating successful MCMC fits, use GitHub Actions
+To continue a workflow without repeating successful MCMC fits, use GitHub Actions
 **Re-run failed jobs** for the existing workflow run. Successful scenario jobs and
 their immutable artifacts are retained; only failed or cancelled jobs and the
 dependent aggregation job are retried. Artifact names include the workflow attempt,
@@ -149,9 +149,9 @@ prove or disprove causal validity.
 
 ## Workflow-level concurrency
 
-The Meridian model-fit and sensitivity evidence workflows share the active
-concurrency group `account3-standard-evidence-refs/heads/main-v3`. The primary model-fit
-workflow uses `cancel-in-progress: false`. The sensitivity workflow has a narrowly
+The Meridian model-fit and sensitivity evidence workflows share one
+concurrency group. The primary model-fit workflow uses
+`cancel-in-progress: false`. The sensitivity workflow has a narrowly
 scoped one-time recovery exception: it can cancel an in-flight run only for a push to
 `main` whose commit message contains `[reclaim-obsolete-rhat-run]`. This exception was
 used to replace the pre-fix sensitivity matrix after the scalar-safe R-hat correction
@@ -178,7 +178,7 @@ cgroup v1/v2 usage and limits when available, host memory and swap, and the fit
 process's `VmRSS`, `VmHWM`, `VmSize` and `VmData` every 30 seconds. Unavailable
 cgroup values are reported as unavailable, not interpreted as zero or as proof of OOM.
 
-## Historical pre-fix execution — 4 December 2026
+## Historical pre-fix execution: 4 December 2026
 
 The last completed pre-fix matrix was [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated artifact is [15879817211](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
 
@@ -190,39 +190,54 @@ This was a diagnostic serialization defect, not evidence that seven models stati
 
 PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation evaluates R-hat on each posterior variable and reads the resulting array values and dimension coordinates directly rather than converting scalar xarray datasets to a DataFrame. It preserves undefined R-hat values explicitly (`r_hat: null`, `rhat_status: undefined`), counts assessed/unassessed values, and extracts the native divergence count. Eligibility still requires all R-hat values assessed, maximum R-hat at or below 1.01, zero values above threshold, and exactly zero divergences. The correction does not relax model, sampling or decision-evidence gates.
 
-## Corrected replacement run — 5 December 2026
+## Completed standard-profile matrix: 5 December 2026
 
-The corrected standard-profile replacement is [workflow run #47408638621](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621), launched from main commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`.
+The authoritative corrected seven-scenario execution is [workflow run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The run completed all seven scenario jobs and the aggregate job. The final scenario register records:
 
-At the latest inspection:
-- The authoritative-main guard passed and the pinned-panel falsification job completed successfully.
-- `reference_geometric_lag8_hill_default_prior` completed its standard-profile fit and uploaded a result artifact. Its execution status is COMPLETE, but its health/convergence gates failed and it is not decision-evidence eligible.
-- `binomial_lag8_hill_default_prior` is running; the other five standard-profile scenario jobs are queued.
-- The seven-scenario aggregate is not terminal. Cross-scenario stability and matrix-wide eligibility remain NOT_ASSESSED.
+| Status | Count |
+|---|---:|
+| COMPLETE | **7** |
+| PARTIAL | **0** |
+| FAILED | **0** |
+| NOT_RUN | **0** |
+| Decision-evidence eligible | **0 of 7** |
 
-### First corrected scenario result
+All scenarios completed technically at the unchanged standard profile (four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws/chain, 500 prior draws, seed 2026). They remain ineligible because each fails the strict convergence criteria and has non-zero divergent transitions. The matrix-wide status is execution-complete, but statistical eligibility is failed; this must not be described as an incomplete matrix or as evidence supporting model choice.
 
-The first result artifact, [15880504526](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47408638621/artifacts/15880504526), contains a complete standard-profile fit and terminal scenario manifest for `reference_geometric_lag8_hill_default_prior`. The execution record has exit code 0, 4 chains × 1,000 retained draws, 1,000 adaptation, 500 burn-in, 500 prior draws, seed 2026, and the 13-week holdout. The panel fingerprint is `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`, with no provenance mismatches.
+### Scenario diagnostic register
 
-The fit is **not decision-evidence eligible**:
-- Meridian native model health: `Status.FAIL`; convergence check FAIL; goodness-of-fit REVIEW.
-- Max rank-normalized R-hat: **1.09012**; median 1.00546; **330** parameters above 1.01.
-- **749** R-hat values assessed; **7** undefined for zero-variance parameters.
-- **97** divergent transitions across 4,000 retained draws.
-- Bulk ESS assessed for 756 parameters; minimum **31.45**, median **884.34**.
+| Scenario | Execution | Meridian health | Maximum R-hat | Minimum bulk ESS | Divergences | Decision eligible |
+|---|---|---|---:|---:|---:|---|
+| Reference geometric lag 8 / Hill / default prior | COMPLETE | FAIL | 1.0901 | 31.45 | 97 | No |
+| Binomial lag 8 / Hill / default prior | COMPLETE | FAIL | 1.0973 | 30.54 | 95 | No |
+| Geometric lag 4 / Hill / default prior | COMPLETE | FAIL | 1.1212 | 23.67 | 630 | No |
+| Geometric lag 12 / Hill / default prior | COMPLETE | FAIL | 1.0788 | 34.58 | 154 | No |
+| Geometric lag 8 / no saturation / default prior | COMPLETE | PASS | 1.0329 | 75.47 | 22 | No |
+| Geometric lag 8 / Hill / lower-centre prior | COMPLETE | PASS | 1.0709 | 39.26 | 79 | No |
+| Geometric lag 8 / Hill / wider prior | COMPLETE | PASS | 1.0935 | 31.34 | 117 | No |
 
-The scalar-safe output path now records the diagnostic values and undefined status instead of aborting the scenario. These are genuine convergence/health warnings from the fit, not an export-format failure. Because the thresholds fail, do not interpret this scenario's ROI, mROI, budget allocations or channel ranking as decision-grade.
+Three Meridian native `Status.PASS` health summaries do not satisfy the independent convergence gate: each of those scenarios still has R-hat above 1.01 and non-zero divergences. Maximum R-hat ranges from 1.0329 to 1.1212; minimum bulk ESS ranges from 23.67 to 75.47. No scenario qualifies for sensitivity-based decision evidence.
 
-The saved `memory_telemetry.log` recorded process `VmHWM` peak **3,509,740 kB (3.35 GiB)** and `VmRSS` peak 3,442,628 kB (3.28 GiB). Host `MemAvailable` remained at least 11.37 GiB during sampling. Cgroup usage/limit was not exposed by the runner. This is useful process-level evidence for the next memory review; it does not prove all runner resource constraints are known.
+### Interpretation and decision
 
-The standard sampling contract remains four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior draws, seed 2026 and the final 13-week holdout. The current main workflow records posterior chain batches `[1,1,1,1]`, prior batch size 10, posterior reconstruction batch size 5 and `parallel_iterations=1`. PR #51 proposed lower prior/reconstruction batch sizes but was closed as superseded while the corrected matrix was active. No batch-size change was merged; the current run retains prior batch size 10 and posterior reconstruction batch size 5. Its per-process VmRSS/VmHWM telemetry will inform whether a separate tuning change is justified after the run reaches a terminal state.
+- **Execution:** complete for all seven predeclared scenarios.
+- **Statistical eligibility:** zero of seven; all are excluded from decision-evidence comparisons.
+- **Channel ranking stability:** withheld.
+- **Decision-level robustness:** not established.
+- **Model selection:** no scenario is selected or authorized as a champion.
 
-Main-branch engineering checks on the current post-merge documentation revision `aabb1cf28c234d85c8a2b8386630eaa894f43822` passed:
-- [CI run #47410885317](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885317): Python 3.11 and 3.12 each reported 203 passed, 1 optional Meridian-dependent test skipped; Ruff passed.
-- [Packaging run #47410885501](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47410885501): wheel and source distribution built, metadata validated, and both distributions installed and smoke-tested in clean environments on Python 3.11 and 3.12.
+Do not rank channels, choose a preferred prior/lag/saturation configuration or promote an allocation based on this matrix. The completed execution is useful evidence that the scenario workflow runs; its posterior estimates are not decision-grade under the unchanged criteria.
 
-These engineering checks do not establish that the new MCMC run converged. Refresh this section only from terminal job states, scenario manifests, final diagnostics, and the aggregate artifact. A workflow success alone is not analytical acceptance.
+### Causal falsification evidence in the consolidated artifact
 
-The pre-fix run's falsification task reported `potential_falsification_warning` (future-media lead joint Wald p=0.00187; circular-shift placebo empirical p=0.6088). The corrected run #47408638621 has a separate falsification job that passed its execution step; consult that run's own artifact for the current numerical results. Do not copy numerical results from the pre-fix attempt as if they were the new run's output.
+The same workflow's falsification bundle records:
 
-Cross-workstream integration remains blocked until all seven current scenario outcomes are terminal, their panel/code lineage is verified, and the exact-run integrated review is generated.
+- Future-media lead joint Wald test: `χ² = 35.8312869`, 15 df, `p = 0.00186959395`.
+- No individual channel survives the Benjamini–Hochberg adjustment across five channel-level joint tests.
+- Circular-shift placebo empirical upper-tail probability: `p = 0.6087824351` from 500 repetitions, seed 2026.
+
+The lead warning is compatible with reverse targeting, demand anticipation or omitted temporal confounding; it is not proof of reverse causality. The non-significant placebo is not evidence proving causal validity or absence of confounding. The final 13-week holdout is excluded from both diagnostics. See [docs/FALSIFICATION_TESTS.md](FALSIFICATION_TESTS.md) and [reports/CAUSAL_FALSIFICATION_REVIEW.md](../reports/CAUSAL_FALSIFICATION_REVIEW.md).
+
+### Provenance
+
+The consolidated sensitivity and falsification manifests share canonical panel SHA-256 `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`, seed 2026, source commit `4229a279581b11ee09ad6f616324f90778480a25`, source Git blob SHA-1 `855e25fe5f76cc895d458f456f7a1d45ba5d87b8` and the 13-week holdout boundary. The manifests report matched sensitivity/falsification lineage. No new run was started for this documentation update.

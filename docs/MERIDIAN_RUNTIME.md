@@ -78,6 +78,39 @@ posterior_diagnostics.json reports assessed, unassessed and not-applicable count
 
 The primary `run_manifest.json` also includes the versioned `panel_provenance.canonical_panel_sha256`, source identity and panel dimensions. For the training-only AKS path, `meridian.time_effects` records the selected knot indices, explicit knot count, corresponding full-timeline dates, and training selection cutoff. The complete profile settings and fixed model specification remain alongside these fields. The original historical artifact predates canonical SHA-256 recording; its missing hash remains an explicit historical limitation, not a value to backfill by assertion.
 
+## Recorded standard training-only AKS candidate: 5 December 2026
+
+The retained full standard candidate is [workflow #47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It ran Meridian 2.2.2 with the standard profile (4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws/chain, 500 prior draws, seed 2026). Training-only automatic A-spline selection chose 62 knots with cutoff 2023-10-16. The final 13-week holdout KPI was excluded from likelihood and knot selection.
+
+| Evaluation | R² | wMAPE |
+|---|---:|---:|
+| Geo-week temporal holdout (520 cells) | 0.7392 | 21.19% |
+| National temporal holdout (13 weeks) | **-0.0295** | 3.59% |
+
+The national holdout R² is negative. A positive geo-week score and a modest national wMAPE do not eliminate that predictive limitation.
+
+The diagnostic exporter correction was merged in [PR #56](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56), merge commit `3a5a9fe7ba84c8e75fa9f82794505e6f76cf8cba`. The existing standard artifact was sampled before this correction; the corrected classifier was applied to its saved model specification and parameter rows. The classifier is based on actual configured prior families, not empirical posterior standard deviations.
+
+| Prior-aware diagnostic result | Count / value |
+|---|---:|
+| Total scalar rows | 662 |
+| Deterministic-prior scalars, not applicable | 6 |
+| Stochastic scalars | 656 |
+| Stochastic R-hat defined / unassessed | 655 / 1 |
+| R-hat unassessed stochastic parameter | `tau_g[Geo10]` |
+| R-hat >1.01 / >1.05 among 655 assessed stochastic values | 252 / 182 |
+| Maximum / median rank-normalized R-hat | 1.071535 / 1.003661 |
+| Bulk ESS minimum / median (656 stochastic parameters) | 57.95 / 1,668.65 |
+| Tail ESS minimum / median (656 stochastic parameters) | 93.34 / 1,918.24 |
+| Mean MCSE maximum / median | 0.04110 / 0.00742 |
+| MCSE / posterior SD maximum / median (655 defined ratios) | 0.12964 / 0.02412 |
+| Direct-ArviZ / summary mismatches | 0 |
+| Divergences | 94 / 4,000 (2.35%) |
+
+The six not-applicable scalars are `slope_m[Channel0..4]` and `slope_om[Organic_channel0]`, all with `Deterministic(1.0)` priors. The stochastic `tau_g[Geo10]` remains unassessed and cannot be relabelled deterministic because its saved draws happen to be constant. Divergences by chain are 28, 22, 18 and 26.
+
+The strict convergence gate is **FAIL**: one stochastic R-hat remains unassessed, 252/655 assessed stochastic R-hat values exceed 1.01, maximum R-hat is 1.071535, and 94 divergences remain. Meridian native health `Status.PASS` does not override this independent gate. This candidate is not converged, not statistically approved and not authorized for campaign use. No sampler setting, model prior, knot selection rule, holdout or threshold was changed by the diagnostic-export correction.
+
 ## Review and interpretation
 
 1. Confirm the sampling profile, seed, chain count, adaptation/burn-in/kept draws and exact holdout/optimization dates in `run_manifest.json`.

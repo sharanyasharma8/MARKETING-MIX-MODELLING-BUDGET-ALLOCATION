@@ -36,7 +36,7 @@ Missing impression values prevent the paired circular-shift test but do not prev
 the spend-only lead test. Invalid, duplicated, unbalanced or non-weekly panel keys
 make both diagnostics not assessable.
 
-## Test 1 — Future-media lead placebo
+## Test 1: Future-media lead placebo
 
 ### Specification
 
@@ -81,7 +81,7 @@ confounding. It does not by itself prove reverse causality or invalidate the pri
 MMM. A non-significant test means only that this test did not detect the specified
 relationship.
 
-## Test 2 — Within-geography temporal circular-shift placebo
+## Test 2: Within-geography temporal circular-shift placebo
 
 ### Predeclared statistic
 
@@ -279,13 +279,13 @@ alpha, omit the result or rewrite the p-values.
 The current pinned-panel evidence is [run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The independent review and supporting evidence are in [CAUSAL_FALSIFICATION_REVIEW.md](../reports/CAUSAL_FALSIFICATION_REVIEW.md), `falsification_review.json` and the three supporting CSV files.
 
 - Preserve the original future-media lead result: Wald chi-square 35.8312869 on 15 df, p=0.00186959395; 5,400 observations, 40 geography clusters; no individual channel passed BH (Channel3 raw p=0.0222384, BH q=0.111192).
-- Preserve the original circular-shift result: observed partial R-squared 0.0006779361; empirical p=0.6087824; 500 replications, seed 2026; admissible offsets 9–134 with minimum circular distance 9 weeks.
+- Preserve the original circular-shift result: observed partial R-squared 0.0006779361; empirical p=0.6087824; 500 replications, seed 2026; admissible offsets 9-134 with minimum circular distance 9 weeks.
 - The 13-week holdout remains excluded. The original analysis code and declared diagnostic are not modified.
 - A finite-cluster F-reference approximation yields omnibus p=0.0147571; this is a sensitivity-only calculation, not a wild-cluster bootstrap or replacement test. The warning remains.
-- Supplemental evidence shows within-geo spend variation dominates, pairwise two-way-demeaned channel spend correlations are 0.133–0.347, and spend is strongly month-patterned. Raw within-geo lead correlations are small and mixed in sign. These summaries do not identify a cause.
+- Supplemental evidence shows within-geo spend variation dominates, pairwise two-way-demeaned channel spend correlations are 0.133-0.347, and spend is strongly month-patterned. Raw within-geo lead correlations are small and mixed in sign. These summaries do not identify a cause.
 - Reverse targeting, demand anticipation, omitted geo-time confounding, cross-channel planning and weekly measurement timing remain plausible but not distinguishable with the supplied simulated panel.
 
-**Verdict: WARNING RETAINED — EXPLANATION IMPROVED.** Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+**Verdict: The warning remains. The explanation is clearer..** Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 
 ## Clarification on the finite-cluster reference sensitivity

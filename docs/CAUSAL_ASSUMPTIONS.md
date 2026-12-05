@@ -35,7 +35,7 @@ No geo-lift, conversion-lift or randomized experiment data accompanies the selec
 - The dataset is simulated; its data-generating process is not a substitute for real campaign operations.
 - No campaign objective, attribution window, media taxonomy or currency definition is supplied.
 - Controls are limited and do not constitute a complete confounder set.
-- A 40-geo weekly panel cannot demonstrate deployment, governance or measurement quality in a real US portfolio.
+- A 40-geography weekly panel cannot demonstrate deployment, governance or measurement quality in a live advertising environment.
 - The model does not prove incremental effects, budget lift or business outcomes for any real advertiser.
 
 
@@ -48,7 +48,7 @@ The training-only lead regression remains a warning, not a causal diagnosis: `Wa
 | Reverse targeting | Joint future-media lead association is significant | No spend decision timestamps, policy, demand-nowcast or allocation logs | Compatible, not established |
 | Demand anticipation | Monthly spend patterns are strong and channel-specific | No budget forecasts, demand vintages, campaign calendars or planned-event metadata | Compatible, not established |
 | Omitted temporal confounding | Only competitor sales, sentiment and promotion supplement geo/week FE | No local prices, availability, distribution, geo-time macro/demand or complete causal graph | Cannot be excluded |
-| Cross-channel allocation | Two-way-demeaned spend correlations range 0.133–0.347; omnibus is significant | No cross-channel budget constraint, substitution or campaign coordination records | Possible contributor, not established |
+| Cross-channel allocation | Two-way-demeaned spend correlations range 0.133-0.347; omnibus is significant | No cross-channel budget constraint, substitution or campaign coordination records | Possible contributor, not established |
 | Measurement/timing | Weekly aggregation cannot determine order within a week | No delivery timestamps, campaign flights, reporting-delay metadata | Cannot be resolved |
 
 The monthly spend profiles are descriptive: common calendar-week shocks are already absorbed by the lead model's calendar-week fixed effects. Geography-specific schedules or local seasonal demand could remain. Raw within-geography current-KPI/future-spend correlations are near zero and mixed in sign; they are not the multivariate adjusted test.

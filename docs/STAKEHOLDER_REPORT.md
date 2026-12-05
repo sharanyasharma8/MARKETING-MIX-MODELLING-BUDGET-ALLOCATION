@@ -16,19 +16,18 @@ or a real advertiser dataset. No report status authorises the use of results for
 decisions. The governance assessment is expected to retain
 NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS.
 
-## Evidence freshness and presentation status — 5 December 2026
+## Historical integrated-review snapshot (superseded)
 
-The stakeholder HTML is a renderer of saved evidence, not a source of new diagnostics. The completed pre-fix attempt [run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179) remains historical: it recorded seven PARTIAL scenarios because scalar ArviZ R-hat export raised a zero-dimensional xarray conversion error. PR #50 merged the scalar-safe exporter correction; the pre-fix missing diagnostics must not be presented as current model results.
+The saved integrated review [run #47434253362](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362), artifact [#15895710535](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362/artifacts/15895710535), generated successfully and correctly reported pipeline disposition **BLOCKED** and governance technical readiness **NOT_READY**. It consumed the earlier primary-model artifact from run #47153434057 and therefore includes the older national temporal holdout R² -4.8752 and 62 divergent transitions. This is a **historical review artifact**, not the current AKS primary-model report. Do not present it as the latest stakeholder HTML or copy its old primary metrics into current reporting.
 
-The authoritative recovery-triggered standard matrix is [run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), with consolidated evidence [artifact #15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). All seven standard-profile scenario fits and the aggregation job completed: **7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN**. However, **0/7 scenarios are decision-evidence eligible**. All seven fail the R-hat convergence gate and contain non-zero divergent transitions. Max R-hat ranges from 1.0329 to 1.1212; the number of parameters above 1.01 ranges from 326 to 668; divergences range from 22 to 630; minimum bulk ESS ranges from 23.67 to 75.47. Three scenarios have Meridian native health `Status.PASS`, but none passes the independent convergence gate.
+The pre-fix sensitivity execution [run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179) also remains historical: it recorded seven PARTIAL scenarios because scalar ArviZ R-hat export raised a zero-dimensional xarray conversion error. PR #50 corrected that exporter; the later completed matrix is #47414190377 and is summarized in the current evidence snapshot below. The current seven-scenario matrix is **7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN**, with **0/7 decision-evidence eligible**. Channel-ranking stability remains withheld.
 
-Because no scenario is eligible, channel-ranking stability is deliberately withheld. The empty ranking-stability CSV is not a claim of stable ranks; it represents unavailable/not-assessable stability evidence. Per-scenario ROI/mROI and allocation exports remain conditional model outputs and must not be represented as decision-grade recommendations.
+The current primary standard training-only AKS evidence is [run #47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860). Its national holdout R² is -0.0295, geo-week holdout R² is 0.7392, and its corrected prior-aware strict convergence gate fails: six deterministic-prior scalars are not applicable, 655/656 stochastic R-hat values are defined, `tau_g[Geo10]` remains unassessed, 252/655 exceed 1.01, and 94/4,000 draws diverged. Full metric and diagnostic detail is in the current evidence snapshot later in this document.
 
-The current falsification result is `potential_falsification_warning`: the future-media lead joint test has p=0.00187, while the circular-shift placebo empirical p=0.6088 (500 requested replications, seed 2026). The primary-run lineage comparison is `warning_primary_hash_unavailable`: the source commit/blob, panel dimensions, geography IDs, dates, holdout and seed match, but the archived primary manifest predates canonical panel SHA-256 recording.
+The current falsification evidence retains a future-media lead warning (χ²=35.83, 15 df, p≈0.00187; no individual channel survives BH) and circular-shift placebo p≈0.6088 over 500 repetitions. These are diagnostic signals, not proof of reverse causality or proof of causal validity. No genuine advertiser experiment/lift evidence is available; `NO_EXPERIMENTS_AVAILABLE` remains. Keep `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` visible.
 
-The latest integrated review is [run #47434253362](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362), with review bundle and self-contained stakeholder HTML [artifact #15895710535](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362/artifacts/15895710535). The review workflow completed successfully and the HTML was generated, but its integrated `review_pipeline.json` disposition is **BLOCKED** and governance technical readiness is **NOT_READY**. Specifically, the report retains warnings for sensitivity eligibility, falsification, geographic holdout performance (national R-squared -2.6615), primary temporal holdout performance (national R-squared -4.8752), channel identifiability and budget allocation (`review_required`, ten warnings). Experiment calibration remains `NO_EXPERIMENTS_AVAILABLE`.
+A successful scenario job means a fit and artifacts were produced; successful aggregation means the evidence bundle was assembled; successful report generation means HTML was created. None alone establishes statistical adequacy, causal validity, allocation robustness, technical release readiness or campaign-use approval.
 
-A successful scenario job means a model fit and its artifacts were produced. A successful aggregation job means the evidence bundle was assembled. A successful report-generation job means HTML was created. None of these alone establishes statistical adequacy, causal validity, allocation robustness, technical release readiness or campaign-use approval. Keep `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` visible in every report.
 ## Generate the report
 
 From the repository root, install the package and development dependencies:
@@ -82,38 +81,38 @@ review pipeline and governance contracts; it is not a pass.
 
 The HTML report has sixteen sections:
 
-1. **Executive summary** — integrated disposition, governance readiness, decision-use status
+1. **Executive summary**: integrated disposition, governance readiness, decision-use status
    and recorded stage counts.
-2. **Dataset and provenance** — observation count, geography/week dimensions, date window,
+2. **Dataset and provenance**: observation count, geography/week dimensions, date window,
    dataset URL, source commit, Git blob SHA-1 and canonical panel fingerprint when recorded.
-3. **Data quality** — recorded missingness, duplicate and gap counts, individual quality checks
+3. **Data quality**: recorded missingness, duplicate and gap counts, individual quality checks
    and source warnings.
-4. **OLS benchmark** — chronological train/holdout metrics, split dimensions and a reminder
+4. **OLS benchmark**: chronological train/holdout metrics, split dimensions and a reminder
    that the OLS model is a predictive benchmark rather than a causal estimator.
-5. **Bayesian modelling methodology** — Meridian version, sampling profile, chain/draw
+5. **Bayesian modelling methodology**: Meridian version, sampling profile, chain/draw
    settings, seed, adstock and saturation specification, holdout boundary and optimizer dates.
-6. **Model health and convergence** — native model-health status and checks, R-hat summaries,
+6. **Model health and convergence**: native model-health status and checks, R-hat summaries,
    bulk sampler diagnostics when available, divergence counts and per-parameter evidence.
-7. **Temporal predictive validation** — saved Meridian predictive-accuracy exports and OLS
+7. **Temporal predictive validation**: saved Meridian predictive-accuracy exports and OLS
    holdout prediction samples.
-8. **Geographic validation** — held-out geography count, geographic predictive metrics,
+8. **Geographic validation**: held-out geography count, geographic predictive metrics,
    convergence/health status and documented scope limitations.
-9. **Channel identifiability** — assessment status, channel support classifications, warnings,
+9. **Channel identifiability**: assessment status, channel support classifications, warnings,
    errors and the recorded training-period scope.
-10. **Sensitivity results** — all available scenario statuses, eligibility, health, maximum
+10. **Sensitivity results**: all available scenario statuses, eligibility, health, maximum
     R-hat, minimum bulk ESS, divergences, run IDs, reasons, cross-scenario lineage and exported
     ROI/mROI, allocation, predictive and ranking-stability tables.
-11. **Causal falsification** — recorded diagnostic status, future-media lead tests, channel
+11. **Causal falsification**: recorded diagnostic status, future-media lead tests, channel
     p-values, circular-shift placebo values, alpha and the source interpretation.
-12. **ROI and mROI uncertainty** — channel posterior means and credible intervals from the
+12. **ROI and mROI uncertainty**: channel posterior means and credible intervals from the
     independent diagnostic review, plus source channel summaries and posterior risk register.
-13. **Budget allocation assessment** — fixed-budget comparison, historical and optimized
+13. **Budget allocation assessment**: fixed-budget comparison, historical and optimized
     channel spend/shares, bounds, scenario checks and recorded allocation warnings.
-14. **Experiment readiness** — experiment count, calibration readiness and explicit
+14. **Experiment readiness**: experiment count, calibration readiness and explicit
     NO_EXPERIMENTS_AVAILABLE state when no real lift-test or randomized experiment is supplied.
-15. **Governance findings and missing evidence** — governance gates, finding IDs/severities,
+15. **Governance findings and missing evidence**: governance gates, finding IDs/severities,
     evidence, impact, recommendations and missing/unreadable artifacts.
-16. **Final disposition** — integrated stage disposition and an explicit statement that
+16. **Final disposition**: integrated stage disposition and an explicit statement that
     technical readiness or report-generation success is not campaign-use approval.
 
 Tables are rendered only from available files or JSON values. The renderer does not construct
@@ -211,10 +210,36 @@ HTML escaping, the no-experiment state and final disposition. They do not run Me
 manufacture model results.
 
 
-## Causal falsification update — 5 December 2026
+## Causal falsification update: 5 December 2026
 
 The independent review keeps the original warning visible: future-media lead omnibus Wald chi-square 35.8313 (15 df), p=0.00186959. No individual channel passes BH adjustment. The circular-shift placebo is non-significant (p=0.6087824, 500 seeded shifts), but it only compares a contemporaneous spend/KPI partial-R-squared statistic with phase-shifted panels; it does not prove the absence of reverse targeting or confounding.
 
 Supplemental summaries show strong month-patterns in spend, moderate co-movement among channels and weak/mixed raw within-geo lead correlations. These facts leave several explanations plausible, not verified. The panel is simulated and the model is not cleared for campaign decisions.
 
 See [the independent causal falsification review](../reports/CAUSAL_FALSIFICATION_REVIEW.md). Status remains `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; no channel ranking or budget recommendation is approved.
+
+
+## Current evidence snapshot and report currency — 5 December 2026
+
+The latest source evidence to use when generating the stakeholder HTML is:
+
+| Evidence area | Workflow / artifact | Current result that the report must show |
+|---|---|---|
+| Primary standard AKS model | [#47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481) / [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860) | Meridian 2.2.2; four chains; 1,000 adaptation, 500 burn-in, 1,000 retained draws/chain; training-only AKS chose 62 knots; 13-week holdout KPI excluded from fit and knot selection; geo-week R² 0.7392 / wMAPE 21.19%; national R² -0.0295 / wMAPE 3.59% |
+| Prior-aware diagnostic classification | [PR #56](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56) applied to the saved primary artifact | 662 scalar rows: 6 deterministic-prior N/A, 655 stochastic R-hat defined, stochastic `tau_g[Geo10]` unassessed; 252/655 above 1.01; max 1.0715; 94/4,000 divergences; strict convergence gate FAIL |
+| Sensitivity / falsification | [#47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377) / [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255) | 7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN; 0/7 decision-evidence eligible; channel-ranking stability withheld; future-media lead χ²=35.83 (15 df), p≈0.00187; no channel survives BH; circular-shift placebo p≈0.6088 (500 repetitions) |
+| Geographic holdout diagnostics | [#47529071237](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237) / [#15936536943](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237/artifacts/15936536943) | 8/8 held-out geographies have negative individual R²; pooled geo-week R² 0.5508 / wMAPE 30.43%; national R² -2.6615 / wMAPE 20.46% |
+| Experiment readiness | Current evidence register | `NO_EXPERIMENTS_AVAILABLE`; no genuine advertiser lift or randomized records |
+
+### Release status displayed in HTML
+
+Show two different statuses, not a single combined pass/fail:
+
+- Portfolio/software: `COMPLETE` (release candidate; not yet tagged). CI, packaging, clean-clone and saved-posterior restoration evidence have passed; PR integration and final HTML corrections remain. Do not call the portfolio released before a version tag exists.
+- Statistical/campaign use: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` (strict convergence failure, predictive and geographic limitations, zero sensitivity scenarios decision-evidence eligible, and no genuine experiment evidence).
+
+### Stale generated HTML must not be reused
+
+The earlier HTML in clean-clone artifact #15936993978 is historical and used the superseded #471534 primary run. The later interim artifacts #15942845618 and #15944495943 were superseded after their HTML provenance/transportability content was corrected. The latest completed bundle is [run #47547421973 / artifact #15944002339](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47547421973/artifacts/15944002339). It has current AKS metrics and displays primary workflow #47525444481, artifact #15935818860 and the archive SHA-256; sensitivity execution is 7/7 complete with 0/7 eligible; portfolio/software COMPLETE and campaign-use NOT_APPROVED are separate; six deterministic-prior scalars are NOT_APPLICABLE and `tau_g[Geo10]` is unassessed; and all eight PR #62 per-geography rows render with overprediction direction. The only minor clarity issue is that the HTML also displays an empty-state warning for the optional native `geo_level_metrics.csv` export, even though the separate supplementary per-geography table is populated.
+
+The HTML is generated, not tracked in the repository. The latest artifact #15944002339 consumes the current AKS, sensitivity/falsification and PR #62 transportability artifacts without model sampling and displays the primary artifact ID/SHA from nested provenance. Account 1's only remaining optional renderer clean-up is relabelling or suppressing the empty-state message for the native primary geo-level CSV when the supplementary PR #62 per-geography table is already present. Campaign-use must remain `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; integrated review remains BLOCKED / NOT_READY. No new Meridian sampling is needed.

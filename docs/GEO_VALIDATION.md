@@ -245,7 +245,7 @@ The implementation's holdout constructor was checked against the upstream Google
 
 The seed-2026 split for this pinned panel selects the following eight geographies for the full-window geographic holdout: `Geo0, Geo11, Geo14, Geo20, Geo21, Geo24, Geo3, Geo34`. The other 32 geographies form the training cohort. The split, source commit, source blob, canonical panel fingerprint and the exact date boundaries are recorded in `evidence/allocation_assessment_47153434057.json`.
 
-The primary standard model run `47153434057` is a separate global chronological validation: KPI training ends on `2023-10-16`, and the temporal test covers `2023-10-23`–`2024-01-15`. The geographic design masks the eight selected geographies across the complete `2021-01-25`–`2024-01-15` period. It is not an additional global temporal holdout and should not be conflated with in-sample fit.
+The primary standard model run `47153434057` is a separate global chronological validation: KPI training ends on `2023-10-16`, and the temporal test covers `2023-10-23`-`2024-01-15`. The geographic design masks the eight selected geographies across the complete `2021-01-25`-`2024-01-15` period. It is not an additional global temporal holdout and should not be conflated with in-sample fit.
 
 **Execution and evidence note (2026-12-04):** the standard geographic fit completed in the pinned Python 3.11.18 / Meridian 2.2.2 runtime. Workflow [47314525104](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47314525104) completed the 4-chain standard fit and uploaded sampler artifact **15831890320**. The NetCDF posterior is 26,207,048 bytes with SHA-256 `6af84d485378c9729c7624f3ad8d6d115956a5c3102b678eb39b89f6d1431b04`. Its manifest verifies the pinned upstream Git blob, 6,240-row panel fingerprint, seed-2026 disjoint 32/8 split, full dates and standard draws.
 
@@ -278,17 +278,17 @@ Taken together, the geographic holdout shows a material generalisation gap: held
 
 ## Dedicated standard geographic MCMC workflow
 
-The repository separates compute into independently resumable GitHub Actions workflows:
-`.github/workflows/geo-validation.yml` fits and checkpoints the standard posterior;
-`.github/workflows/geo-predictive-resume.yml` reloads the checkpoint for native
-prediction metrics; and `.github/workflows/geo-diagnostics-resume.yml` reloads
-the same checkpoint for ArviZ diagnostics and native ModelReviewer health.
+The repository separates the work into three GitHub Actions workflows. The fit
+workflow creates and saves the standard posterior. The predictive-metrics workflow
+reloads that checkpoint to calculate native prediction metrics. The diagnostics
+workflow reloads the same checkpoint to calculate ArviZ diagnostics and native
+ModelReviewer health.
 Normal pull-request CI uses mocked Meridian objects and does not count as a
 posterior fit.
 
 To run the one predeclared standard experiment:
 
-1. Open **Actions → Geographic holdout — standard MCMC**.
+1. Open **Actions → Geographic holdout: standard MCMC**.
 2. Select **Run workflow** and use the `main` branch
    (or the exact reviewed PR head).
 3. Start the workflow once. It fixes Python 3.11, installs the pinned
@@ -296,7 +296,7 @@ To run the one predeclared standard experiment:
    verifies its Git blob SHA-1, and runs `--profile standard --seed 2026`.
 4. The fit workflow uploads a `geo-validation-sampler-<sha>` checkpoint
    immediately after the standard posterior is saved. Trigger the predictive
-   and diagnostics-resume workflows separately; each verifies and reloads
+   and diagnostics workflows separately; each verifies and reloads
    that checkpoint without another MCMC fit. The predictive workflow uploads
    `geo-validation-predictive-<sha>`; the diagnostics workflow uploads separate
    numeric-diagnostics and native-health artifacts. A failed stage is not
@@ -317,19 +317,19 @@ The standard artifact includes these requested reviewer-facing names (legacy
 filenames are also retained where the original tests and reports depend on
 them):
 
-- `geo_validation_manifest.json` — exact source revision, split, panel and run status.
-- `geo_predictive_accuracy.csv` — native Meridian predictive-accuracy table.
-- `geo_level_metrics.csv` — held-out and training geography metrics, when the
+- `geo_validation_manifest.json`: exact source revision, split, panel and run status.
+- `geo_predictive_accuracy.csv`: native Meridian predictive-accuracy table.
+- `geo_level_metrics.csv`: held-out and training geography metrics, when the
   actual API exposes the necessary geography/time output.
-- `geo_model_health.json` — native Meridian ModelReviewer result.
+- `geo_model_health.json`: native Meridian ModelReviewer result.
 - `geo_convergence_diagnostics.json` and
-  `geo_convergence_parameter_diagnostics.csv` — rank R-hat, bulk ESS, MCSE,
+  `geo_convergence_parameter_diagnostics.csv`: rank R-hat, bulk ESS, MCSE,
   and divergence counts when available.
-- `geo_sampler_evidence.json` and `geo_inference_data.nc` — sampler settings
+- `geo_sampler_evidence.json` and `geo_inference_data.nc`: sampler settings
   and the native posterior inference data when serializable.
-- `geo_expected_vs_actual.csv` — native expected-versus-actual posterior
+- `geo_expected_vs_actual.csv`: native expected-versus-actual posterior
   output for error inspection, when available.
-- `geo_validation_report.md` — readable summary with held-out per-geo error
+- `geo_validation_report.md`: readable summary with held-out per-geo error
   metrics and explicit unavailable markers.
 
 ArviZ diagnostics are extracted from the fitted posterior. Unsupported
@@ -344,3 +344,19 @@ generalisation is acceptable. The numeric diagnostics, native model-health
 status, prediction errors and geography-to-geography variation require
 independent interpretation. This is one holdout on simulated geographies,
 not proof of transportability to new real markets.
+
+
+## Current independent transportability review: 5 December 2026
+
+The latest post-fit geographic error-attribution review is [workflow #47529071237](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact [#15936536943](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237/artifacts/15936536943). It reuses the retained seed-2026 split and saved posterior predictive outputs; **no Meridian refit was performed**. The report and reconciliation outputs are contained in that artifact and are also described in [PR #62](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/62) (closed, unmerged).
+
+| Held-out scoring unit | R² | wMAPE | Observations |
+|---|---:|---:|---:|
+| Pooled geo-week cells (8 geographies × 156 weeks) | **0.5508** | **30.43%** | 1,248 |
+| National weekly totals (same 8 geographies summed each week) | **-2.6615** | **20.46%** | 156 |
+
+All eight individual held-out geographies have **negative within-geography R²** and positive mean prediction bias (overprediction). Pooled geo-week R² is calculated after centring all 1,248 cells on one grand mean; each individual geography R² uses that geography's own weekly mean; national R² is calculated on the 156 weekly sums. The pooled result is not the average of the eight individual values and cannot be used to imply that every held-out geography is predicted adequately.
+
+The review reports approximately 20.09% positive held-out bias. Its pooled model wMAPE (30.43%) is worse than the same-week cross-sectional naive benchmark (27.80%). The eight-cluster bootstrap is a descriptive sensitivity range with substantial uncertainty, not a precise population-of-markets interval. No posterior predictive intervals were generated because the retained sampler groups did not include the required held-out posterior-predictive draws.
+
+**Conclusion:** the evidence does not establish geographic transportability. It applies to one deterministic split of simulated geographies and does not prove performance in real markets, causal validity, experimental calibration or campaign readiness. Keep `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` unchanged.

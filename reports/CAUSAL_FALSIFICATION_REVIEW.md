@@ -9,9 +9,9 @@
 
 ## Executive verdict
 
-**WARNING RETAINED — EXPLANATION IMPROVED.**
+**The warning remains. The explanation is clearer..**
 
-The predeclared future-media lead omnibus remains significant: Wald \(\chi^2(15)=35.8313\), \(p=0.00186959\). No channel-level three-horizon test passes the five-channel Benjamini–Hochberg adjustment. The circular-shift placebo remains non-significant: observed partial \(R^2=0.00067794\), empirical upper-tail \(p=0.6087824\) from 500 replications. Neither result establishes or rules out causal validity.
+The predeclared future-media lead omnibus remains significant: Wald \(\chi^2(15)=35.8313\), \(p=0.00186959\). No channel-level three-horizon test passes the five-channel Benjamini-Hochberg adjustment. The circular-shift placebo remains non-significant: observed partial \(R^2=0.00067794\), empirical upper-tail \(p=0.6087824\) from 500 replications. Neither result establishes or rules out causal validity.
 
 This review does not alter the original lead horizons, alpha, joint-test result, BH family, placebo statistic, offsets, seed, replication count, holdout, Meridian settings or governance thresholds. It adds descriptive diagnostics and a finite-cluster reference sensitivity; it does not add an overlapping falsification engine or modify the model.
 
@@ -73,10 +73,10 @@ The design's main strengths are a predeclared statistic, deterministic seed, 500
 
 These checks were selected as descriptive summaries before interpretation. They do not change or multiply the original hypothesis tests, do not use the holdout, and are not treated as confirmatory p-values.
 
-- **Within/between geography variation.** For each channel, more than 99.2% of the variance in log normalized spend is within geography; the between-geography share is about 0.5%–0.8%. This means the panel's spend variation is largely temporal within geo, not stable differences in average geo budgets.
+- **Within/between geography variation.** For each channel, more than 99.2% of the variance in log normalized spend is within geography; the between-geography share is about 0.5%-0.8%. This means the panel's spend variation is largely temporal within geo, not stable differences in average geo budgets.
 - **Zeros and persistence.** Exact zero-spend geo-week shares range from 2.9% (Channel3) to 65.3% (Channel2). Median within-geo lag autocorrelations of log normalized spend are modest (approximately −0.009 to 0.089 across channels and lags 1/4/8); Channel3 is the most persistent among the medians, while Channel2 has sparse spend.
-- **Cross-channel allocation.** Two-way-demeaned pairwise spend correlations are 0.133–0.347. These are moderate positive relationships, supporting a plausible coordinated-allocation explanation for some joint signal, but not showing near-perfect collinearity or identifying an allocation mechanism.
-- **Calendar pattern.** Monthly geometric spend indices range roughly 0.67–1.80 of the training-period mean depending on channel and month. The corresponding monthly KPI index is much less variable (approximately 0.96–1.04). Calendar-week fixed effects absorb common week shocks in the original lead regression; the descriptive monthly pattern does not by itself explain the residual association, but geography-specific campaign calendars or local seasonal interactions remain possible.
+- **Cross-channel allocation.** Two-way-demeaned pairwise spend correlations are 0.133-0.347. These are moderate positive relationships, supporting a plausible coordinated-allocation explanation for some joint signal, but not showing near-perfect collinearity or identifying an allocation mechanism.
+- **Calendar pattern.** Monthly geometric spend indices range roughly 0.67-1.80 of the training-period mean depending on channel and month. The corresponding monthly KPI index is much less variable (approximately 0.96-1.04). Calendar-week fixed effects absorb common week shocks in the original lead regression; the descriptive monthly pattern does not by itself explain the residual association, but geography-specific campaign calendars or local seasonal interactions remain possible.
 - **Raw lead co-movement.** Median within-geo unadjusted Pearson correlations between current KPI and future normalized spend are near zero and mixed in sign at each horizon. Across the 15 channel/horizon combinations, the 25th-to-75th percentile ranges generally straddle zero. Annual slices change sign for several combinations. These are not the original multivariate lead regression and are not independent confirmations.
 
 Detailed row-level summaries and definitions are in `falsification_panel_descriptives.csv` and `falsification_lead_exploration.csv`. All 60 channel/horizon/period summaries use the 40 training geographies; annual slices use source weeks in each year and require at least ten observations per geography before a correlation is computed.
@@ -97,10 +97,10 @@ These explanations are not mutually exclusive. The dataset contains no allocatio
 
 The research register is extended with the following references:
 
-- **Negative controls:** Lipsitch, Tchetgen Tchetgen and Cohen (2010), *Epidemiology*, 21(3), 383–388. Negative-control exposure/outcome designs can probe bias only when their assumptions and causal relationship to the confounding process are explicit. [DOI](https://doi.org/10.1097/EDE.0b013e3181d61eeb).
-- **Cluster-robust inference:** Cameron and Miller (2015), *Journal of Human Resources*, 50(2), 317–372. Covers clustered covariance, fixed effects and few-cluster issues. [DOI](https://doi.org/10.3368/jhr.50.2.317).
-- **Bootstrap inference:** Cameron, Gelbach and Miller (2008), *Review of Economics and Statistics*, 90(3), 414–427. Motivates bootstrap-t approaches where conventional cluster asymptotics can be unreliable. [DOI](https://doi.org/10.1162/rest.90.3.414).
-- **Serial dependence:** Bertrand, Duflo and Mullainathan (2004), *Quarterly Journal of Economics*, 119(1), 249–275. Shows how serial correlation can compromise inference in panel policy designs. [DOI](https://doi.org/10.1162/003355304772839588).
+- **Negative controls:** Lipsitch, Tchetgen Tchetgen and Cohen (2010), *Epidemiology*, 21(3), 383-388. Negative-control exposure/outcome designs can probe bias only when their assumptions and causal relationship to the confounding process are explicit. [DOI](https://doi.org/10.1097/EDE.0b013e3181d61eeb).
+- **Cluster-robust inference:** Cameron and Miller (2015), *Journal of Human Resources*, 50(2), 317-372. Covers clustered covariance, fixed effects and few-cluster issues. [DOI](https://doi.org/10.3368/jhr.50.2.317).
+- **Bootstrap inference:** Cameron, Gelbach and Miller (2008), *Review of Economics and Statistics*, 90(3), 414-427. Motivates bootstrap-t approaches where conventional cluster asymptotics can be unreliable. [DOI](https://doi.org/10.1162/rest.90.3.414).
+- **Serial dependence:** Bertrand, Duflo and Mullainathan (2004), *Quarterly Journal of Economics*, 119(1), 249-275. Shows how serial correlation can compromise inference in panel policy designs. [DOI](https://doi.org/10.1162/003355304772839588).
 - **Panel econometrics:** Wooldridge (2010), *Econometric Analysis of Cross Section and Panel Data*, 2nd ed., MIT Press. Reference for panel dynamics, endogeneity and behavioural assumptions. [MIT Press](https://mitpress.mit.edu/9780262232586/econometric-analysis-of-cross-section-and-panel-data/).
 - **MMM causal assumptions:** Google's Meridian documentation explains that conditional exchangeability depends on a defensible control set and is not testable from observational data alone; fit metrics do not establish it. [Methodology](https://developers.google.com/meridian/docs/causal-inference/about-mmm-causal-inference-methodology); [causal graph](https://developers.google.com/meridian/docs/causal-inference/causal-graph).
 
@@ -109,7 +109,7 @@ These sources ground methodological cautions. None validates this simulated pane
 ## 7. Recommendations and governance
 
 1. Retain the original future-lead warning, original p-value and all 1/4/8-week coefficients. Do not recast the null circular-shift result as a pass for causal assumptions.
-2. Preserve the current placebo design and its caveats. A future confirmatory inference upgrade should be pre-registered as a wild-cluster-bootstrap joint test with the same sample, design matrix, restrictions and cluster unit, reported alongside—not instead of—the original Wald result.
+2. Preserve the current placebo design and its caveats. A future confirmatory inference upgrade should be pre-registered as a wild-cluster-bootstrap joint test with the same sample, design matrix, restrictions and cluster unit, reported alongside, not instead of, the original Wald result.
 3. To distinguish reverse targeting from demand anticipation or omitted confounding, collect allocation-policy documents, budget/forecast vintages, campaign flight and delivery dates, spend approval timestamps, demand forecasts, local pricing/availability and relevant geo-time covariates.
 4. Prefer genuine geo-randomized lift/holdout experiments or credible quasi-experimental budget variation with documented assumptions. Use only actual experiment summaries for calibration.
 5. Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. Do not approve channel ranking or optimized budget use from this evidence.
@@ -123,4 +123,4 @@ The original test implementation was reviewed and left unchanged: no defect was 
 - Source code tests and Ruff were not re-run locally in this review environment because the repository clone could not be resolved from the container. This PR contains no executable code changes; its PR checks remain the authoritative engineering check.
 - No production code, Meridian settings, priors, convergence thresholds, sampling configuration, sensitivity matrix, allocation or governance logic were changed.
 
-**Final verdict: WARNING RETAINED — EXPLANATION IMPROVED.**
+**Final verdict: The warning remains. The explanation is clearer..**

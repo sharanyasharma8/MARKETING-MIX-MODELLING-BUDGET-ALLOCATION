@@ -1,4 +1,4 @@
-# Statistical evidence review — standard Google Meridian fit
+# Statistical evidence review: standard Google Meridian fit
 
 **Review date:** 3 December 2026  
 **Repository:** sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION  
@@ -19,9 +19,9 @@ The standard workflow ran on commit d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc and
 
 | Evidence | Observed value |
 |---|---|
-| Workflow start / completion | 2026-12-03 16:40:45–17:21:44 UTC |
+| Workflow start / completion | 2026-12-03 16:40:45-17:21:44 UTC |
 | Total workflow duration | 40m 59s |
-| Bayesian fit step | 16:42:05–17:21:36 UTC (39m 31s) |
+| Bayesian fit step | 16:42:05-17:21:36 UTC (39m 31s) |
 | Fit job duration | 40m 55s |
 | Framework / Python | Google Meridian 2.2.2 / Python 3.11 |
 | Profile | standard |
@@ -32,7 +32,7 @@ The standard workflow ran on commit d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc and
 | Adstock / saturation / media prior | Geometric / Hill / ROI |
 | Maximum lag | 8 weeks |
 | Holdout | Final 13 weeks |
-| Nominal fixed-budget channel bounds | 70%–130% of historical channel allocation |
+| Nominal fixed-budget channel bounds | 70%-130% of historical channel allocation |
 
 The manifest's decision_grade_sampling_profile flag is true because the configured profile is standard. It is a profile label, not an approval result.
 
@@ -121,18 +121,18 @@ channel_summary.csv reports 90% posterior intervals:
 
 | Channel | Posterior incremental outcome | 90% interval | Contribution |
 |---|---:|---:|---:|
-| Channel0 | $52.20M | $14.11M–$109.07M | 3.9% (1.1%–8.2%) |
-| Channel1 | $30.74M | $8.25M–$67.39M | 2.3% (0.6%–5.1%) |
-| Channel2 | $18.27M | $7.07M–$33.01M | 1.4% (0.5%–2.5%) |
-| Channel3 | $79.51M | $28.22M–$148.95M | 6.0% (2.1%–11.2%) |
-| Channel4 | $86.51M | $24.75M–$166.23M | 6.5% (1.9%–12.5%) |
-| All channels | $315.05M | $230.82M–$415.64M | 23.7% (17.3%–31.2%) |
+| Channel0 | $52.20M | $14.11M-$109.07M | 3.9% (1.1%-8.2%) |
+| Channel1 | $30.74M | $8.25M-$67.39M | 2.3% (0.6%-5.1%) |
+| Channel2 | $18.27M | $7.07M-$33.01M | 1.4% (0.5%-2.5%) |
+| Channel3 | $79.51M | $28.22M-$148.95M | 6.0% (2.1%-11.2%) |
+| Channel4 | $86.51M | $24.75M-$166.23M | 6.5% (1.9%-12.5%) |
+| All channels | $315.05M | $230.82M-$415.64M | 23.7% (17.3%-31.2%) |
 
 These are model-conditional posterior summaries from simulated data. Broad, overlapping channel intervals do not support stable channel ranking from posterior means alone. They are not actual advertiser returns or causal effects.
 
 ## 7. Optimizer evidence and precision caveat
 
-The manifest confirms a fixed total budget and nominal 70%–130% per-channel constraints, with training-only dates. The mean spends in budget_nonoptimized.csv and budget_optimized.csv both sum to $198.7M.
+The manifest confirms a fixed total budget and nominal 70%-130% per-channel constraints, with training-only dates. The mean spends in budget_nonoptimized.csv and budget_optimized.csv both sum to $198.7M.
 
 | Channel | Historical mean spend | Optimized mean spend | Ratio to historical |
 |---|---:|---:|---:|
@@ -173,8 +173,8 @@ The source is simulated observational data. Predictive checks do not establish c
 ## Evidence links
 
 - [Standard Meridian run #47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
-- [Artifact download — ID 15753848694](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
+- [Artifact download: ID 15753848694](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
 - [Runtime CI #47160192321](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47160192321)
-- [Earlier smoke run #47148381279](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279) — convergence failed; not decision evidence
+- [Earlier smoke run #47148381279](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279): convergence failed; not decision evidence
 - [Experiment-calibration PR #6](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/6)
 - [Runtime PR #1](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1)

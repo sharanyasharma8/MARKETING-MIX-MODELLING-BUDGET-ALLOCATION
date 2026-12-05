@@ -10,19 +10,19 @@
 
 ## Framework review
 
-### Google Meridian — selected
+### Google Meridian: selected
 
 Official resources: [documentation](https://developers.google.com/meridian/), [model specification](https://developers.google.com/meridian/docs/advanced-modeling/model-spec), [data requirements](https://developers.google.com/meridian/docs/pre-modeling/collect-data), [diagnostics](https://developers.google.com/meridian/docs/user-guide/model-diagnostics), [causal methodology](https://developers.google.com/meridian/docs/causal-inference/about-mmm-causal-inference-methodology).
 
 Meridian is selected because the dataset is a geo-level weekly panel. The framework provides hierarchical Bayesian MMM, adstock and saturation, ROI-style priors, holdout dates, model health, response curves and constrained allocation in one supported implementation.
 
-### PyMC-Marketing — evaluated, not installed
+### PyMC-Marketing: evaluated, not installed
 
 Official resources: [MMM API](https://www.pymc-marketing.io/en/stable/api/generated/pymc_marketing.mmm.mmm.MMM.html), [quickstart](https://www.pymc-marketing.io/en/latest/notebooks/mmm/mmm_quickstart.html).
 
 PyMC-Marketing offers flexible Bayesian modelling, custom adstock/saturation functions, time-varying effects, multidimensional panels and lift-test measurements. It is a credible alternative, but implementing it alongside Meridian would duplicate the primary MMM and dilute review effort.
 
-### Meta Robyn — evaluated, not installed
+### Meta Robyn: evaluated, not installed
 
 Official resource: [Robyn](https://facebookexperimental.github.io/Robyn/).
 
@@ -30,7 +30,7 @@ Robyn uses regularized regression, evolutionary hyperparameter search, time-seri
 
 ## Engineering technologies added for this project
 
-| Technology | Official source | Project role | Why it is not decorative |
+| Technology | Official source | How it is used | Why it is not decorative |
 |---|---|---|---|
 | Polars 2.2.0 | [Documentation](https://docs.pola.rs/) | Lazy CSV scan, date typing, geo-week ordering and Parquet cache | Adds columnar ETL distinct from pandas-centric existing project code |
 | DuckDB 2.0.1 | [Python API](https://duckdb.org/docs/stable/clients/python/overview) | SQL-based data-quality checks | Demonstrates SQL analytics on local data without a separately deployed DB service |

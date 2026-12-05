@@ -69,7 +69,7 @@ The readiness states are:
 
 The audit records the MMM start/end dates, time interval, experiment recency in days/weeks, duration in days and model periods, whether duration spans the configured max-lag window, channel isolation, media granularity, experiment geo coverage, population comparability and the issue/review codes.
 
-A short experiment is not automatically discarded: Meridian applies its own duration adjustment using the supplied adstock settings. The duration screen is a review prompt, not a replacement for Meridian's duration adjustment. Similarly, the 52-week recency half-life is documented by Meridian; the adapter reports experiment age and flags older evidence for review.
+A short experiment is not automatically discarded: Meridian applies its own duration adjustment using the supplied adstock settings. The duration screen is a review signal, not a replacement for Meridian's duration adjustment. Similarly, the 52-week recency half-life is documented by Meridian; the adapter reports experiment age and flags older evidence for review.
 
 ### Counterfactual safeguard
 
