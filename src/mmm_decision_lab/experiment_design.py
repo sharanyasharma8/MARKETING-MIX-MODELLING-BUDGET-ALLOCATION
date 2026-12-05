@@ -254,14 +254,14 @@ def _preregistration(
     planned_exclusions: list[dict[str, Any]],
 ) -> str:
     exclusion_text = (
-        "\\n".join(
+        "\n".join(
             f"- {item['geo']}: {item['reason']} (decision date {item['decision_date']})"
             for item in planned_exclusions
         )
         if planned_exclusions
         else "No planned exclusions are recorded for this design."
     )
-    eligibility_text = "\\n".join(f"- {item}" for item in eligibility_criteria)
+    eligibility_text = "\n".join(f"- {item}" for item in eligibility_criteria)
     return f"""# Pre-registration template: geographic incrementality study
 
 ## Objective
@@ -860,7 +860,7 @@ def write_power_outputs(
             '</svg>',
         ]
     )
-    svg_path.write_text("\\n".join(svg), encoding="utf-8")
+    svg_path.write_text("\n".join(svg), encoding="utf-8")
     lines = [
         "# Geographic experiment power analysis",
         "",
