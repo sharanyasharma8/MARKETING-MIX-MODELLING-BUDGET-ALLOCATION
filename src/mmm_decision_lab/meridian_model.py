@@ -240,7 +240,7 @@ def _write_posterior_diagnostics(
     diagnostic_records: list[dict[str, Any]] = []
 
     for variable_name, target in _posterior_diagnostic_targets(posterior):
-        summary = az.summary(target, hdi_prob=0.90, kind="all", round_to=None)
+        summary = az.summary(target, hdi_prob=0.90, kind="all", round_to=10)
         if "r_hat" not in summary.columns:
             raise ValueError(f"ArviZ summary omitted R-hat for {variable_name!r}.")
         summary.index.name = "parameter"
