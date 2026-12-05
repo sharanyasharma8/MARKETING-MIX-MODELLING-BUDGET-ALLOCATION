@@ -381,3 +381,38 @@ def test_cli_exposes_training_only_aks_as_an_opt_in_flag() -> None:
 
     assert default_args.train_only_aks is False
     assert aks_args.train_only_aks is True
+
+def test_training_only_aks_is_invariant_to_holdout_kpi_changes(panel) -> None:
+    dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
+    training_end = dates[-14].date().isoformat()
+    altered = panel.copy()
+    holdout_mask = pd.to_datetime(altered["time"]) > pd.Timestamp(training_end)
+    altered.loc[holdout_mask, "conversions"] = 1e30
+    observed_training_kpis = []
+
+    class ValueAwareAKS:
+        def __init__(self, input_data) -> None:
+            self.training_kpi = input_data["kpi"].copy()
+
+        def automatic_knot_selection(self):
+            observed_training_kpis.append(self.training_kpi["conversions"].to_numpy())
+            return SimpleNamespace(knots=np.asarray([0, 7, 18], dtype=int))
+
+    original_knots = _select_training_only_knots(
+        panel, training_end, _FakeTrainingBuilderModule, ValueAwareAKS
+    )
+    altered_knots = _select_training_only_knots(
+        altered, training_end, _FakeTrainingBuilderModule, ValueAwareAKS
+    )
+
+    assert original_knots == altered_knots == [0, 7, 18]
+    np.testing.assert_array_equal(observed_training_kpis[0], observed_training_kpis[1])
+    assert not (
+        pd.to_datetime(
+            _FakeTrainingInputBuilder().with_kpi(
+                altered.loc[~holdout_mask]
+            ).build()["kpi"]["time"]
+        )
+        > pd.Timestamp(training_end)
+    ).any()
+
