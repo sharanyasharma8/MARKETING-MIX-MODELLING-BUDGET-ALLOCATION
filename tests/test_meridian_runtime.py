@@ -389,13 +389,15 @@ def test_training_only_aks_is_invariant_to_holdout_kpi_changes(panel) -> None:
     holdout_mask = pd.to_datetime(altered["time"]) > pd.Timestamp(training_end)
     altered.loc[holdout_mask, "conversions"] = 1e30
     observed_training_kpis = []
+    observed_training_dates = []
 
     class ValueAwareAKS:
         def __init__(self, input_data) -> None:
-            self.training_kpi = input_data["kpi"].copy()
+            training = input_data["kpi"].copy()
+            observed_training_kpis.append(training["conversions"].to_numpy())
+            observed_training_dates.append(pd.to_datetime(training["time"]))
 
         def automatic_knot_selection(self):
-            observed_training_kpis.append(self.training_kpi["conversions"].to_numpy())
             return SimpleNamespace(knots=np.asarray([0, 7, 18], dtype=int))
 
     original_knots = _select_training_only_knots(
@@ -407,12 +409,6 @@ def test_training_only_aks_is_invariant_to_holdout_kpi_changes(panel) -> None:
 
     assert original_knots == altered_knots == [0, 7, 18]
     np.testing.assert_array_equal(observed_training_kpis[0], observed_training_kpis[1])
-    assert not (
-        pd.to_datetime(
-            _FakeTrainingInputBuilder().with_kpi(
-                altered.loc[~holdout_mask]
-            ).build()["kpi"]["time"]
-        )
-        > pd.Timestamp(training_end)
-    ).any()
-
+    for training_dates in observed_training_dates:
+        assert training_dates.max() == pd.Timestamp(training_end)
+        assert not (training_dates > pd.Timestamp(training_end)).any()
