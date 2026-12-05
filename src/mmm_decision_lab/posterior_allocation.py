@@ -574,6 +574,9 @@ def run_posterior_allocation_assessment(
     # Meridian rounds each channel before preserving its fixed total budget.
     # Rebase fixed candidate mixes to that identical rounded total.
     total_budget = native_rounded_budget
+    baseline_export_spend_before_rebalance = np.array(
+        [baseline_export[channel] for channel in expected_channels], dtype=float
+    )
     baseline_spend, historical_budget_rebalancing_factor = rebalance_candidate_spend(
         historical, total_budget
     )
