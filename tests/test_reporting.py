@@ -403,7 +403,6 @@ def test_report_renders_complete_recorded_evidence_without_approving_campaign_us
     assert "potential_falsification_warning" in content
 
 
-
 def test_report_keeps_native_health_separate_from_failed_strict_gate_and_shows_roi_budget(
     tmp_path,
 ) -> None:
@@ -433,6 +432,7 @@ def test_report_keeps_native_health_separate_from_failed_strict_gate_and_shows_r
     assert "Posterior ROI mean" in content
     assert "Posterior mROI mean" in content
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in content
+
 
 def test_partial_sensitivity_remains_warning_and_stability_is_withheld(tmp_path) -> None:
     _seed_complete_evidence(tmp_path)

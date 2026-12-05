@@ -360,7 +360,6 @@ def _model_integrity_stage(
     )
 
 
-
 def _model_health_stage(
     artifact_dir: Path,
     meridian: dict[str, Any],
@@ -455,6 +454,7 @@ def _model_health_stage(
             "posterior_diagnostics": diagnostics or {},
         },
     )
+
 
 def _panel_provenance_stage(
     manifest: dict[str, Any],

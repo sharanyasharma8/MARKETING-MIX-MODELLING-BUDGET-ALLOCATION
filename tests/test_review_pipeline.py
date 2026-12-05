@@ -205,7 +205,6 @@ def test_full_pipeline_consumes_saved_evidence_without_running_models(tmp_path: 
     assert "NO_EXPERIMENTS_AVAILABLE" in report
 
 
-
 def test_failed_strict_gate_blocks_health_but_preserves_roi_and_budget_outputs(
     tmp_path: Path,
 ) -> None:
@@ -246,6 +245,7 @@ def test_failed_strict_gate_blocks_health_but_preserves_roi_and_budget_outputs(
     assert "Meridian baseline budget export" in report
     assert "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS" in report
     assert "not approved" in report.lower()
+
 
 def test_each_missing_optional_directory_remains_not_assessed(tmp_path: Path) -> None:
     artifacts = _model_artifacts(tmp_path / "model_run")
