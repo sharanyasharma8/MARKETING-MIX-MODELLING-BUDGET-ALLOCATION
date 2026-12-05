@@ -678,7 +678,7 @@ def run_meridian(
     # Save the fitted model before optional reporting so that a downstream chart failure
     # cannot discard the actual posterior and input-data/model specification.
     meridian_serde.save_meridian(mmm, str(output / "meridian_model.binpb"))
-    posterior_diagnostics = _write_posterior_diagnostics(mmm.inference_data, output)
+    posterior_diagnostics = _write_posterior_diagnostics(mmm.inference_data, output, profile_name, sampling)
 
     health = reviewer.ModelReviewer(mmm).run()
     health.output_model_health_card(filename="model_health.html", filepath=str(output))
@@ -818,6 +818,9 @@ def run_meridian(
                 "training_only_automatic_a_spline" if train_only_aks else "meridian_geo_default"
             ),
             "selected_knot_locations": actual_knot_locations,
+            "selected_knot_count": (
+                len(actual_knot_locations) if actual_knot_locations is not None else None
+            ),
             "selected_knot_dates": (
                 [
                     pd.Timestamp(full_dates[index]).date().isoformat()
