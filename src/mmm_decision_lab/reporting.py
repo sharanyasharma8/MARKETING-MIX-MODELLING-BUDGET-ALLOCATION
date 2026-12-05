@@ -291,13 +291,14 @@ def generate_stakeholder_report(
         for key in ("PASS", "WARNING", "BLOCKED", "FAILED", "NOT_ASSESSED", "NOT_RUN")
     }
     overview = (
-        _cards(
+        '<p class="lead">The analysis follows an evidence-first sequence: pin and validate the geo-week panel, establish a transparent OLS benchmark, estimate a standard four-chain Bayesian marketing mix model with training-only time-effect selection, test temporal and geographic generalisation, and independently challenge convergence, identifiability, sensitivity, falsification and experiment readiness. Governance then translates those findings into a clear boundary between what the evidence supports and what remains unapproved.</p>'
+        + _cards(
             [
                 ("Integrated review", disposition, "Derived from recorded review stages"),
                 (
                     "Portfolio/software status",
                     "COMPLETE (release candidate; not yet tagged)",
-                    "Engineering and reproducibility completion is separate from campaign-use approval; final PR integration and release tagging remain pending",
+                    "Core integration, CI, packaging and clean-clone verification are complete on main. Version tagging and release publication remain pending; campaign-use approval is separate",
                 ),
                 ("Technical readiness", governance_readiness, "Evidence review, not use approval"),
                 ("Decision-use status", decision_use, "Real campaign decisions remain unapproved"),
@@ -535,8 +536,18 @@ def generate_stakeholder_report(
             "parameter-level diagnostic export or its status columns are unavailable.",
             "warning",
         )
-    model_health_html += _load_table(root, "rhat_by_parameter.csv", "R-hat by parameter")
-    model_health_html += _load_table(root, "posterior_summary.csv", "Posterior summary")
+    model_health_html += (
+        '<details class="evidence-details"><summary>Open parameter-level R-hat diagnostics ('
+        + str(len(parameter_rows))
+        + ' rows)</summary>'
+        + _load_table(root, "rhat_by_parameter.csv", "R-hat by parameter")
+        + "</details>"
+    )
+    model_health_html += (
+        '<details class="evidence-details"><summary>Open full posterior summary</summary>'
+        + _load_table(root, "posterior_summary.csv", "Posterior summary")
+        + "</details>"
+    )
     model_health_html += _notice(
         "Sampler diagnostics are evidence about computation and posterior exploration, not proof of "
         "identification, predictive adequacy or causal validity. Missing or failed checks remain visible.",
@@ -1253,7 +1264,7 @@ def generate_stakeholder_report(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>MMM Decision Lab — Stakeholder Report</title>
+<title>MMM Decision Lab: Stakeholder Report</title>
 <style>
 :root{color-scheme:light;--ink:#182230;--muted:#5b6675;--line:#dce2e9;--paper:#f5f7fa;--accent:#245b9e}
 *{box-sizing:border-box}
@@ -1266,6 +1277,10 @@ section,.status-grid{background:#fff;border:1px solid var(--line);border-radius:
 h2{font-size:21px;line-height:1.3;margin:0 0 14px}
 h3{font-size:16px;margin:20px 0 8px}
 p{margin:8px 0 12px}
+.lead{font-size:16px;line-height:1.7;color:#334255;max-width:1080px;margin:0 0 18px}
+details.evidence-details{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0;background:#f9fbfd}
+details.evidence-details>summary{cursor:pointer;font-weight:650;color:var(--accent);list-style-position:inside}
+details.evidence-details[open]{background:#fff}
 .metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
 .metric-card{min-width:0;border:1px solid var(--line);border-radius:11px;padding:14px;background:#fff}
 .metric-label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
@@ -1291,7 +1306,7 @@ footer{color:var(--muted);font-size:12px;margin-top:28px}
 <main>
 <header>
 <h1>MMM Decision Lab</h1>
-<p>Marketing Mix Modelling and Budget Allocation — evidence-led stakeholder report. Values are read from saved artifacts; unavailable or incomplete evidence is not inferred.</p>
+<p>Marketing Mix Modelling and Budget Allocation: an evidence-led stakeholder report. Values are read from saved artifacts; unavailable or incomplete evidence is not inferred.</p>
 </header>
 """ + content + """
 <footer>Generated from local run artifacts. No external assets, frontend server, scripts, trackers or hosted services are required. This report does not replace independent model validation, causal review or business approval.</footer>

@@ -667,7 +667,7 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
     lines = [
         "# Independent Bayesian model and predictive adequacy review",
         "",
-        f"**Disposition: {review['disposition']}** — no campaign-use approval is granted.",
+        f"**Disposition: {review['disposition']}**. No campaign-use approval is granted.",
         "",
         "## Evidence and scope",
         "",
@@ -699,7 +699,7 @@ def _build_markdown(review: dict[str, Any], weekly: pd.DataFrame) -> str:
     lines.extend(
         [
             "",
-            f"The national actual series has a coefficient of variation of {p['national_actual_cv_pct']:.2f}% in the holdout. Meridian overpredicts in {p['weeks_overpredicted']}/{p['holdout_weeks']} weeks. The mean bias component accounts for {p['bias_component_share_of_sse_pct']:.2f}% of national squared error, so the failure is primarily a persistent level bias rather than one isolated outlier.",
+            f"The national actual series has a coefficient of variation of {p['national_actual_cv_pct']:.2f}% in the holdout. Meridian overpredicts in {p['weeks_overpredicted']}/{p['holdout_weeks']} weeks. The mean bias component contributes {p['bias_component_share_of_sse_pct']:.2f}% of national squared error, so the failure is primarily a persistent level bias rather than one isolated outlier.",
             "",
             "### Weekly national holdout series",
             "",

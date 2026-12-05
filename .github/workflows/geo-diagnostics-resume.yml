@@ -1,4 +1,4 @@
-name: Geographic posterior diagnostics and model health — resume
+name: Geographic posterior diagnostics and model health  -  resume
 
 on:
   workflow_dispatch:

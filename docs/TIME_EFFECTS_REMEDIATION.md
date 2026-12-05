@@ -79,7 +79,7 @@ The separate geographic holdout's negative R-squared across held-out geographies
 
 The project continues to state `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. This optional alternative does not confer campaign-use approval.
 
-## Full standard-profile candidate result — 5 December 2026
+## Full standard-profile candidate result - 5 December 2026
 
 The predeclared training-only AKS candidate completed its standard-profile run in [workflow #47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481). The retained artifact is [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), archive SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It contains `meridian_model.binpb`, the per-parameter ArviZ export, posterior diagnostic JSON, run manifest and native health report. The fit was executed against candidate commit `4164295340a186fa0c4af6457ba5a28c00a9209d`; the later PR correction changes diagnostic classification/reporting only, not the fit, model specification or sampler settings.
 

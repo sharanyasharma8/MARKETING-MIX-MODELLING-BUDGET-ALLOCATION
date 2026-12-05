@@ -1,4 +1,4 @@
-name: Geographic holdout — standard MCMC
+name: Geographic holdout  -  standard MCMC
 
 on:
   workflow_dispatch:

@@ -178,7 +178,7 @@ The historical implementation snapshot below is not the current execution status
 - 0 NOT_RUN
 - **0/7 decision-evidence eligible**
 
-All seven scenario executions completed, but each failed the strict convergence/eligibility criteria and each retained non-zero divergent transitions. The maximum R-hat range is 1.0329–1.1212. Some native Meridian health summaries are PASS, but no scenario passes the independent evidence gate.
+All seven scenario executions completed, but each failed the strict convergence/eligibility criteria and each retained non-zero divergent transitions. The maximum R-hat range is 1.0329-1.1212. Some native Meridian health summaries are PASS, but no scenario passes the independent evidence gate.
 
 **Current conclusion:** execution is complete; the evidence is not decision-grade. Channel-ranking stability and decision-level robustness conclusions are withheld. Do not describe this matrix as execution-incomplete, and do not interpret generated ROI/mROI or allocation files as approved recommendations.
 
@@ -267,6 +267,6 @@ neither the Meridian PASS label nor predictive results imply causal validity or
 approval for decisions.
 
 
-## Current matrix terminal summary — 5 December 2026
+## Current matrix terminal summary - 5 December 2026
 
 The final run #47414190377 / artifact #15894617255 is the current completed seven-scenario matrix. All seven scenario manifests share the same pinned panel fingerprint, code commit, seed and standard sampling profile. All seven have terminal `COMPLETE` execution status; none is decision-evidence eligible because R-hat/convergence and divergence requirements fail. No channel-ranking stability result is emitted. See [SENSITIVITY_EVIDENCE_EXECUTION.md](SENSITIVITY_EVIDENCE_EXECUTION.md) for the full per-scenario diagnostic register and falsification results.
