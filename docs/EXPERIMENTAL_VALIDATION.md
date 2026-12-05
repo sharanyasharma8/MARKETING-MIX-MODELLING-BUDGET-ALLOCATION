@@ -180,7 +180,7 @@ The comparison accepts posterior draws only when the supplied metadata identifie
 
 Historical channel ROI, historical mROI, posterior channel means and generic predictive draws do not represent the randomized experiment estimand. They return NOT_COMPARABLE.
 
-When aligned posterior draws and genuine experiment analysis that has been independently reviewed and registered are supplied, the framework reports the experimental estimate and 95% confidence interval, MMM posterior mean and 90% credible interval, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM calibration ratio when its denominator is non-zero.
+When aligned posterior draws and genuine experiment analysis are supplied, the framework also requires the matching independently reviewed registry record. The registry's analysis hash and review record must match the supplied analysis. Only then does the framework report the experimental estimate and 95% confidence interval, MMM posterior mean and 90% credible interval, difference, relative difference, interval inclusion and overlap, posterior probability of the experimental effect direction, and experiment-to-MMM calibration ratio when its denominator is non-zero.
 
 CALIBRATION_COMPLETE means only that an aligned comparison was calculated and the two intervals overlap. CALIBRATION_FAILED means the intervals do not overlap and should trigger investigation. Neither status validates every channel, geography or time period. No existing Meridian fit is altered and no calibrated prior is applied automatically.
 
@@ -195,7 +195,7 @@ mmm-lab experiment-calibrate \
   --output artifacts/experiment-calibration-review
 ~~~
 
-The existing Meridian model artifacts do not currently provide posterior draws for this exact experimental estimand. The current channel_summary.csv and ROI/mROI summaries are not substitutes. Without a matching posterior, the comparison remains NOT_ASSESSED or NOT_COMPARABLE.
+The existing Meridian model artifacts do not currently provide posterior draws for this exact experimental estimand. The current channel_summary.csv and ROI/mROI summaries are not substitutes. Without a matching posterior or matching independently reviewed registry entry, the comparison remains NOT_ASSESSED or NOT_COMPARABLE.
 
 ## 7. Evidence registry and synthetic-data safeguards
 
