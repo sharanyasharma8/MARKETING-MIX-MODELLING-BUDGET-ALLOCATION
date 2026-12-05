@@ -10,7 +10,7 @@
 
 The project demonstrates a reproducible, end-to-end simulated marketing-mix modelling workflow: data validation and provenance, an OLS benchmark, Google Meridian Bayesian MMM, adstock and saturation, posterior diagnostics, temporal and geographic predictive evaluation, contribution/ROI/mROI and response curves, constrained budget allocation, sensitivity analysis, causal falsification, experiment-evidence intake, governance and clean-clone reproducibility.
 
-The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 is open and mergeable on main `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`; its latest exact-head CI #47548127991, release packaging #47548127927 and experiment-calibration validation #47548127941 all passed on head `9850ba717e170f8df87b0b6f2fee388c824ba173`. PR #61 is open and mergeable on the same main; its exact-head CI #47547421918, release packaging #47547421920 and clean-clone/report bundle #47547421973 all passed on head `c01aea4a1c02c23033a06cbb337921682d218563`. The inspected HTML is evidence-complete; one non-material label on the optional native geographic export remains, as described in Section 9. A release tag has not yet been created.
+The software/portfolio status is **`COMPLETE`** (release candidate; not yet tagged), not a statement of statistical fitness. PR #56 and the no-refit restoration PR #65 are merged. PR #60 is open and mergeable on main `9b7fa5f6dd88c5574d67c16f18e685cf1a2c3f1e`; its latest exact-head CI #47549109138, release packaging #47549109120 and experiment-calibration validation #47549109149 all passed on head `db572bfa21c4bff50b1b278d772462da4d35cc7d`. PR #61 is open and mergeable on the same main; its exact-head CI #47547421918, release packaging #47547421920 and clean-clone/report bundle #47547421973 all passed on head `c01aea4a1c02c23033a06cbb337921682d218563`. The inspected HTML is evidence-complete; one non-material label on the optional native geographic export remains, as described in Section 9. A release tag has not yet been created.
 
 The current fitted model is **not converged under the strict diagnostic gate**. The sensitivity matrix finished execution but no scenario is decision-evidence eligible. The geographic holdout does not establish transportability. A future-media lead test raises a falsification warning, and no genuine experiment/lift-test evidence exists. Consequently, the separate statistical/campaign-use status remains **`NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`**. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
 
@@ -152,9 +152,9 @@ The earlier HTML in artifact #15936993978 is historical and used the superseded 
 | Geographic transportability | WARNING / NOT ESTABLISHED | Eight individual geographies negative R²; national R² -2.6615 |
 | Causal falsification review | WARNING | Lead p=0.00187; no individual channel survives BH; placebo p=0.6088 |
 | Genuine experiment calibration | NOT AVAILABLE | `NO_EXPERIMENTS_AVAILABLE` |
-| Documentation PR #60 CI | PASS | Run #47548127991, Python 3.11/3.12; saved-AKS verification passed |
-| Documentation PR #60 packaging | PASS | Run #47548127927, Python 3.11/3.12 |
-| Documentation PR #60 calibration validation | PASS | Run #47548127941, Python 3.11/3.12 |
+| Documentation PR #60 CI | PASS | Exact head `db572bfa...`, run #47549109138, Python 3.11/3.12; saved-AKS verification passed |
+| Documentation PR #60 packaging | PASS | Exact head `db572bfa...`, run #47549109120, Python 3.11/3.12 |
+| Documentation PR #60 calibration validation | PASS | Exact head `db572bfa...`, run #47549109149, Python 3.11/3.12 |
 | PR #61 CI | PASS | Exact head `c01aea4...`, run #47547421918 |
 | PR #61 packaging | PASS | Exact head `c01aea4...`, run #47547421920 |
 | PR #61 clean-clone/report bundle | PASS | Exact head `c01aea4...`, run #47547421973 / artifact #15944002339; manifest PASS, errors=[] |
