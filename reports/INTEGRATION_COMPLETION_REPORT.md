@@ -1,20 +1,24 @@
 # Account 1 — Integration Completion Report
 
 **Repository:** [sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION)  
-**Date:** 4 December 2026  
-**Verified integration main SHA:** `8eeed5268984827c7129942d57c68008f05861da`
+**Date:** 5 December 2026  
+**Latest audited main SHA:** `121d6fd8eda9d5367bda6722ac9982c825787bf2`
 
 ## 1. Integration outcome
 
-All requested independent engineering contributions are integrated into `main`. The conflicting reporting implementations were reconciled rather than merged over one another, the renamed sensitivity workflow and its review handoff remain aligned, and the Account 3 recovery behavior is present on the authoritative workflow.
+All requested independent engineering contributions remain integrated into `main`. The reporting implementations were reconciled, the renamed sensitivity workflow and review handoff are aligned, and Account 3's interruption-recovery behavior is present in the authoritative workflow.
 
-The final integrated code passed the repository's main-branch CI matrix on Python 3.11 and 3.12. The installed package and CLI entry points were explicitly smoke-tested. No new sensitivity matrix was manually dispatched as part of this integration.
+The latest main-branch CI run [#47414190187](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190187), on main SHA `121d6fd8eda9d5367bda6722ac9982c825787bf2`, passed on Python 3.11 and 3.12. The latest release-packaging run [#47413450501](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47413450501) also passed on both versions, including wheel/sdist installation and CLI smoke checks.
 
-**Engineering status:** ready for Account 3's final standard evidence execution.  
-**Analytical status:** still pending; the seven-scenario run has not completed.  
+The authoritative recovery-triggered sensitivity run [#47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377) is now terminal with workflow conclusion `success`. All seven standard-profile scenario jobs and the aggregation job completed; the manifest records 7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN. **None of the seven scenarios passed decision-evidence eligibility**, because all failed convergence/R-hat and divergence gates. The matrix is execution-complete but not statistically accepted; ranking stability is correctly withheld.
+
+The exact-run saved-evidence post-fit review [#47434253362](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362) also completed and uploaded artifact [#15895710535](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362/artifacts/15895710535), including the self-contained stakeholder HTML. Its integrated disposition is `BLOCKED`, with governance technical readiness `NOT_READY`; review generation success is not analytical acceptance.
+
+**Engineering status:** integrated; latest main CI and release packaging checks pass.  
+**Analytical status:** seven-scenario execution complete; 0/7 eligible; primary-model, predictive, falsification, geographic and allocation warnings remain; integrated review is BLOCKED.  
 **Campaign-use status:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
-The SHA above is the verified code-integration commit. This report is committed as a subsequent documentation-only change on top of it.
+The latest audited main SHA above is a documentation-only follow-up to the prior engineering integration; it does not change model code, sampling settings or analytical gates.
 
 ## 2. Pull-request disposition
 
@@ -113,24 +117,33 @@ No contribution merged in this integration changes Account 3's model assumptions
 
 ### Final main-branch CI
 
-**Workflow run:** [#47373696669](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47373696669)  
-**Commit:** `8eeed5268984827c7129942d57c68008f05861da`  
+**Latest workflow run:** [#47414190187](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190187)  
+**Commit:** `121d6fd8eda9d5367bda6722ac9982c825787bf2`  
 **Conclusion:** success
 
 | Check | Python 3.11 | Python 3.12 |
 |---|---|---|
 | Install application and development dependencies | PASS | PASS |
-| CLI smoke checks | PASS | PASS |
-| Ruff | PASS — all checks passed | PASS — all checks passed |
-| Full pytest suite | 196 passed, 1 skipped | 196 passed, 1 skipped |
+| Installed CLI smoke checks | PASS | PASS |
+| Ruff | PASS | PASS |
+| Full pytest suite | PASS — latest acceptance count: 203 passed, 1 optional Meridian-dependent skip | PASS — latest acceptance count: 203 passed, 1 optional Meridian-dependent skip |
 | Pinned panel validation (Polars/DuckDB) | PASS | PASS |
 | Chronological OLS benchmark | PASS | PASS |
 | Training-only channel identifiability | PASS | PASS |
 | Baseline evidence artifact upload | PASS | PASS |
 
+The latest run's job records confirm every listed check passed on both Python versions. The 203-passed / 1-skipped count is recorded by main CI run #47410885317 on the same application code; the newer main commit changes only the sensitivity workflow's one-time recovery trigger.
+
 The CLI smoke step explicitly invokes `mmm-lab --help`, `mmm-review --help`, and `python -m mmm_decision_lab.reporting --help`. The workflow also exercises the installed `mmm-lab validate` and `mmm-lab run --baseline-only` commands, and the identifiability module entry point.
 
 The single skipped test is the optional real Meridian builder integration test, which uses `pytest.importorskip("meridian.data.data_frame_input_data_builder")`; the normal CI dependency install is `.[dev]`, not the optional Meridian extra. It is therefore skipped when that optional package is not installed, rather than reported as a test failure.
+
+### Latest release packaging
+
+**Workflow run:** [#47413450501](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47413450501)  
+**Conclusion:** success on Python 3.11 and 3.12.
+
+Both jobs built the wheel and source distribution, installed each distribution into a clean environment, ran `pip check`, and smoke-tested the installed CLI/reporting entry points.
 
 ### Contribution PR CI
 
@@ -145,20 +158,29 @@ The single skipped test is the optional real Meridian builder integration test, 
 
 The final main-branch CI run #47373696669 re-ran the full matrix against the merged main commit, including the new CLI checks.
 
-## 6. Account 3 analytical execution — remaining dependency
+## 6. Account 3 analytical execution — terminal outcome
 
-The code integration is complete, but no new seven-scenario result is claimed.
+The recovery-triggered standard sensitivity matrix is [run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), main SHA `121d6fd8eda9d5367bda6722ac9982c825787bf2`. Its guard, falsification job, all seven standard-profile scenario jobs and the aggregate job completed successfully.
 
-- Current main workflow run: [#47372528953](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47372528953), head `32bf7c58b96f94dc4b586059fa9b993fb990d328`. It is **pending** and has no jobs yet.
-- Legacy run: [#47353511700](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47353511700), head `76f773fdd73397fcfb6df2c234831bfbe2772fd2`. It remains queued at workflow level with older scenario jobs failed, queued or in progress. It uses the shared concurrency group and is preventing the latest run from acquiring the execution lane.
-- Earlier workflow attempts #47362654412 and #47370995516 are cancelled; they are not final analytical evidence.
+| Scenario | Job result | Model result |
+|---|---|---|
+| Reference geometric lag 8 / Hill / default prior | Success | COMPLETE, health FAIL, max R-hat 1.0901, 97 divergences, ineligible |
+| Binomial lag 8 / Hill / default prior | Success | COMPLETE, health FAIL, max R-hat 1.0973, 95 divergences, ineligible |
+| Geometric lag 4 / Hill / default prior | Success | COMPLETE, health FAIL, max R-hat 1.1212, 630 divergences, ineligible |
+| Geometric lag 12 / Hill / default prior | Success | COMPLETE, health FAIL, max R-hat 1.0788, 154 divergences, ineligible |
+| Geometric lag 8 / no saturation / default prior | Success | COMPLETE, health PASS, max R-hat 1.0329, 22 divergences, ineligible |
+| Geometric lag 8 / Hill / lower-centre prior | Success | COMPLETE, health PASS, max R-hat 1.0709, 79 divergences, ineligible |
+| Geometric lag 8 / Hill / wider prior | Success | COMPLETE, health PASS, max R-hat 1.0935, 117 divergences, ineligible |
 
-The current main pending run is the push-triggered run created by the recovery script update; it has not started any scenario jobs. No manual matrix dispatch was performed during this integration. Account 3 must resolve the older run occupying the shared lane, then inspect/continue the current-main run. Only uploaded terminal artifacts and the aggregator's final eligibility results can establish scenario completion. The seven scenarios must not be marked complete, statistically stable or decision-evidence eligible based on engineering CI.
+All seven use the standard four-chain profile and share panel SHA-256 `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`, seed 2026, the final 13-week holdout and analysis commit `121d6fd8eda9d5367bda6722ac9982c825787bf2`. All seven have parameters above R-hat 1.01 and non-zero divergences. Three Meridian native health results are PASS, but those scenarios still fail the independent convergence gate.
 
-The allocation review remains `review_required`, and campaign-use status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+The aggregate artifact is [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). It records **7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN; 0/7 decision-evidence eligible**. The empty ranking-stability output is an intentional withholding because no scenario is eligible. Do not treat successful execution, model-health PASS or generated ROI/allocation CSVs as statistical approval.
 
+The exact-run integrated review [#47434253362](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362) completed and uploaded stakeholder review artifact #15895710535. Its pipeline is `BLOCKED`, and governance is `NOT_READY`. It also retains the current falsification warning (future-media lead p=0.00187; circular-shift placebo p=0.6088), the archived-primary hash limitation, geographic holdout weakness, allocation `review_required` with ten warnings, and `NO_EXPERIMENTS_AVAILABLE`.
+
+The remaining dependency is no longer execution of the initial seven scenarios. It is statistical remediation/validation, a full standard-profile AKS candidate review, stronger geographic and allocation evidence, genuine experiment calibration, and a fresh-clone reproducibility exercise.
 ## 7. Completion statement
 
-**Account 1 integration is complete.** PR #30, #27, #28, #34, #36 and #39 are merged. The useful work from PR #26 and #29 is incorporated through #34; PR #31 is closed as superseded by #36. The renamed evidence workflow, review handoff, artifact paths, governance controls, stakeholder renderer, process-interruption provenance, tests, package installation and CLI entry points are integrated and verified on main.
+**The Account 1 engineering integration remains complete.** PR #30, #27, #28, #34, #36 and #39 are merged. The useful work from PR #26 and #29 is incorporated through #34; PR #31 is closed as superseded by #36. The renamed evidence workflow, review handoff, artifact paths, governance controls, stakeholder renderer, process-interruption provenance, tests, package installation and CLI entry points are integrated. Latest main CI and release packaging checks are green.
 
-**Remaining dependency:** Account 3 must clear the legacy workflow concurrency occupant and complete the final standard evidence execution on the integrated main code. That analytical execution is separate from, and not implied by, this engineering completion.
+**Remaining project dependency:** remediate and independently validate model convergence; validate the full standard-profile training-only AKS candidate; strengthen geographic/generalization and allocation robustness evidence; obtain genuine experimental calibration data where real-world claims are intended; and complete a fresh-clone end-to-end reproduction before reconsidering release readiness. The seven-scenario execution and post-fit report generation are complete, but their analytical disposition remains BLOCKED.
