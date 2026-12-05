@@ -430,6 +430,19 @@ def _write_posterior_diagnostics(
     posterior_sizes = posterior.sizes
     chains = int(posterior_sizes.get("chain", 0))
     kept_draws = int(posterior_sizes.get("draw", 0))
+    divergence_dimensions_match_posterior = (
+        divergence_count is not None
+        and divergences_by_chain is not None
+        and len(divergences_by_chain) == chains
+        and divergence_rate_by_chain is not None
+        and all(rate >= 0.0 for rate in divergence_rate_by_chain)
+        and (
+            sample_stats is not None
+            and "diverging" in sample_stats
+            and int(np.asarray(sample_stats["diverging"].values).size)
+            == chains * kept_draws
+        )
+    )
     standard = PROFILES["standard"]
     exact_standard_profile = (
         profile_name == "standard"
@@ -454,6 +467,9 @@ def _write_posterior_diagnostics(
         ),
         "no_parameter_rhat_over_1_01": bool(
             finite_rhat.size > 0 and int((finite_rhat > 1.01).sum()) == 0
+        ),
+        "divergence_dimensions_match_posterior": bool(
+            divergence_dimensions_match_posterior
         ),
         "zero_divergent_transitions": divergence_count == 0,
         "bulk_ess_finite_and_positive_for_every_parameter": bool(
