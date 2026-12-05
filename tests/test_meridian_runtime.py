@@ -188,7 +188,7 @@ def test_posterior_diagnostics_recompute_rank_rhat_ess_mcse_and_chain_divergence
     assert result["divergence_rate"] == pytest.approx(0.10)
     assert result["divergences_by_chain"] == [1, 0, 1, 0]
     assert result["convergence_gate"]["status"] == "FAIL"
-    assert not result["convergence_gate"]["checks"]["all_parameter_rhat_defined"]
+    assert not result["convergence_gate"]["checks"]["all_stochastic_parameter_rhat_defined"]
 
     exported = pd.read_csv(tmp_path / "rhat_by_parameter.csv")
     beta = exported.loc[exported["parameter"] == "beta"].iloc[0]
@@ -263,6 +263,108 @@ def test_convergence_gate_requires_all_diagnostics_and_exact_standard_profile(
     )
     assert smoke["convergence_gate"]["status"] == "FAIL"
     assert not smoke["convergence_gate"]["checks"]["full_standard_profile"]
+
+
+def test_deterministic_prior_parameters_are_not_counted_as_unassessed(
+    tmp_path, monkeypatch
+) -> None:
+    from mmm_decision_lab.config import PROFILES
+
+    FakeArray, FakeDataset, FakePosterior = _fake_arviz_components()
+    stochastic_summary = pd.DataFrame(
+        {
+            "mean": [0.7],
+            "sd": [0.1],
+            "hdi_5%": [0.5],
+            "hdi_95%": [0.9],
+            "mcse_mean": [0.01],
+            "mcse_sd": [0.001],
+            "ess_bulk": [500.0],
+            "ess_tail": [450.0],
+            "r_hat": [1.005],
+        },
+        index=pd.Index(["alpha"], name="parameter"),
+    )
+    fixed_summary = pd.DataFrame(
+        {
+            "mean": [1.0],
+            "sd": [0.0],
+            "hdi_5%": [1.0],
+            "hdi_95%": [1.0],
+            "mcse_mean": [0.0],
+            "mcse_sd": [0.0],
+            "ess_bulk": [4000.0],
+            "ess_tail": [4000.0],
+            "r_hat": [np.nan],
+        },
+        index=pd.Index(["slope_m[Channel0]"], name="parameter"),
+    )
+
+    class FakeArviz:
+        @staticmethod
+        def summary(target, **kwargs):
+            name = next(iter(target.data_vars))
+            return (stochastic_summary if name == "alpha" else fixed_summary).copy()
+
+        @staticmethod
+        def rhat(target, method):
+            name = next(iter(target.data_vars))
+            return FakeDataset({name: FakeArray(1.005 if name == "alpha" else np.nan)})
+
+        @staticmethod
+        def ess(target, method):
+            name = next(iter(target.data_vars))
+            value = 500.0 if name == "alpha" and method == "bulk" else (
+                450.0 if name == "alpha" else 4000.0
+            )
+            return FakeDataset({name: FakeArray(value)})
+
+        @staticmethod
+        def mcse(target, method):
+            name = next(iter(target.data_vars))
+            return FakeDataset({name: FakeArray(0.01 if name == "alpha" else 0.0)})
+
+    class Deterministic:
+        pass
+
+    monkeypatch.setitem(sys.modules, "arviz", FakeArviz)
+    posterior = FakePosterior(
+        {"alpha": FakeArray(0.5), "slope_m": FakeArray(1.0)},
+        sizes={"chain": 4, "draw": 1000},
+    )
+    inference_data = SimpleNamespace(
+        posterior=posterior,
+        sample_stats=FakeDataset(
+            {"diverging": FakeArray(np.zeros((4, 1000), dtype=bool), dims=("chain", "draw"))}
+        ),
+    )
+    model_spec = SimpleNamespace(prior=SimpleNamespace(slope_m=Deterministic()))
+
+    result = _write_posterior_diagnostics(
+        inference_data,
+        tmp_path,
+        "standard",
+        PROFILES["standard"],
+        model_spec=model_spec,
+    )
+
+    assert result["convergence_gate"]["status"] == "PASS"
+    assert result["parameter_count"] == 2
+    assert result["stochastic_parameter_count"] == 1
+    assert result["deterministic_prior_parameter_count"] == 1
+    assert result["deterministic_prior_families"] == ["slope_m"]
+    assert result["rhat_parameters_assessed"] == 1
+    assert result["rhat_parameters_unassessed"] == 0
+    assert result["rhat_parameters_not_applicable"] == 1
+
+    exported = pd.read_csv(tmp_path / "rhat_by_parameter.csv")
+    slope = exported.loc[exported["parameter_family"] == "slope_m"].iloc[0]
+    assert pd.isna(slope["r_hat"])
+    assert slope["rhat_status"] == "not_applicable_deterministic_prior"
+    assert slope["ess_bulk_status"] == "not_applicable_deterministic_prior"
+    assert slope["ess_tail_status"] == "not_applicable_deterministic_prior"
+    assert slope["mcse_status"] == "not_applicable_deterministic_prior"
+
 
 def test_sampling_failure_is_persisted_with_exact_profile_and_error(tmp_path) -> None:
     from mmm_decision_lab.config import PROFILES
