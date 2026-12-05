@@ -168,6 +168,7 @@ The comparison accepts posterior draws only when the supplied metadata identifie
 - KPI definition and unit.
 - Exact geography set and population definition.
 - Channel group and treatment definition.
+- Pre-period dates and declared baseline covariates.
 - Treatment and post-measurement dates.
 - Exposure and spend definitions.
 - Counterfactual definition.
