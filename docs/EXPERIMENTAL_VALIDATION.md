@@ -110,7 +110,7 @@ mmm-lab experiment-design \
 
 Power simulation uses only the pre-holdout training panel. KPI values are expressed as conversions per 1,000 residents. The historical geo-week rate matrix is residualized for geography and week means. Each Monte Carlo replicate samples one contiguous block whose length is the baseline window plus the treatment window. The first part generates the replicate's baseline covariate, and the next part generates its post-period outcome. The same calendar block is used across geographies, preserving the baseline-to-post temporal link and common time alignment. Treatment is assigned at geography level using the planned simple, blocked or matched-pair mechanism.
 
-The simulated post-period outcome adds an explicitly hypothetical treatment effect to the geography-level baseline and sampled post residual. An ANCOVA statistic uses the replicate-specific baseline KPI and declared population covariate with an HC2 standard error. Geo-week rows are not treated as independent clusters.
+The simulated post-period outcome adds an explicitly hypothetical treatment effect to the geography-level baseline and sampled post residual. Each replicate draws a reference distribution from the declared geography-level assignment mechanism and tests the baseline-adjusted ANCOVA treatment coefficient by Monte Carlo randomization inference. Geo-week rows are not treated as independent clusters.
 
 The output includes:
 - Power at each hypothetical effect size.
@@ -150,7 +150,7 @@ Three estimators are reported:
 
 The primary_estimator in the manifest determines the primary effect. The framework does not select the most favourable estimator. Other estimates are reported as sensitivity analyses.
 
-Inference includes HC2 geography-level standard errors, t-based confidence intervals, and randomization inference that reproduces the recorded assignment mechanism. The randomization p-value uses a Monte Carlo permutation test with the add-one correction. It is not a row-level test. The report includes treatment/control geography counts, population, baseline KPI balance, standardized mean differences, pre-trend differences, control exposure, treatment non-compliance, differential media spend and available interference indicators.
+Inference includes HC2 geography-level standard errors, t-based confidence intervals, and randomization inference that reproduces the recorded assignment mechanism. The randomization p-value uses a Monte Carlo permutation test with the add-one correction. It is not a row-level test. The report includes treatment/control geography counts, population, baseline KPI balance, standardized mean differences, pre-trend differences, control exposure, treatment non-compliance, differential media spend and available interference indicators. The observed-experiment analysis uses geography-level HC2 standard errors and a separate randomization-inference test.
 
 Example:
 
