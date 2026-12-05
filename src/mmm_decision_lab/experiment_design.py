@@ -198,8 +198,53 @@ def _assign(
     elif method == "blocked":
         if not blocks:
             raise ValueError("Blocked assignments require block membership")
-        for block_name, members in sorted(blocks.items()):
-            count = min(max(int(round(len(members) * ratio)), 1), len(members) - 1)
+        ordered_blocks = sorted(blocks.items())
+        block_count = len(ordered_blocks)
+        target_total = min(
+            max(int(round(n * ratio)), block_count),
+            n - block_count,
+        )
+        counts = [
+            min(max(int(np.floor(len(members) * ratio)), 1), len(members) - 1)
+            for _, members in ordered_blocks
+        ]
+        while sum(counts) < target_total:
+            candidates = [
+                index
+                for index, (_, members) in enumerate(ordered_blocks)
+                if counts[index] < len(members) - 1
+            ]
+            if not candidates:
+                break
+            selected = max(
+                candidates,
+                key=lambda index: (
+                    len(ordered_blocks[index][1]) * ratio - np.floor(
+                        len(ordered_blocks[index][1]) * ratio
+                    ),
+                    -index,
+                ),
+            )
+            counts[selected] += 1
+        while sum(counts) > target_total:
+            candidates = [
+                index
+                for index, (_, members) in enumerate(ordered_blocks)
+                if counts[index] > 1
+            ]
+            if not candidates:
+                break
+            selected = min(
+                candidates,
+                key=lambda index: (
+                    len(ordered_blocks[index][1]) * ratio - np.floor(
+                        len(ordered_blocks[index][1]) * ratio
+                    ),
+                    index,
+                ),
+            )
+            counts[selected] -= 1
+        for (block_name, members), count in zip(ordered_blocks, counts, strict=True):
             chosen = rng.choice(
                 [positions[geo] for geo in members], size=count, replace=False
             )
@@ -693,6 +738,9 @@ def simulate_geo_power(
             rows.append(
                 {
                     "allocation_ratio": float(ratio),
+                    "realized_treatment_ratio": float(assignment.mean()),
+                    "realized_treatment_geographies": int(assignment.sum()),
+                    "realized_control_geographies": int(len(assignment) - assignment.sum()),
                     "effect_per_1000": float(effect),
                     "power": float(power),
                     "monte_carlo_se": mcse,
