@@ -12,6 +12,7 @@ from mmm_decision_lab.experiment_analysis import (
     register_experiment_evidence,
     validate_experiment_data,
 )
+from mmm_decision_lab.experiment_budget import _channel_comparisons
 from mmm_decision_lab.experiment_calibration import (
     compare_experiment_with_mmm_posterior,
 )
@@ -141,6 +142,53 @@ def test_versioned_json_schemas_cover_manifest_and_observation_contract() -> Non
     assert "source" in manifest_schema["required"]
     assert "treatment_exposure" in observation_schema["required"]
     assert "assignment" in observation_schema["required"]
+
+
+def test_budget_channel_comparisons_require_exact_estimand_alignment() -> None:
+    base = {
+        "channel_group": "Channel0",
+        "experiment_id": "FIXTURE-A",
+        "estimand": "itt_geo_mean_post_kpi_per_1000",
+        "kpi_definition": "Conversions",
+        "kpi_unit": "Conversions per 1,000 residents",
+        "population_definition": "Residents",
+        "geographies": ["Geo01", "Geo02", "Geo03", "Geo04"],
+        "pre_period_start": "2024-01-01",
+        "pre_period_end": "2024-02-01",
+        "baseline_covariates": ["baseline_index"],
+        "treatment_start": "2024-02-08",
+        "treatment_end": "2024-03-01",
+        "post_period_start": "2024-02-08",
+        "post_period_end": "2024-03-01",
+        "counterfactual_definition": "No incremental media treatment",
+        "exposure_definition": "Incremental media exposure",
+        "spend_definition": "Total channel spend",
+        "incremental_kpi_per_1000": 5.0,
+        "confidence_interval_low": 2.0,
+        "confidence_interval_high": 8.0,
+    }
+    second = {
+        **base,
+        "channel_group": "Channel1",
+        "experiment_id": "FIXTURE-B",
+        "incremental_kpi_per_1000": 3.0,
+        "confidence_interval_low": 1.0,
+        "confidence_interval_high": 5.0,
+    }
+    mismatched = {
+        **second,
+        "channel_group": "Channel2",
+        "experiment_id": "FIXTURE-C",
+        "geographies": ["Geo01", "Geo02", "Geo03", "Geo05"],
+    }
+
+    comparisons = _channel_comparisons([base, second, mismatched])
+
+    assert len(comparisons) == 1
+    assert comparisons[0]["comparison_type"] == "DESCRIPTIVE_ONLY"
+    assert comparisons[0]["difference_a_minus_b_per_1000"] == 2.0
+    assert comparisons[0]["intervals_overlap_descriptively"] is True
+    assert comparisons[0]["significance_test_performed"] is False
 
 
 def test_no_experiment_evidence_is_not_assessed() -> None:
