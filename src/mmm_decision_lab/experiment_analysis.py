@@ -38,6 +38,7 @@ REQUIRED_MANIFEST_FIELDS = (
     "spend_definition",
     "channel_group",
     "estimand",
+    "primary_estimator",
     "geographies",
     "baseline_covariates",
     "planned_exclusions",
@@ -248,15 +249,17 @@ def validate_experiment_data(
             <= parsed_dates["post_period_end"]
         ):
             raise ValueError("Pre-period, treatment and post-period dates are not ordered")
-        if parsed_dates["post_period_start"] < parsed_dates["treatment_start"]:
-            raise ValueError("post_period_start cannot precede treatment_start")
-        if parsed_dates["post_period_start"] > parsed_dates["post_period_end"]:
-            raise ValueError("post_period_start must be on or before post_period_end")
+        if parsed_dates["post_period_start"] != parsed_dates["treatment_start"]:
+            raise ValueError("Version 1 requires post_period_start to match treatment_start")
+        if parsed_dates["post_period_end"] != parsed_dates["treatment_end"]:
+            raise ValueError("Version 1 requires post_period_end to match treatment_end")
         if not isinstance(manifest["geographies"], list) or not manifest["geographies"]:
             raise ValueError("geographies must be a non-empty list")
         declared_geos = [str(value).strip() for value in manifest["geographies"]]
         if any(not geo for geo in declared_geos) or len(set(declared_geos)) != len(declared_geos):
             raise ValueError("geographies must contain unique, non-empty identifiers")
+        if manifest["primary_estimator"] not in {"itt", "ancova", "difference_in_differences"}:
+            raise ValueError("primary_estimator must be itt, ancova, or difference_in_differences")
         if not isinstance(manifest["baseline_covariates"], list):
             raise ValueError("baseline_covariates must be a list")
         if not isinstance(manifest["planned_exclusions"], list):
@@ -288,6 +291,10 @@ def validate_experiment_data(
                 raise ValueError("Observed experiment provenance requires source.name and source.uri")
             if not _is_sha256(source.get("sha256")):
                 raise ValueError("Observed experiment provenance requires a valid SHA-256 checksum")
+            if isinstance(observations_source, (str, Path)):
+                source_hash = hashlib.sha256(Path(observations_source).read_bytes()).hexdigest()
+                if source_hash.lower() != str(source["sha256"]).lower():
+                    raise ValueError("Experiment observations do not match the declared source SHA-256")
 
         frame = observations.copy()
         frame["experiment_id"] = frame["experiment_id"].astype(str).str.strip()
@@ -580,8 +587,6 @@ def analyze_randomized_experiment(
                     "analysis_complete": False,
                     "warnings": [f"Pre-treatment covariates are inconsistent for geography {geo}."],
                 }
-            for name in covariate_names:
-                covariate_matrix.append([]) if False else None
         cov_rows = []
         for geo in geographies:
             row = frame.loc[frame["geo"] == geo, "pre_treatment_covariates"].dropna().iloc[0]
@@ -642,12 +647,8 @@ def analyze_randomized_experiment(
             key: list(dict.fromkeys(members)) for key, members in blocks.items()
         }
     observed_difference = float(np.mean(post_values[treatment == 1]) - control_mean)
-    observed_sd = float(np.std(post_values[treatment == 1], ddof=1) + np.std(
-        post_values[treatment == 0], ddof=1
-    ))
     rng = np.random.default_rng(seed)
     extreme = 0
-    permutation_statistics = []
     for _ in range(n_permutations):
         permuted = _randomized_assignment(
             geographies,
@@ -659,7 +660,6 @@ def analyze_randomized_experiment(
         difference = float(
             np.mean(post_values[permuted == 1]) - np.mean(post_values[permuted == 0])
         )
-        permutation_statistics.append(difference)
         if abs(difference) >= abs(observed_difference):
             extreme += 1
     ri_p = float((extreme + 1) / (n_permutations + 1))
@@ -757,6 +757,13 @@ def analyze_randomized_experiment(
             "WARNING" if control_exposure_share > 0 else "NO_CONTROL_EXPOSURE_RECORDED"
         ),
     }
+    primary_estimator = str(manifest["primary_estimator"])
+    primary_effect = {
+        "itt": itt,
+        "ancova": ancova,
+        "difference_in_differences": did,
+    }[primary_estimator]
+
     warnings = list(validation.get("warnings", []))
     if len(geographies) < 20:
         warnings.append("Fewer than 20 independent geographies are available for inference.")
@@ -782,6 +789,8 @@ def analyze_randomized_experiment(
         "control_geographies": int((treatment == 0).sum()),
         "geo_week_rows": int(len(frame)),
         "primary_estimand": manifest["estimand"],
+        "primary_estimator": primary_estimator,
+        "primary_effect": primary_effect,
         "outcome_scale": "KPI per 1,000 residents",
         "estimators": {
             "itt": {
