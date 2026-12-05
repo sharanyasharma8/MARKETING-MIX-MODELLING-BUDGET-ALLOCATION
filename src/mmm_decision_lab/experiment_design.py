@@ -796,49 +796,124 @@ def simulate_geo_power(
             )
 
     power_curve = pd.DataFrame(rows)
+    baseline_mean_per_1000 = float(np.mean(base))
     mde_by_ratio: dict[str, Any] = {}
+    mde_method_by_ratio: dict[str, Any] = {}
     for ratio, group in power_curve.groupby("allocation_ratio"):
         group = group.sort_values("effect_per_1000")
-        result_for_ratio = {}
+        effect_values = group["effect_per_1000"].to_numpy(dtype=float)
+        monotone_power = np.maximum.accumulate(group["power"].to_numpy(dtype=float))
+        result_for_ratio: dict[str, float | None] = {}
         for target in target_powers:
-            candidates = group.loc[group["power"] >= target, "effect_per_1000"]
-            result_for_ratio[str(target)] = (
-                float(candidates.iloc[0]) if not candidates.empty else None
-            )
+            reached = np.flatnonzero(monotone_power >= target)
+            if len(reached) == 0:
+                result_for_ratio[str(target)] = None
+                continue
+            upper = int(reached[0])
+            if upper == 0:
+                mde = float(effect_values[0])
+            else:
+                lower = upper - 1
+                lower_power = float(monotone_power[lower])
+                upper_power = float(monotone_power[upper])
+                if np.isclose(upper_power, lower_power):
+                    mde = float(effect_values[upper])
+                else:
+                    fraction = (target - lower_power) / (upper_power - lower_power)
+                    mde = float(
+                        effect_values[lower]
+                        + fraction * (effect_values[upper] - effect_values[lower])
+                    )
+            result_for_ratio[str(target)] = mde
         mde_by_ratio[str(ratio)] = result_for_ratio
+        mde_method_by_ratio[str(ratio)] = {
+            str(target): {
+                "effect_per_1000": result_for_ratio[str(target)],
+                "baseline_relative_lift_percent": (
+                    float(result_for_ratio[str(target)] / baseline_mean_per_1000 * 100.0)
+                    if result_for_ratio[str(target)] is not None and baseline_mean_per_1000 > 0
+                    else None
+                ),
+                "method": "linear interpolation on the monotone empirical power curve",
+            }
+            for target in target_powers
+        }
 
     observed_post_sd = float(
         np.std(residuals[:, -treatment_weeks:].mean(axis=1), ddof=1)
     )
-    reference_effect = float(effects[-1])
-    required_geographies_by_target: dict[str, int | None] = {}
-    for target in target_powers:
-        required_for_target = None
-        for n_geo in range(8, 401, 2):
-            if _analytical_power(
-                reference_effect, observed_post_sd, n_geo, 0.5, alpha
-            ) >= target:
-                required_for_target = n_geo
-                break
-        required_geographies_by_target[str(target)] = required_for_target
-    required_geographies = required_geographies_by_target[str(max(target_powers))]
-    required_for_reference = {
-        "effect_per_1000": reference_effect,
-        "target_power": max(target_powers),
-        "method": "two-sample noncentral-t approximation at geo level",
-        "variance_source": "historical two-way-demeaned weekly geo rates",
-        "allocation_ratio": 0.5,
-    } if required_geographies is not None else None
+    type_i_error_by_ratio: dict[str, Any] = {}
+    for ratio, group in power_curve.groupby("allocation_ratio"):
+        null_rows = group.loc[np.isclose(group["effect_per_1000"], 0.0)]
+        if not null_rows.empty:
+            null_row = null_rows.iloc[0]
+            type_i_error_by_ratio[str(ratio)] = {
+                "estimated_rejection_rate": float(null_row["power"]),
+                "monte_carlo_se": float(null_row["monte_carlo_se"]),
+                "nominal_alpha": alpha,
+                "simulations": simulations,
+            }
+
+    required_geographies_by_allocation: dict[str, Any] = {}
+    for ratio_key, target_effects in mde_by_ratio.items():
+        ratio = float(ratio_key)
+        required_for_ratio: dict[str, int | None] = {}
+        for target in target_powers:
+            effect_at_mde = target_effects[str(target)]
+            required_for_target = None
+            if effect_at_mde is not None:
+                start_n = 8
+                for n_geo in range(start_n, 401):
+                    if method == "matched_pair" and n_geo % 2:
+                        continue
+                    if _analytical_power(
+                        effect_at_mde, observed_post_sd, n_geo, ratio, alpha
+                    ) >= target:
+                        required_for_target = n_geo
+                        break
+            required_for_ratio[str(target)] = required_for_target
+        required_geographies_by_allocation[ratio_key] = required_for_ratio
+
+    balanced_requirements = required_geographies_by_allocation.get("0.5", {})
+    required_geographies_by_target = {
+        str(target): balanced_requirements.get(str(target))
+        for target in target_powers
+    }
+    required_geographies = required_geographies_by_target.get(str(max(target_powers)))
+    required_for_reference_effect: dict[str, Any] = {}
+    for ratio_key in sorted(required_geographies_by_allocation, key=float):
+        ratio = float(ratio_key)
+        required_for_reference_effect[ratio_key] = {}
+        for target in target_powers:
+            count = None
+            for n_geo in range(8, 401):
+                if method == "matched_pair" and n_geo % 2:
+                    continue
+                if _analytical_power(float(effects[-1]), observed_post_sd, n_geo, ratio, alpha) >= target:
+                    count = n_geo
+                    break
+            required_for_reference_effect[ratio_key][str(target)] = count
 
     warnings = [
         "Power estimates use historical simulated panel variation and moving time blocks. They are not evidence from a randomized experiment.",
         "The simulation unit and inference unit are geographies. Geo-week rows are not treated as independent clusters.",
         "With only 40 available geographies, power is sensitive to cluster count and treatment-control balance.",
+        "MDE values are interpolated from a finite Monte Carlo grid. The reported cluster-count approximation uses a simpler two-sample noncentral-t model and may differ from the covariate-adjusted simulation.",
     ]
-    if required_geographies is None or required_geographies > len(geographies):
+    if any(
+        count is not None and count > len(geographies)
+        for allocation in required_geographies_by_allocation.values()
+        for count in allocation.values()
+    ):
         warnings.append(
-            "The approximate geography requirement for the largest requested hypothetical effect "
-            "exceeds the available cluster count or could not be estimated within 400 geographies."
+            "At least one approximate geography requirement at the interpolated MDE exceeds the available cluster count."
+        )
+    if any(
+        abs(item["estimated_rejection_rate"] - alpha) > 3.0 * item["monte_carlo_se"]
+        for item in type_i_error_by_ratio.values()
+    ):
+        warnings.append(
+            "At least one null rejection rate differs from nominal alpha by more than three Monte Carlo standard errors; inspect the randomization and inference assumptions."
         )
     if method == "matched_pair" and len(allocation_ratios) > 1:
         warnings.append(
@@ -855,6 +930,7 @@ def simulate_geo_power(
             "geographies": len(geographies),
             "treatment_weeks": treatment_weeks,
             "baseline_weeks": baseline_weeks,
+            "baseline_mean_kpi_per_1000": baseline_mean_per_1000,
             "temporal_resampling": {
                 "method": "common contiguous weekly blocks sampled with replacement",
                 "block_length_weeks": treatment_weeks,
@@ -878,10 +954,20 @@ def simulate_geo_power(
             "simulations_per_effect_and_allocation": simulations,
             "random_seed": seed,
             "power_curve": power_curve.to_dict(orient="records"),
+            "type_i_error_by_allocation_ratio": type_i_error_by_ratio,
             "mde_by_allocation_ratio": mde_by_ratio,
+            "mde_detail_by_allocation_ratio": mde_method_by_ratio,
+            "mde_method": "first crossing after monotone cumulative maximum, linearly interpolated between simulated effect-grid points",
             "approximate_required_geographies": required_geographies,
             "approximate_required_geographies_by_target_power": required_geographies_by_target,
-            "required_geographies_assumptions": required_for_reference,
+            "approximate_required_geographies_by_allocation_ratio": required_geographies_by_allocation,
+            "approximate_required_geographies_for_largest_effect_scenario": required_for_reference_effect,
+            "required_geographies_assumptions": {
+                "method": "two-sample noncentral-t approximation at geo level",
+                "variance_source": "historical two-way-demeaned weekly geo rates",
+                "standard_error_uses_baseline_covariates": False,
+                "interpretation": "A rough sensitivity calculation, not the primary moving-block simulation result.",
+            },
             "warnings": warnings,
             "interpretation": (
                 "Design planning only. Historical simulated variation and hypothetical effects "
