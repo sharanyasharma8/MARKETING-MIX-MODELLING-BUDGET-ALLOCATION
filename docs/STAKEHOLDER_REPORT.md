@@ -236,7 +236,7 @@ The stakeholder report reflects the reporting implementation merged by PR #67 an
 
 Show two separate statuses.
 
-- Portfolio/software: `COMPLETE` as a v1.0.0 release candidate. Current `main` is `37185c71da6e791ada0999d2d97441a966257b9e`; main-commit CI #47557985949 and PR #68 exact-head CI/saved-posterior verification #47557790733 passed. PR #67 packaging #47556926065 and integrated report review #47556926108 passed. The latest report bundle is [artifact #15948840093](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. The independent review, tag and GitHub Release remain pending.
+- Portfolio/software: `COMPLETE` as a v1.0.0 release candidate. The verified implementation baseline is `37185c71da6e791ada0999d2d97441a966257b9e`; main-commit CI #47557985949 and PR #68 exact-head CI/saved-posterior verification #47557790733 passed. PR #67 packaging #47556926065 and integrated report review #47556926108 passed. The latest report bundle is [artifact #15948840093](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. The independent review, tag and GitHub Release remain pending.
 - Statistical/campaign use: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The strict convergence gate fails, sensitivity has 0/7 eligible scenarios, national predictive performance is weak, the geographic supplement does not establish transportability, and genuine experiment evidence is absent.
 
 ### Current merged-main stakeholder bundle
