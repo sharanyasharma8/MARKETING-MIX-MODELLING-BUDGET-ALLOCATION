@@ -306,5 +306,5 @@ def write_calibration_comparison(
             "",
         ]
     )
-    report_path.write_text("\\n".join(lines), encoding="utf-8")
+    report_path.write_text("\n".join(lines), encoding="utf-8")
     return path
