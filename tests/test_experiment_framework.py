@@ -219,6 +219,10 @@ def test_power_simulation_is_reproducible_and_reports_mc_uncertainty(tmp_path) -
     assert all(0.0 <= row["power"] <= 1.0 for row in first["power_curve"])
     assert all(row["monte_carlo_se"] >= 0 for row in first["power_curve"])
     assert first["temporal_resampling"]["geography_unit_preserved"] is True
+    assert first["temporal_resampling"]["baseline_post_temporal_link_preserved"] is True
+    assert first["temporal_resampling"]["block_length_weeks"] == (
+        first["baseline_weeks"] + first["treatment_weeks"]
+    )
     assert first["approximate_required_geographies"] is not None
     assert first["mde_by_allocation_ratio"]["0.5"]["0.8"] is not None
     assert first["mde_method"].startswith("first crossing")
