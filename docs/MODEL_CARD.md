@@ -69,7 +69,7 @@ The source panel is simulated. No genuine geo-lift, conversion-lift or randomize
 
 ## Status
 
-- **Portfolio/software:** `COMPLETE` — release candidate; not yet tagged. CI, packaging, clean-clone and saved-posterior restoration checks have passed. Final integration and correction of the generated stakeholder HTML remain pending.
+- **Portfolio/software:** `COMPLETE` — release candidate; not yet tagged. PR #60 and PR #61 are merged; final `main` is `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`. Final main CI #47552851162, packaging #47552851110 and PR #61 clean-clone/report review #47552069664 passed. The stakeholder report is [artifact #15946616460](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15946616460). The `v1.0.0` tag and GitHub Release remain uncreated pending recorded independent review and release publication.
 - **Statistical/campaign use:** `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 This model card describes the evidence, not an approval decision.

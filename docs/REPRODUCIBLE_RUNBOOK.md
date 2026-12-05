@@ -200,16 +200,19 @@ The saved evidence may legitimately produce an integrated status of `BLOCKED` or
 
 The CI workflow uploads a separate manifest for each Python version. It records the exact tested commit SHA, Python version, dependency versions, every executed command with exit code, output checks and generated-file checksums. The end-to-end manifest then binds both clean-room results to the checkout SHA and the source evidence table above.
 
-Verified execution — 2026-12-05 (post-rebase PR #61 validation):
+Verified execution — 2026-12-05 (final merged-main validation):
 
-- Pull request: [#61 — clean-clone reproducibility](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/61), branch `priority4/fresh-clone-reproducibility`.
-- PR head SHA: `c8266270cf84ac1494278bea53c0aa90aa15cd09`, rebased onto main `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`.
-- CI: [run #47551439500](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439500), success on Python 3.11 and 3.12.
-- Release packaging: [run #47551439577](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439577), success on Python 3.11 and 3.12.
-- Clean-clone and saved-evidence review: [run #47551439733](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733), success. Both isolated clean-room jobs passed their install, lint/test, pinned-panel, OLS and identifiability steps. The saved-evidence review passed artifact download/verification, sensitivity aggregation, prior-aware diagnostics recomputed from the retained AKS posterior without refitting, integrated review generation, provenance reconciliation and upload.
-- Python 3.11 clean-room manifest: [artifact #15945857094](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733/artifacts/15945857094), SHA-256 `6ffb01d62b812b7cad66abcf51dae1a31c028dcd9f50462a54a51b17d6f7d07f`.
-- Python 3.12 clean-room manifest: [artifact #15945408773](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733/artifacts/15945408773), SHA-256 `f29a56e33861738f802fd3a1e662a5d9a19369409209450c16379a6e09d378ba`.
-- Integrated review bundle: [artifact #15945289288](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47551439733/artifacts/15945289288), SHA-256 `20ba34aa3973e1386184d91cd522113f5a105e768017b11f7cd198a59bc62d05`.
-- The saved-evidence review uses the current primary AKS run #47525444481 / artifact #15935818860, the completed seven-scenario sensitivity evidence and the separate supplementary geographic transportability artifact. It does not launch a new model fit, MCMC run, sensitivity run or geographic refit. Its analytical disposition remains `BLOCKED` / `NOT_READY` with campaign use `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; technical reproduction PASS is not statistical approval.
-
+- PR #60 merge commit: `93b690b84ccd5c9ccce4fb03fb0774e3b9d3de07`.
+- PR #61 merge commit: `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`; validated PR head: `cb3995e5ef8ee17ed498a9f9d9ca46c5a6667675`.
+- Final main SHA: `5a1b72689f6f7c1644f1c6afc16edc2d30bff2f2`.
+- PR #61 exact-head CI: [run #47552069652](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069652), passed Python 3.11/3.12 including saved-AKS diagnostic restoration.
+- PR #61 exact-head release packaging: [run #47552069667](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069667), passed Python 3.11/3.12.
+- PR #61 exact-head clean-clone and saved-evidence review: [run #47552069664](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664), passed Python 3.11/3.12 and integrated review generation.
+- Python 3.11 clean-room manifest: [artifact #15945863298](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15945863298), SHA-256 `f85f8743c37a4902e6cc09424f235ad33ba3c76e29d134fb3e519286b4ea5fe0`.
+- Python 3.12 clean-room manifest: [artifact #15945574893](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15945574893), SHA-256 `0d4480636fde1214fd771fc5cf4f079dbf2c82c696ba4bd41a5a20d954c370e0`.
+- Final stakeholder report: [artifact #15946616460](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552069664/artifacts/15946616460), archive SHA-256 `708215a30154731fe4bc650ce890078cb56d6c671110892d6309cf01288faa00`; the integrated reproducibility manifest reports `PASS` with `errors=[]`.
+- Final main-branch CI: [run #47552851162](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552851162), success on Python 3.11 and 3.12.
+- Final main-branch release packaging: [run #47552851110](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47552851110), success on Python 3.11 and 3.12.
+- The saved-evidence review uses standard AKS run #47525444481 / artifact #15935818860, completed seven-scenario sensitivity evidence and the separate supplementary geographic transportability artifact. It restores the saved AKS model for diagnostics without fitting or resampling. Its analytical disposition remains `BLOCKED` / `NOT_READY` with campaign use `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; technical reproduction PASS is not statistical approval.
+- Repository integration is complete. The software remains a release candidate until the independent final review is recorded and the `v1.0.0` tag/GitHub Release are actually published. No Git tag or release is claimed here.
 Older successful runs such as #47530319339 and #47530683131 remain historical records only. In particular, the review bundle from #47530683131 explicitly used the superseded #47153434057 primary model, and artifact #15936993978 must not be cited as the current stakeholder report.
