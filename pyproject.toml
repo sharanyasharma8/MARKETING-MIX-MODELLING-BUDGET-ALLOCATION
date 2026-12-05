@@ -28,6 +28,7 @@ dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 [project.scripts]
 mmm-lab = "mmm_decision_lab.cli:main"
 mmm-review = "mmm_decision_lab.review_pipeline:main"
+mmm-geo-review = "mmm_decision_lab.geo_diagnostics:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

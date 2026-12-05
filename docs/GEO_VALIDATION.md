@@ -344,3 +344,41 @@ generalisation is acceptable. The numeric diagnostics, native model-health
 status, prediction errors and geography-to-geography variation require
 independent interpretation. This is one holdout on simulated geographies,
 not proof of transportability to new real markets.
+
+
+## Independent post-fit geographic transportability and error attribution
+
+The independent diagnostic extension is documented in
+[`GEO_TRANSPORTABILITY_REVIEW.md`](GEO_TRANSPORTABILITY_REVIEW.md). It consumes
+the retained predictive export from workflow
+[#47321619817](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47321619817)
+(artifact `15834061297`) and does not refit Meridian or change the deterministic
+seed-2026 32/8 split. The exact eight held-out IDs and full 2021-01-25 to
+2024-01-15 window are treated as immutable input checks.
+
+The reusable `mmm-geo-review` CLI accepts the exported expected-versus-actual
+records, pinned source panel, original manifest, and native predictive metric
+CSV. It writes per-geography error attribution, temporal residual diagnostics,
+covariate-support comparisons, metric reconciliations, deterministic geography
+cluster bootstrap intervals, a machine-readable findings JSON, and an
+independent Markdown report. Outputs are retained as the
+`geo-transportability-review` GitHub Actions artifact. No posterior predictive
+intervals are claimed: the saved sampler evidence does not contain a
+posterior-predictive draw group. Bootstrap intervals quantify sensitivity to
+which of the eight held-out geography clusters are represented; they are not
+posterior predictive or population-of-markets intervals.
+
+Run the independent review without sampling:
+
+```bash
+mmm-geo-review \
+  --predictions path/to/geo_expected_vs_actual.csv \
+  --panel data/raw/geo_all_channels.csv \
+  --manifest path/to/geo_validation_manifest.json \
+  --native-metrics path/to/geo_predictive_accuracy.csv \
+  --output-dir artifacts/geo_transportability_review
+```
+
+The extension is a post-fit diagnostic only. It cannot promote the project
+status from `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`, and its simulated
+geographies are not evidence of real-market transportability.

@@ -28,6 +28,7 @@ jobs:
         run: |
           mmm-lab --help > /dev/null
           mmm-review --help > /dev/null
+          mmm-geo-review --help > /dev/null
           python -m mmm_decision_lab.reporting --help > /dev/null
       - name: Lint
         run: ruff check .

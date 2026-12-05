@@ -1,0 +1,82 @@
+name: Geographic transportability and error attribution review
+
+on:
+  push:
+    branches: [priority3/geo-transportability-review]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  retained-evidence-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install package and development dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Download the exact retained predictive artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: geo-validation-predictive-e4087739b91f564f820a869d274f6c4f8f5625c0
+          run-id: 47321619817
+          repository: sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: retained-evidence
+
+      - name: Locate retained prediction export, manifest, and native metrics
+        shell: bash
+        run: |
+          set -euo pipefail
+          predictions="$(find retained-evidence -name geo_expected_vs_actual.csv -print -quit)"
+          manifest="$(find retained-evidence -name geo_validation_manifest.json -print -quit)"
+          native_metrics="$(find retained-evidence -name geo_predictive_accuracy.csv -print -quit)"
+          test -n "$predictions"
+          test -n "$manifest"
+          test -n "$native_metrics"
+          {
+            echo "PREDICTIONS=$predictions"
+            echo "EVIDENCE_MANIFEST=$manifest"
+            echo "NATIVE_METRICS=$native_metrics"
+          } >> "$GITHUB_ENV"
+
+      - name: Download the pinned public simulated source panel
+        run: |
+          mkdir -p data/raw
+          curl --fail --location --silent --show-error \
+            https://raw.githubusercontent.com/google/meridian/4229a279581b11ee09ad6f616324f90778480a25/meridian/data/simulated_data/csv/geo_all_channels.csv \
+            --output data/raw/geo_all_channels.csv
+
+      - name: Run deterministic post-fit diagnostics
+        run: |
+          mmm-geo-review \
+            --predictions "$PREDICTIONS" \
+            --panel data/raw/geo_all_channels.csv \
+            --manifest "$EVIDENCE_MANIFEST" \
+            --native-metrics "$NATIVE_METRICS" \
+            --output-dir artifacts/geo_transportability_review \
+            --bootstrap-replicates 2000 \
+            --bootstrap-seed 2026
+
+      - name: Lint diagnostic extension
+        run: ruff check src/mmm_decision_lab/geo_diagnostics.py tests/test_geo_diagnostics.py
+
+      - name: Test diagnostic extension
+        run: pytest -q tests/test_geo_diagnostics.py
+
+      - name: Upload diagnostic outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geo-transportability-review-${{ github.sha }}
+          path: artifacts/geo_transportability_review/
+          if-no-files-found: ignore
+          retention-days: 90
