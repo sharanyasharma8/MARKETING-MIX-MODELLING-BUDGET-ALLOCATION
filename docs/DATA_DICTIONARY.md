@@ -5,7 +5,7 @@ The following fields describe the selected Google Meridian simulated CSV. Its im
 | Field | Meaning | Handling |
 |---|---|---|
 | geo | Simulated geography label | Geo coordinate; not an actual state or market |
-| time | Weekly start date | Parsed and sorted within geography |
+| time | Weekly start date | Parsed to a timestamp and sorted within geography |
 | Channel0_impression … Channel4_impression | Paid-channel exposure proxy | Meridian paid-media input |
 | Channel0_spend … Channel4_spend | Paid-channel spend proxy | Meridian paid-media spend input |
 | Organic_channel0_impression | Organic-media exposure proxy | Meridian organic-media input; not optimized as paid spend |
@@ -15,7 +15,7 @@ The following fields describe the selected Google Meridian simulated CSV. Its im
 | competitor_sales_control | Simulated continuous control | Meridian control |
 | sentiment_score_control | Simulated continuous control | Meridian control |
 | Promo | Promotion treatment variable | Meridian non-media treatment |
-| unnamed first CSV field | Export row index | Dropped by Polars before model processing |
+| unnamed first CSV field | Export row index | Dropped by both Polars and PySpark before model processing |
 
 ## Observed source structure
 

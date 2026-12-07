@@ -1,4 +1,4 @@
-.PHONY: install install-core test lint validate baseline run reproduce-clean-room
+.PHONY: install install-core test lint validate spark-validate baseline run reproduce-clean-room
 
 install:
 	python -m pip install -e ".[mmm,dev]"
@@ -14,6 +14,9 @@ lint:
 
 validate:
 	mmm-lab validate
+
+spark-validate:
+	mmm-lab validate --engine spark
 
 baseline:
 	mmm-lab run --baseline-only

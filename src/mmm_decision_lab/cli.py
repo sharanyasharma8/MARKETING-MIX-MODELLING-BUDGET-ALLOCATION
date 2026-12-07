@@ -13,12 +13,7 @@ import polars as pl
 
 from mmm_decision_lab import __version__
 from mmm_decision_lab.baseline import fit_baseline
-from mmm_decision_lab.config import (
-    DATASET_URL,
-    PROFILES,
-    SOURCE_COMMIT,
-    SOURCE_GIT_BLOB_SHA1,
-)
+from mmm_decision_lab.config import DATASET_URL, PROFILES, SOURCE_COMMIT, SOURCE_GIT_BLOB_SHA1
 from mmm_decision_lab.data import download_dataset, load_dataset
 from mmm_decision_lab.eda import profile_panel
 from mmm_decision_lab.meridian_model import run_meridian
@@ -29,6 +24,32 @@ from mmm_decision_lab.quality import validate_panel
 def _write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+
+
+def _add_data_engine_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--engine",
+        choices=("polars", "spark"),
+        default="polars",
+        help="ETL engine; Polars remains the default, while Spark is an optional local path.",
+    )
+    parser.add_argument(
+        "--spark-output",
+        type=Path,
+        default=Path("data/processed/spark_panel"),
+        help="Parquet dataset directory used when --engine spark is selected.",
+    )
+
+
+def _load_model_frame(args: argparse.Namespace):
+    """Prepare the shared modelling frame with the selected ETL engine."""
+    if args.engine == "polars":
+        return load_dataset(args.data, parquet_cache=args.parquet_cache), None
+
+    from mmm_decision_lab.spark_etl import run_spark_etl
+
+    result = run_spark_etl(args.data, args.spark_output)
+    return result.frame, result.report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,8 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     validate.add_argument("--force-data", action="store_true")
     validate.add_argument("--output", type=Path, default=Path("artifacts"))
+    _add_data_engine_options(validate)
 
-    run = subparsers.add_parser("run", help="Run the data, benchmark, Bayesian MMM and allocation.")
+    run = subparsers.add_parser("run", help="Run data preparation, OLS, Bayesian MMM and allocation.")
     run.add_argument("--data", type=Path, default=Path("data/raw/geo_all_channels.csv"))
     run.add_argument(
         "--parquet-cache",
@@ -67,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
             "the default model specification remains unchanged when omitted."
         ),
     )
+    _add_data_engine_options(run)
     return parser
 
 
@@ -76,13 +99,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.data.exists() or args.force_data:
         download_dataset(args.data, force=args.force_data)
 
-    frame = load_dataset(args.data, parquet_cache=args.parquet_cache)
+    frame, spark_report = _load_model_frame(args)
     quality = validate_panel(frame)
-    _write_json(args.output / "data_quality.json", quality.to_dict())
+    quality_payload = quality.to_dict()
+    if spark_report is not None:
+        quality_payload["data_engineering"] = spark_report
+    _write_json(args.output / "data_quality.json", quality_payload)
     data_profile = profile_panel(frame, args.output)
 
     if args.command == "validate":
-        print(json.dumps({"data_quality": quality.to_dict(), "data_profile": data_profile}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "data_quality": quality.to_dict(),
+                    "data_profile": data_profile,
+                    "data_engineering": spark_report,
+                },
+                indent=2,
+            )
+        )
         return 0
 
     baseline = fit_baseline(frame, holdout_weeks=args.holdout_weeks)
@@ -122,6 +157,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "runtime": {
             "polars": pl.__version__,
             "duckdb": duckdb.__version__,
+            "pyspark": spark_report["spark_version"] if spark_report else None,
+        },
+        "data_engineering": {
+            "selected_engine": args.engine,
+            "parquet_output": str(args.spark_output if spark_report else args.parquet_cache),
+            "spark": spark_report,
         },
         "parquet_cache": str(args.parquet_cache),
         "data_profile": data_profile,
