@@ -16,7 +16,7 @@ A reproducible, research-informed **geo-level Marketing Mix Modelling (MMM)** pr
 
 | Area | Project evidence |
 |---|---|
-| Data engineering and quality | Pinned public source data, Polars lazy ingestion, typed Parquet staging and DuckDB validation |
+| Data engineering and quality | Pinned source acquisition, selectable Polars/PySpark ETL, Parquet staging, direct DuckDB Parquet validation and cross-engine checks |
 | Bayesian modelling | Google Meridian geo-level MMM with geometric adstock, Hill saturation, controls and ROI priors |
 | Predictive validation | Chronological holdout, transparent fixed-effects OLS benchmark, national and geographic scoring |
 | Statistical diagnostics | Posterior R-hat, effective sample size, Monte Carlo error, divergences, health checks and prior/posterior review |
@@ -41,10 +41,11 @@ This evidence-first sequence makes the work reproducible and reviewable while ke
 ## Architecture
 
 Pinned simulated CSV (immutable commit + Git blob verification)
-→ Polars lazy scan, schema normalization and geo-week ordering
-→ typed Parquet cache
+→ selected ETL engine (Polars default or optional PySpark local DataFrames)
+→ typed Parquet preparation
+→ DuckDB Parquet validation and Spark-vs-Polars value comparison when Spark is selected
 → Pandas interoperability boundary
-→ DuckDB SQL data-quality checks
+→ shared DuckDB panel-quality checks
 → channel spend / exposure / geo profiling and correlation diagnostics
 → chronological OLS benchmark
 → Google Meridian 2.2.2 geo-level Bayesian MMM
@@ -54,13 +55,14 @@ Pinned simulated CSV (immutable commit + Git blob verification)
 → governance, reproducible review bundle and stakeholder report
 
 Technologies have distinct responsibilities:
-- **Polars 2.2.0:** lazy, columnar CSV preparation and typed Parquet staging.
-- **DuckDB 2.0.1:** in-process SQL checks for duplicates, missingness, finite values, weekly gaps, panel balance and channel variation.
+- **Polars 2.2.0:** default lazy CSV preparation and typed Parquet staging.
+- **PySpark 4.3.0 (optional):** typed local Spark DataFrame ETL and Parquet materialization; Java 17 or later is required.
+- **DuckDB 2.0.1:** SQL checks, including direct reads of Spark Parquet output for duplicates, missingness, finite values, weekly gaps, panel balance and channel variation.
 - **Google Meridian 2.2.2:** the sole primary MMM engine.
 - **statsmodels:** transparent fixed-effects OLS benchmark.
-- **Pandas:** the interoperability boundary for Meridian's DataFrame input builder and the OLS benchmark.
+- **Pandas:** interoperability boundary for Meridian's DataFrame input builder and the OLS benchmark.
 
-Polars and DuckDB run in-process; they do not add a hosted database or application service.
+The standard Polars path does not require Java. The optional Spark path runs locally with a single-machine Spark master (local[*]). With 6,240 simulated observations, it demonstrates PySpark ETL and data-quality discipline—not cluster execution, large-scale distributed processing or measured performance gains.
 
 ## Dataset and provenance
 
@@ -74,7 +76,7 @@ Source: [Google Meridian simulated geo-level data](https://github.com/google/mer
 
 The inspected CSV contains **6,240 rows, 40 geographies and 156 consecutive weekly periods** from 25 January 2021 to 15 January 2024. It has five paid-media channels (impressions and spend), one organic-media series, conversions, revenue per conversion, population, two continuous controls and promotion. DuckDB re-checks the structure at runtime.
 
-The raw CSV is downloaded at runtime and checksum-verified. Polars creates a local Parquet cache. Both are excluded from Git. The dataset is simulated: geographies are not real markets, and monetary-looking values must not be presented as actual currency or advertiser results.
+The raw CSV is downloaded at runtime and checksum-verified. Polars creates the default local Parquet cache; the optional Spark engine writes a validated Parquet dataset under data/processed/spark_panel. Raw and processed data are excluded from Git. The dataset is simulated: geographies are not real markets, and monetary-looking values must not be presented as actual currency or advertiser results.
 
 ## Installation
 
@@ -85,6 +87,11 @@ Meridian's published installation guidance specifies Python 3.11 or 3.12. Use on
     # Windows PowerShell: .venv\Scripts\Activate.ps1
     python -m pip install --upgrade pip
     python -m pip install -e ".[mmm,dev]"
+
+For the optional PySpark path, install Java 17 or later and add the pinned Spark extra:
+
+    java -version
+    python -m pip install -e ".[mmm,spark,dev]"
 
 ## Run the pipeline
 
@@ -99,6 +106,15 @@ Run only the transparent OLS benchmark with a chronological holdout:
 Run the complete Bayesian MMM and constrained allocation:
 
     mmm-lab run --profile standard
+
+### Optional PySpark ETL
+
+Install the Spark extra and confirm Java 17 or later is available, then run the existing pipeline with Spark:
+
+    mmm-lab validate --engine spark
+    mmm-lab run --engine spark --profile standard
+
+The Spark route reads the same checksum-verified CSV, writes typed Parquet, validates that Parquet directly with DuckDB, compares all prepared values with the established Polars path, and only then converts the 6,240-row panel to Pandas for the unchanged model workflow. The default output is data/processed/spark_panel; override it with --spark-output. Missing values are not imputed, and Meridian still owns adstock and Hill saturation. Polars remains the default engine. See [the PySpark ETL runbook](docs/PYSPARK_ETL.md).
 
 Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling is compute- and memory-intensive; runtime depends on the machine, backend and available parallelism.
 
@@ -125,7 +141,7 @@ A normal local modelling run writes generated files under `artifacts/` (ignored 
 - optimizer HTML report and optimized/non-optimized allocation tables
 - serialized Meridian model (binary protobuf)
 
-Correlation flags are exploratory diagnostics, not automatic channel-removal rules. Model fitting does not hard-code coefficients, ROAS, predictive metrics or optimal allocations. A run writes generated outputs under `artifacts/`; selected, provenance-labelled independent-review snapshots are committed under `reports/` and `evidence/` so they can be inspected without downloading a binary model. CI uploads validation, baseline and training-period identifiability outputs; it does not execute Meridian MCMC.
+Correlation flags are exploratory diagnostics, not automatic channel-removal rules. Model fitting does not hard-code coefficients, ROAS, predictive metrics or optimal allocations. A run writes generated outputs under `artifacts/`; selected, provenance-labelled independent-review snapshots are committed under `reports/` and `evidence/` so they can be inspected without downloading a binary model. CI uploads validation, baseline, training-period identifiability and a separate local Spark ETL validation artifact; it does not execute Meridian MCMC.
 
 ## Independent channel identifiability
 

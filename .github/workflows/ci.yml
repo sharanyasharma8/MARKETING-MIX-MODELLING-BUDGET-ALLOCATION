@@ -52,6 +52,40 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  spark-etl:
+    name: PySpark ETL integration (Python 3.11 / Java 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install pinned PySpark and development dependencies
+        run: python -m pip install -e ".[spark,dev]"
+      - name: Confirm Java and PySpark versions
+        run: |
+          java -version
+          python -c "import pyspark; print('PySpark', pyspark.__version__)"
+      - name: Run Spark pipeline integration tests
+        run: pytest -q tests/test_spark_pipeline.py
+      - name: Validate the pinned panel through Spark, Parquet and DuckDB
+        run: mmm-lab validate --engine spark --output artifacts/spark
+      - name: Upload Spark ETL validation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: spark-etl-validation
+          path: artifacts/spark/
+          if-no-files-found: error
+          retention-days: 14
+
   verify-saved-aks-posterior:
     name: Restore saved AKS posterior and verify corrected diagnostics
     if: github.event_name == 'pull_request'
