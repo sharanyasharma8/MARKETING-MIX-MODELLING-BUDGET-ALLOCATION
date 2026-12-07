@@ -18,7 +18,11 @@ The acquisition module:
 3. Rejects the file if the computed SHA-1 differs from the pinned value.
 4. Writes accepted bytes atomically to the local raw-data folder.
 
-The raw CSV is excluded from Git. The typed Parquet cache is also excluded from Git. A fresh run can repeat the download and checksum verification.
+The raw CSV is excluded from Git. The typed Parquet caches/datasets are also excluded from Git. A fresh run can repeat the download and checksum verification.
+
+## Preparation and independent validation
+
+The default Polars path remains unchanged. The optional PySpark path reads the same checksum-verified CSV, removes only the leading export row index, parses the weekly date, casts numeric inputs and writes a local Parquet dataset. DuckDB validates that dataset directly from Parquet. Before promotion, a cross-engine comparison checks all required values against the established Polars path (exact nonnumeric values and floating-point values within rtol=1e-9, atol=1e-9). Neither path imputes missing values or performs Meridian's adstock/Hill transformations.
 
 ## Inspected dataset profile
 

@@ -9,9 +9,14 @@ venv/
 build/
 dist/
 data/raw/*.csv
-data/processed/*.parquet
+data/processed/
 artifacts/*
 !artifacts/.gitkeep
 !data/raw/.gitkeep
 .ipynb_checkpoints/
 .DS_Store
+spark-warehouse/
+metastore_db/
+.derby/
+derby.log
+.sparkStaging/

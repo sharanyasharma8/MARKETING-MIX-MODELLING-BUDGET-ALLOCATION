@@ -23,6 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 mmm = ["google-meridian[schema]==2.2.2"]
+spark = ["pyspark==4.3.0"]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 
 [project.scripts]
