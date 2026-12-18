@@ -203,10 +203,10 @@ The CI workflow uploads a separate manifest for each Python version. It records 
 Verified execution: 6 December 2026 (current merged-main validation)
 
 - Current main commit: `a62985b9939949d98b4582acf6d054735d73b406`.
-- Current-main CI: run #47555677686 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677686), success.
-- Current-main release packaging: run #47555677656 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677656), success.
-- Current-main clean-clone and saved-evidence review: run #47555677698 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698), success.
-- Current stakeholder bundle: artifact #15948210803 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698/artifacts/15948210803), SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7`.
+- Current-main CI: run #47555677686 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677686), success.
+- Current-main release packaging: run #47555677656 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677656), success.
+- Current-main clean-clone and saved-evidence review: run #47555677698 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698), success.
+- Current stakeholder bundle: artifact #15948210803 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47555677698/artifacts/15948210803), SHA-256 `207dac1e1f6e7b90edf1829ad0bcba99e6775f74c62657dc5ae05d6f0ce101d7`.
 - The bundle records `reproduction_status=PASS` and `errors=[]`, and reconciles the integrated JSON and HTML dispositions.
 - Saved-posterior diagnostics are recomputed from the retained standard AKS artifact without a new fit or posterior resampling. The strict convergence gate remains FAIL.
 - The report keeps statistical and software statuses separate. Portfolio/software is COMPLETE as a release candidate; campaign use remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.

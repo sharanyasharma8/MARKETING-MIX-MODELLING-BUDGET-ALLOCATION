@@ -24,8 +24,8 @@ Manual dispatch is permitted only from `main`; a validation job rejects other re
   eligible; no numerical ESS cutoff is invented. The smaller per-batch chain groups can
   require more adaptation for convergence, so every scenario must still pass the
   same recorded R-hat, divergence, bulk-ESS and health gates. See the
-  Meridian 2.2.2 sampler API (Link: Link: https://github.com/google/meridian/blob/v2.2.2/meridian/model/model.py)
-  and memory troubleshooting guidance (Link: Link: https://developers.google.com/meridian/docs/post-modeling/model-debugging#gpu-oom-error).
+  Meridian 2.2.2 sampler API (Link:https://github.com/google/meridian/blob/v2.2.2/meridian/model/model.py)
+  and memory troubleshooting guidance (Link:https://developers.google.com/meridian/docs/post-modeling/model-debugging#gpu-oom-error).
 - One parallel job calls `run_falsification_checks()` on the same pinned source
   panel with 1-, 4- and 8-week future-media leads, 500 circular shifts, seed 2026,
   an eight-week carryover horizon and alpha 0.05.
@@ -67,7 +67,7 @@ integrated.
 ## Primary run used for comparison
 
 The consolidated comparison uses the inspected primary standard artifact
-#47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
+#47153434057 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
 (runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`). It used Meridian 2.2.2,
 four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior
 draws, seed 2026 and the final 13-week temporal holdout. The primary artifact has no
@@ -180,7 +180,7 @@ cgroup values are reported as unavailable, not interpreted as zero or as proof o
 
 ## Historical pre-fix execution: 4 December 2026
 
-The last completed pre-fix matrix was workflow run #47385751179 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated artifact is 15879817211 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
+The last completed pre-fix matrix was workflow run #47385751179 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated artifact is 15879817211 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
 
 The manifest recorded 0 COMPLETE, 7 PARTIAL, 0 FAILED, 0 NOT_RUN and 0/7 decision-evidence-eligible scenarios. All seven scenario runners encountered `ValueError: no valid index for a 0-dimensional object` while exporting scalar ArviZ R-hat values. Bulk ESS and native health outputs were recorded, but maximum/median R-hat, R-hat threshold counts and divergence totals were null. Three native Meridian health summaries were PASS and four were FAIL; none was eligible because the R-hat evidence was missing.
 
@@ -188,11 +188,11 @@ This was a diagnostic serialization defect, not evidence that seven models stati
 
 ## Scalar-safe R-hat correction merged
 
-PR #50, Fix scalar R-hat export in sensitivity scenarios (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation evaluates R-hat on each posterior variable and reads the resulting array values and dimension coordinates directly rather than converting scalar xarray datasets to a DataFrame. It preserves undefined R-hat values explicitly (`r_hat: null`, `rhat_status: undefined`), counts assessed/unassessed values, and extracts the native divergence count. Eligibility still requires all R-hat values assessed, maximum R-hat at or below 1.01, zero values above threshold, and exactly zero divergences. The correction does not relax model, sampling or decision-evidence gates.
+PR #50, Fix scalar R-hat export in sensitivity scenarios (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation evaluates R-hat on each posterior variable and reads the resulting array values and dimension coordinates directly rather than converting scalar xarray datasets to a DataFrame. It preserves undefined R-hat values explicitly (`r_hat: null`, `rhat_status: undefined`), counts assessed/unassessed values, and extracts the native divergence count. Eligibility still requires all R-hat values assessed, maximum R-hat at or below 1.01, zero values above threshold, and exactly zero divergences. The correction does not relax model, sampling or decision-evidence gates.
 
 ## Completed standard-profile matrix: 5 December 2026
 
-The authoritative corrected seven-scenario execution is workflow run #47414190377 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The run completed all seven scenario jobs and the aggregate job. The final scenario register records:
+The authoritative corrected seven-scenario execution is workflow run #47414190377 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The run completed all seven scenario jobs and the aggregate job. The final scenario register records:
 
 | Status | Count |
 |---|---:|
