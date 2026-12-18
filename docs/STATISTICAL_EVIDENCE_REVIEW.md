@@ -1,9 +1,9 @@
 # Statistical evidence review: standard Google Meridian fit
 
-**Review date:** 3 December 2026  
-**Repository:** sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION  
-**Standard workflow:** [Run #47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)  
-**Artifact:** [meridian-model-47153434057, artifact ID 15753848694](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
+Review date: 3 December 2026  
+Repository: sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION  
+Standard workflow: Run #47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)  
+Artifact: meridian-model-47153434057, artifact ID 15753848694 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
 
 ## Executive conclusion
 
@@ -164,7 +164,7 @@ The pinned Meridian 2.2.2 CalibrationBuilder integration test uses a clearly lab
 
 ## 10. Independent-review disposition
 
-**Ready for independent technical review; not decision-grade and not approved for campaign use.**
+Ready for independent technical review; not decision-grade and not approved for campaign use.
 
 The standard fit completed without runtime exception, passed Meridian's convergence check and has a complete, reconciled artifact set. An independent reviewer can now challenge the actual fit and evidence. The negative national holdout R-squared / goodness-of-fit review, trend-parameter mixing and ESS, 62 divergences, broad posterior uncertainty and small optimizer-bound precision caveat must be addressed before decision use.
 
@@ -172,9 +172,9 @@ The source is simulated observational data. Predictive checks do not establish c
 
 ## Evidence links
 
-- [Standard Meridian run #47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
-- [Artifact download: ID 15753848694](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
-- [Runtime CI #47160192321](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47160192321)
-- [Earlier smoke run #47148381279](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279): convergence failed; not decision evidence
-- [Experiment-calibration PR #6](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/6)
-- [Runtime PR #1](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1)
+- Standard Meridian run #47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
+- Artifact download: ID 15753848694 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
+- Runtime CI #47160192321 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47160192321)
+- Earlier smoke run #47148381279 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279): convergence failed; not decision evidence
+- Experiment-calibration PR #6 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/6)
+- Runtime PR #1 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1)

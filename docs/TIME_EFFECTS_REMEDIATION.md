@@ -12,9 +12,9 @@ The archived primary fit has max rank-normalized R-hat 1.05, 288/749 defined sca
 
 Meridian 2.2.2 documents that a geo-level model with `knots=None` has one time-effect knot per time period. The time-varying baseline can therefore carry many parameters. Meridian documents Automatic Knot Selection (AKS) as a way to choose a reduced knot set from the data:
 
-- [Meridian: Setting knots](https://developers.google.com/meridian/docs/advanced-modeling/setting-knots)
-- [Meridian 2.2.2 ModelSpec](https://github.com/google/meridian/blob/v2.2.2/meridian/model/spec.py)
-- [Meridian 2.2.2 AKS implementation](https://github.com/google/meridian/blob/v2.2.2/meridian/model/knots.py)
+- Meridian: Setting knots (Link: Link: https://developers.google.com/meridian/docs/advanced-modeling/setting-knots)
+- Meridian 2.2.2 ModelSpec (Link: Link: https://github.com/google/meridian/blob/v2.2.2/meridian/model/spec.py)
+- Meridian 2.2.2 AKS implementation (Link: Link: https://github.com/google/meridian/blob/v2.2.2/meridian/model/knots.py)
 
 The motivation is specific: investigate whether a less flexible time-effect parameterization improves posterior geometry and mixing. It is not a result until a fit completes and diagnostics are inspected.
 
@@ -81,7 +81,7 @@ The project continues to state `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_
 
 ## Full standard-profile candidate result - 5 December 2026
 
-The predeclared training-only AKS candidate completed its standard-profile run in [workflow #47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481). The retained artifact is [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), archive SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It contains `meridian_model.binpb`, the per-parameter ArviZ export, posterior diagnostic JSON, run manifest and native health report. The fit was executed against candidate commit `4164295340a186fa0c4af6457ba5a28c00a9209d`; the later PR correction changes diagnostic classification/reporting only, not the fit, model specification or sampler settings.
+The predeclared training-only AKS candidate completed its standard-profile run in workflow #47525444481 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481). The retained artifact is #15935818860 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), archive SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It contains `meridian_model.binpb`, the per-parameter ArviZ export, posterior diagnostic JSON, run manifest and native health report. The fit was executed against candidate commit `4164295340a186fa0c4af6457ba5a28c00a9209d`; the later PR correction changes diagnostic classification/reporting only, not the fit, model specification or sampler settings.
 
 The run used Meridian 2.2.2, four chains, 1,000 adaptation steps, 500 burn-in draws, 1,000 retained draws per chain, 500 prior draws and seed 2026. The original 13-week holdout remains 2023-10-23 through 2024-01-15, with KPI excluded from the likelihood. Training-only AKS selected 62 knot locations through 2023-10-16. The run manifest records canonical input-panel SHA-256 `88e55ecfa01a1a45aa8e6ec5f46031be3bd0b559439fdd578a3e2c8573ffcff7`.
 
@@ -106,7 +106,7 @@ The saved per-parameter export was rechecked under the corrected PR #56 classifi
 | Direct-ArviZ vs summary mismatches | 0 |
 | Divergent transitions | 94 / 4,000 (2.35%) |
 
-Divergences by chain are 28, 22, 18 and 26. The strict independent convergence gate remains **FAIL**: one stochastic R-hat remains unassessed, 252 stochastic parameters exceed 1.01, maximum R-hat is 1.071535, and 94 divergent transitions remain. Finite positive bulk/tail ESS and consistent summary exports do not offset those failures.
+Divergences by chain are 28, 22, 18 and 26. The strict independent convergence gate remains FAIL: one stochastic R-hat remains unassessed, 252 stochastic parameters exceed 1.01, maximum R-hat is 1.071535, and 94 divergent transitions remain. Finite positive bulk/tail ESS and consistent summary exports do not offset those failures.
 
 Meridian's native health result is `Status.PASS` (score 99.711), but goodness-of-fit remains `REVIEW`; neither native health nor successful workflow completion overrides the independent convergence failure. This AKS candidate is not an accepted remediation and must not be described as converged or decision-grade. No additional fit was launched for the diagnostic correction.
 
