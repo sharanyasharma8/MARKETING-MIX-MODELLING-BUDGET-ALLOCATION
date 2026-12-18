@@ -61,7 +61,7 @@ The strict convergence gate FAILS. Do not describe the model as converged or sta
 
 ## Additional validation and limitations
 
-The separate 32/8 geographic review reports pooled held-out geo-week R² 0.5508 and wMAPE 30.43%; all eight individual held-out geographies have negative within-geography R² and positive overprediction bias. National aggregation for those geographies has R² -2.6615 and wMAPE 20.46%. This does not establish transportability. See docs/GEO_VALIDATION.md (Link: GEO_VALIDATION.md).
+The separate 32/8 geographic review reports pooled held-out geo-week R² 0.5508 and wMAPE 30.43%; all eight individual held-out geographies have negative within-geography R² and positive overprediction bias. National aggregation for those geographies has R² -2.6615 and wMAPE 20.46%. This does not establish transportability. See docs/GEO_VALIDATION.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/GEO_VALIDATION.md).
 
 The completed sensitivity matrix records seven completed scenarios but zero of seven decision-evidence eligible; ranking stability is withheld. The future-media lead joint test is χ²=35.83 (15 df, p≈0.00187); no individual channel survives Benjamini-Hochberg adjustment. The circular-shift placebo p≈0.6088 across 500 repetitions. These are diagnostic signals, not proof of reverse causality or causal validity.
 
