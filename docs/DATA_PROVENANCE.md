@@ -2,13 +2,13 @@
 
 ## Source
 
-- Repository: https://github.com/google/meridian
+- Repository: Link: https://github.com/google/meridian
 - Dataset path: meridian/data/simulated_data/csv/geo_all_channels.csv
 - Immutable source commit: 4229a279581b11ee09ad6f616324f90778480a25
 - Source commit date: 2025-05-09
 - Git blob SHA-1: 855e25fe5f76cc895d458f456f7a1d45ba5d87b8
 - Licence: source repository includes Apache License 2.0
-- Raw URL: https://raw.githubusercontent.com/google/meridian/4229a279581b11ee09ad6f616324f90778480a25/meridian/data/simulated_data/csv/geo_all_channels.csv
+- Raw URL: Link: https://raw.githubusercontent.com/google/meridian/4229a279581b11ee09ad6f616324f90778480a25/meridian/data/simulated_data/csv/geo_all_channels.csv
 
 ## Verification procedure
 

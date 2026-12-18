@@ -34,7 +34,7 @@ when summary dimensions are present.
 ### Fixed total budget
 
 The optimized total is compared with the nonoptimized total. The default allowed
-relative difference is **0.5%**:
+relative difference is 0.5%:
 
 `abs(optimized_total - baseline_total) <= 0.005 * baseline_total`
 
@@ -72,7 +72,7 @@ percentage points.
 
 ### Historical support and extrapolation
 
-Supply the **same pre-holdout optimization window** used by Meridian. The audit sums
+Supply the same pre-holdout optimization window used by Meridian. The audit sums
 geo-level spend within each week, then compares `optimized channel total / number of
 weeks` with that channel's observed distribution of weekly national spend. It records
 minimum, configured lower quantile (default 5th percentile), median, configured upper quantile (default 95th percentile), maximum and mean weekly spend.
@@ -110,7 +110,7 @@ as large as the absolute posterior mean is flagged. Missing mean or interval val
 are reported as missing evidence, not silently treated as certainty.
 
 Important limitation: the currently exported optimizer budget tables contain point
-metrics, not draw-level credible intervals for the **optimized** allocation. The audit
+metrics, not draw-level credible intervals for the optimized allocation. The audit
 therefore uses the available analyzer posterior intervals as baseline channel
 uncertainty evidence and clearly states that they are not optimized-scenario intervals.
 For a decision-grade stability analysis, export and compare posterior distributions
