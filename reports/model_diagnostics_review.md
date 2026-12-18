@@ -4,8 +4,8 @@ Current review disposition: `BLOCKED`. The standard AKS model fit completes tech
 
 ## Current evidence and provenance
 
-- Primary standard AKS workflow: #47525444481 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481).
-- Artifact: #15935818860 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860); SHA-256 digest `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`.
+- Primary standard AKS workflow: #47525444481 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481).
+- Artifact: #15935818860 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860); SHA-256 digest `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`.
 - Model workflow used Google Meridian 2.2.2, standard profile, four chains, 1,000 adaptation steps, 500 burn-in steps, 1,000 retained draws per chain, 500 prior draws and seed 2026.
 - Training-only automatic A-spline knot selection used dates through 2023-10-16 and selected 62 knots. Holdout KPI was not used in likelihood or knot selection.
 - Training window: 2021-01-25 through 2023-10-16 (143 weeks). Holdout: 2023-10-23 through 2024-01-15 (13 weeks).
@@ -27,7 +27,7 @@ The separately exported OLS benchmark has geo-week holdout R² 0.6829, MAE 2,527
 
 ## Posterior diagnostic reconciliation
 
-The original standard artifact was produced before the post-sampling diagnostic correction in PR #56 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected logic determines deterministic-prior classification from the configured Meridian model prior; it does not infer determinism from constant sampled values. The correction is post-sampling and does not change the fitted posterior.
+The original standard artifact was produced before the post-sampling diagnostic correction in PR #56 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected logic determines deterministic-prior classification from the configured Meridian model prior; it does not infer determinism from constant sampled values. The correction is post-sampling and does not change the fitted posterior.
 
 | Classification | Count |
 |---|---:|
@@ -57,8 +57,8 @@ The artifact contains contribution, ROI/mROI, response curves, adstock decay, Hi
 
 ## Related independent challenge evidence
 
-- Sensitivity: workflow #47414190377 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; 7/7 scenarios completed execution, 0/7 decision-evidence eligible. Ranking stability is withheld.
-- Geography: workflow #47529071237 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943; all eight held-out geographies have negative individual R²; pooled geo-week R² 0.5508; national R² -2.6615.
+- Sensitivity: workflow #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; 7/7 scenarios completed execution, 0/7 decision-evidence eligible. Ranking stability is withheld.
+- Geography: workflow #47529071237 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943; all eight held-out geographies have negative individual R²; pooled geo-week R² 0.5508; national R² -2.6615.
 - Causal falsification: future-media lead Wald χ² 35.83 (15 df), p≈0.00187; no individual channel survives BH; circular-shift placebo p≈0.6088 over 500 repetitions. The lead is a warning, not proof of reverse causality; the placebo does not prove causal validity.
 - Experimental evidence: `NO_EXPERIMENTS_AVAILABLE`; no genuine geo-lift, conversion-lift or randomized incrementality records are supplied.
 

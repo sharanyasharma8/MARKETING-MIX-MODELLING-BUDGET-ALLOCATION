@@ -2,8 +2,8 @@
 
 Review date: 3 December 2026  
 Repository: sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION  
-Standard workflow: Run #47153434057 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)  
-Artifact: meridian-model-47153434057, artifact ID 15753848694 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
+Standard workflow: Run #47153434057 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)  
+Artifact: meridian-model-47153434057, artifact ID 15753848694 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
 
 ## Executive conclusion
 
@@ -172,9 +172,9 @@ The source is simulated observational data. Predictive checks do not establish c
 
 ## Evidence links
 
-- Standard Meridian run #47153434057 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
-- Artifact download: ID 15753848694 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
-- Runtime CI #47160192321 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47160192321)
-- Earlier smoke run #47148381279 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279): convergence failed; not decision evidence
-- Experiment-calibration PR #6 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/6)
-- Runtime PR #1 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1)
+- Standard Meridian run #47153434057 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
+- Artifact download: ID 15753848694 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057/artifacts/15753848694)
+- Runtime CI #47160192321 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47160192321)
+- Earlier smoke run #47148381279 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279): convergence failed; not decision evidence
+- Experiment-calibration PR #6 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/6)
+- Runtime PR #1 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/1)
