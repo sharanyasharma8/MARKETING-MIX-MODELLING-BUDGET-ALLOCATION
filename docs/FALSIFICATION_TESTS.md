@@ -218,7 +218,7 @@ one compact JSON array per row, LF terminated. Only
 extra columns and input row order do not affect the result.
 
 The primary comparison uses standard Meridian run
-[#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
+#47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
 its pinned source commit/blob, panel dimensions/geography IDs, date range, 13-week
 holdout and seed 2026. That older primary manifest did not include the canonical
 panel SHA-256, so otherwise matching provenance is explicitly a
@@ -239,7 +239,7 @@ when panel fingerprints differ.
 ## Primary model reference and interpretation
 
 The comparison reference is the inspected standard primary model artifact,
-workflow run [#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
+workflow run #47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
 from runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its archived run
 manifest confirms the pinned Google Meridian source commit and raw-file Git blob,
 6,240 rows, 40 geographies, 156 weeks, and final 13-week holdout (training through
@@ -276,7 +276,7 @@ alpha, omit the result or rewrite the p-values.
 
 ## Independent causal falsification review (5 December 2026)
 
-The current pinned-panel evidence is [run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The independent review and supporting evidence are in [CAUSAL_FALSIFICATION_REVIEW.md](../reports/CAUSAL_FALSIFICATION_REVIEW.md), `falsification_review.json` and the three supporting CSV files.
+The current pinned-panel evidence is run #47414190377 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The independent review and supporting evidence are in CAUSAL_FALSIFICATION_REVIEW.md (Link: ../reports/CAUSAL_FALSIFICATION_REVIEW.md), `falsification_review.json` and the three supporting CSV files.
 
 - Preserve the original future-media lead result: Wald chi-square 35.8312869 on 15 df, p=0.00186959395; 5,400 observations, 40 geography clusters; no individual channel passed BH (Channel3 raw p=0.0222384, BH q=0.111192).
 - Preserve the original circular-shift result: observed partial R-squared 0.0006779361; empirical p=0.6087824; 500 replications, seed 2026; admissible offsets 9-134 with minimum circular distance 9 weeks.
@@ -285,9 +285,9 @@ The current pinned-panel evidence is [run #47414190377](https://github.com/shara
 - Supplemental evidence shows within-geo spend variation dominates, pairwise two-way-demeaned channel spend correlations are 0.133-0.347, and spend is strongly month-patterned. Raw within-geo lead correlations are small and mixed in sign. These summaries do not identify a cause.
 - Reverse targeting, demand anticipation, omitted geo-time confounding, cross-channel planning and weekly measurement timing remain plausible but not distinguishable with the supplied simulated panel.
 
-**Verdict: The warning remains. The explanation is clearer..** Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
+Verdict: The warning remains. The explanation is clearer.. Keep `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
 
 ## Clarification on the finite-cluster reference sensitivity
 
-The `F(q, G-1)` reference calculations reported in `reports/CAUSAL_FALSIFICATION_REVIEW.md` and `reports/cluster_reference_sensitivity.csv` are **post-hoc exploratory sensitivities**, not predeclared confirmatory tests. They retain the original Wald statistic and are shown only to illustrate reference-distribution sensitivity. They do not replace the predeclared chi-square specification or change its warning status. A future confirmatory wild-cluster-bootstrap diagnostic must have its hypothesis, design, assumptions and decision rule registered before examining its results.
+The `F(q, G-1)` reference calculations reported in `reports/CAUSAL_FALSIFICATION_REVIEW.md` and `reports/cluster_reference_sensitivity.csv` are post-hoc exploratory sensitivities, not predeclared confirmatory tests. They retain the original Wald statistic and are shown only to illustrate reference-distribution sensitivity. They do not replace the predeclared chi-square specification or change its warning status. A future confirmatory wild-cluster-bootstrap diagnostic must have its hypothesis, design, assumptions and decision rule registered before examining its results.

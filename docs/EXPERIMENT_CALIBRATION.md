@@ -4,7 +4,7 @@
 
 This module provides a controlled intake path for genuine incrementality experiments and a wrapper around the pinned Google Meridian 2.2.2 `CalibrationBuilder` API.
 
-**There are currently no genuine geo-lift, conversion-lift or randomized experiment results in this repository.** Calling the intake functions without an experiment file or DataFrame returns `NO_EXPERIMENTS_AVAILABLE`. This module does not create sample observations, add evidence to the project data directory, or claim that the existing reference MMM has been calibrated.
+There are currently no genuine geo-lift, conversion-lift or randomized experiment results in this repository. Calling the intake functions without an experiment file or DataFrame returns `NO_EXPERIMENTS_AVAILABLE`. This module does not create sample observations, add evidence to the project data directory, or claim that the existing reference MMM has been calibrated.
 
 The implementation is intentionally separate from model fitting. It returns Meridian's calibrated prior objects to the caller; it does not modify `meridian_model.py`, the reference model, a model specification or a fitted model.
 
@@ -73,7 +73,7 @@ A short experiment is not automatically discarded: Meridian applies its own dura
 
 ### Counterfactual safeguard
 
-Meridian's calibration is designed for average incrementality against a **zero-spend counterfactual**. An experiment estimating marginal lift against reduced but non-zero spend measures a different estimand from the MMM's zero-spend counterfactual. Such an experiment is blocked and is never registered with `CalibrationBuilder`. Do not relabel a non-zero control as zero spend to bypass the check.
+Meridian's calibration is designed for average incrementality against a zero-spend counterfactual. An experiment estimating marginal lift against reduced but non-zero spend measures a different estimand from the MMM's zero-spend counterfactual. Such an experiment is blocked and is never registered with `CalibrationBuilder`. Do not relabel a non-zero control as zero spend to bypass the check.
 
 Missing counterfactual type or definition, channel-isolation information, geography, population comparability, source or design metadata appears in `review_requirements` and blocks calibration until corrected. Known relevance concerns may be cleared only through an explicit `reviewed_experiment_ids` argument. That argument cannot override blocking issues or a non-zero-spend counterfactual.
 
@@ -98,7 +98,7 @@ calibrated_priors = calibration.calibrated_priors
 # It is not applied to a model by this function.
 ```
 
-The adapter uses the exact API in Google Meridian **v2.2.2**:
+The adapter uses the exact API in Google Meridian v2.2.2:
 
 ```python
 from meridian.model.calibration.prior_builder import CalibrationBuilder
