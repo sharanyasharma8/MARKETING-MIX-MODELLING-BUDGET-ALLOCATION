@@ -13,7 +13,7 @@ identification.
 
 ## Reproducible specification matrix
 
-The matrix is **one-factor-at-a-time (OFAT)**. The reference model is geometric
+The matrix is one-factor-at-a-time (OFAT). The reference model is geometric
 adstock, an eight-week maximum lag, Hill saturation and Meridian's default ROI prior.
 Each comparison changes only the named assumption. This keeps comparisons
 interpretable and avoids confounding multiple simultaneous changes. It does not
@@ -118,7 +118,7 @@ specification or convergence thresholds.
 The smoke profile reuses the repository's short sampling profile: two chains, 100
 adaptation steps, 100 burn-in draws and 200 retained draws per chain, with 200 prior
 draws. It exists to check wiring and produce provisional artifacts. It is explicitly
-**not decision-grade**; its numerical ROI, mROI, rankings and allocations must not be
+not decision-grade; its numerical ROI, mROI, rankings and allocations must not be
 presented as evidence that channel conclusions are robust.
 
 The standard profile reuses the repository's four-chain settings: 1,000 adaptation
@@ -170,19 +170,19 @@ defaults. Keep these controls fixed when comparing scenarios.
 
 ## Current evidence status and scope
 
-The historical implementation snapshot below is not the current execution status. The authoritative standard-profile matrix completed in [workflow #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). Its terminal scenario register records:
+The historical implementation snapshot below is not the current execution status. The authoritative standard-profile matrix completed in workflow #47414190377 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). Its terminal scenario register records:
 
 - 7 COMPLETE
 - 0 PARTIAL
 - 0 FAILED
 - 0 NOT_RUN
-- **0/7 decision-evidence eligible**
+- 0/7 decision-evidence eligible
 
 All seven scenario executions completed, but each failed the strict convergence/eligibility criteria and each retained non-zero divergent transitions. The maximum R-hat range is 1.0329-1.1212. Some native Meridian health summaries are PASS, but no scenario passes the independent evidence gate.
 
-**Current conclusion:** execution is complete; the evidence is not decision-grade. Channel-ranking stability and decision-level robustness conclusions are withheld. Do not describe this matrix as execution-incomplete, and do not interpret generated ROI/mROI or allocation files as approved recommendations.
+Current conclusion: execution is complete; the evidence is not decision-grade. Channel-ranking stability and decision-level robustness conclusions are withheld. Do not describe this matrix as execution-incomplete, and do not interpret generated ROI/mROI or allocation files as approved recommendations.
 
-The separate current primary model is training-only AKS run [#47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860. It is not a scenario from the earlier sensitivity run; keep its current primary predictive and prior-aware diagnostic results in the current model review rather than backfilling them into the sensitivity run's historical comparison record.
+The separate current primary model is training-only AKS run #47525444481 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860. It is not a scenario from the earlier sensitivity run; keep its current primary predictive and prior-aware diagnostic results in the current model review rather than backfilling them into the sensitivity run's historical comparison record.
 
 The original code-authoring snapshot did not run Meridian MCMC; its tests mocked the optional Meridian/JAX APIs. That historical implementation note does not supersede the seven completed saved scenario artifacts now retained in the repository.
 
@@ -198,12 +198,12 @@ intervention effects.
 
 ## Meridian API references
 
-- https://developers.google.com/meridian/reference/api/meridian/model/spec/ModelSpec
-- https://developers.google.com/meridian/docs/advanced-modeling/set-adstock-decay-spec-parameter
-- https://developers.google.com/meridian/docs/advanced-modeling/set-max-lag-parameter
-- https://developers.google.com/meridian/docs/user-guide/configure-model
-- https://developers.google.com/meridian/reference/api/meridian/analysis/visualizer/MediaSummary
-- https://developers.google.com/meridian/reference/api/meridian/analysis/review/reviewer/ModelReviewer
+- Link: https://developers.google.com/meridian/reference/api/meridian/model/spec/ModelSpec
+- Link: https://developers.google.com/meridian/docs/advanced-modeling/set-adstock-decay-spec-parameter
+- Link: https://developers.google.com/meridian/docs/advanced-modeling/set-max-lag-parameter
+- Link: https://developers.google.com/meridian/docs/user-guide/configure-model
+- Link: https://developers.google.com/meridian/reference/api/meridian/analysis/visualizer/MediaSummary
+- Link: https://developers.google.com/meridian/reference/api/meridian/analysis/review/reviewer/ModelReviewer
 
 
 ## Canonical panel provenance and historical primary-comparator record
@@ -224,7 +224,7 @@ range. Sensitivity and falsification outputs use this same helper and fingerprin
 version so their data lineage can be compared directly.
 
 The historical comparator used by this sensitivity-lineage record is the earlier standard Meridian workflow run
-[#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057).
+#47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057).
 Its archived manifest records the same pinned source blob, 6,240 rows, 40 geography
 identifiers, 156 weeks, seed 2026 and final 13-week holdout (training through
 2023-10-16; holdout 2023-10-23 to 2024-01-15). The archived primary manifest does
@@ -243,12 +243,12 @@ convergence success.
 
 
 
-> **Current-primary boundary:** the current primary standard training-only AKS candidate is run #47525444481 / artifact #15935818860, documented in [MODEL_DIAGNOSTIC_REVIEW.md](MODEL_DIAGNOSTIC_REVIEW.md). The following #471534 model diagnostics and predictive values are retained only to explain the historical sensitivity-lineage comparator. They are not current AKS metrics and must not be used as the current model result.
+> Current-primary boundary: the current primary standard training-only AKS candidate is run #47525444481 / artifact #15935818860, documented in MODEL_DIAGNOSTIC_REVIEW.md (Link: MODEL_DIAGNOSTIC_REVIEW.md). The following #471534 model diagnostics and predictive values are retained only to explain the historical sensitivity-lineage comparator. They are not current AKS metrics and must not be used as the current model result.
 
 ### Historical comparator correction
 
 The comparison reference is the inspected primary standard model artifact,
-workflow run [#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
+workflow run #47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057),
 on primary runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`. Its complete archived
 `run_manifest.json` confirms the pinned source commit/blob, all 6,240 panel rows,
 40 geographies, 156 weeks, and the final 13-week temporal holdout. It used Meridian
@@ -269,4 +269,4 @@ approval for decisions.
 
 ## Current matrix terminal summary - 5 December 2026
 
-The final run #47414190377 / artifact #15894617255 is the current completed seven-scenario matrix. All seven scenario manifests share the same pinned panel fingerprint, code commit, seed and standard sampling profile. All seven have terminal `COMPLETE` execution status; none is decision-evidence eligible because R-hat/convergence and divergence requirements fail. No channel-ranking stability result is emitted. See [SENSITIVITY_EVIDENCE_EXECUTION.md](SENSITIVITY_EVIDENCE_EXECUTION.md) for the full per-scenario diagnostic register and falsification results.
+The final run #47414190377 / artifact #15894617255 is the current completed seven-scenario matrix. All seven scenario manifests share the same pinned panel fingerprint, code commit, seed and standard sampling profile. All seven have terminal `COMPLETE` execution status; none is decision-evidence eligible because R-hat/convergence and divergence requirements fail. No channel-ranking stability result is emitted. See SENSITIVITY_EVIDENCE_EXECUTION.md (Link: SENSITIVITY_EVIDENCE_EXECUTION.md) for the full per-scenario diagnostic register and falsification results.

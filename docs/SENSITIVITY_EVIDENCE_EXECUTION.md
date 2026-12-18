@@ -24,8 +24,8 @@ Manual dispatch is permitted only from `main`; a validation job rejects other re
   eligible; no numerical ESS cutoff is invented. The smaller per-batch chain groups can
   require more adaptation for convergence, so every scenario must still pass the
   same recorded R-hat, divergence, bulk-ESS and health gates. See the
-  [Meridian 2.2.2 sampler API](https://github.com/google/meridian/blob/v2.2.2/meridian/model/model.py)
-  and [memory troubleshooting guidance](https://developers.google.com/meridian/docs/post-modeling/model-debugging#gpu-oom-error).
+  Meridian 2.2.2 sampler API (Link: Link: https://github.com/google/meridian/blob/v2.2.2/meridian/model/model.py)
+  and memory troubleshooting guidance (Link: Link: https://developers.google.com/meridian/docs/post-modeling/model-debugging#gpu-oom-error).
 - One parallel job calls `run_falsification_checks()` on the same pinned source
   panel with 1-, 4- and 8-week future-media leads, 500 circular shifts, seed 2026,
   an eight-week carryover horizon and alpha 0.05.
@@ -67,7 +67,7 @@ integrated.
 ## Primary run used for comparison
 
 The consolidated comparison uses the inspected primary standard artifact
-[#47153434057](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
+#47153434057 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47153434057)
 (runtime commit `d0ceb44aeeaad9e49af60d52ee183b9c61a8c5fc`). It used Meridian 2.2.2,
 four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws per chain, 500 prior
 draws, seed 2026 and the final 13-week temporal holdout. The primary artifact has no
@@ -119,7 +119,7 @@ available; aggregation then keeps the scenario PARTIAL and states that the termi
 cause was not captured. No estimate or convergence result is inferred.
 
 To continue a workflow without repeating successful MCMC fits, use GitHub Actions
-**Re-run failed jobs** for the existing workflow run. Successful scenario jobs and
+Re-run failed jobs for the existing workflow run. Successful scenario jobs and
 their immutable artifacts are retained; only failed or cancelled jobs and the
 dependent aggregation job are retried. Artifact names include the workflow attempt,
 so a later attempt does not overwrite the started/result evidence from an earlier
@@ -180,27 +180,27 @@ cgroup values are reported as unavailable, not interpreted as zero or as proof o
 
 ## Historical pre-fix execution: 4 December 2026
 
-The last completed pre-fix matrix was [workflow run #47385751179](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated artifact is [15879817211](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
+The last completed pre-fix matrix was workflow run #47385751179 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179), on analysis commit `6a1c4ccf5162934c73fe5111ac791f6d0cec08d6`. Its consolidated artifact is 15879817211 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47385751179/artifacts/15879817211), SHA-256 `cb10d642a45515343c9e973767f69a8d10431412d4f7631ec54c74a978481956`.
 
-The manifest recorded **0 COMPLETE, 7 PARTIAL, 0 FAILED, 0 NOT_RUN and 0/7 decision-evidence-eligible scenarios**. All seven scenario runners encountered `ValueError: no valid index for a 0-dimensional object` while exporting scalar ArviZ R-hat values. Bulk ESS and native health outputs were recorded, but maximum/median R-hat, R-hat threshold counts and divergence totals were null. Three native Meridian health summaries were PASS and four were FAIL; none was eligible because the R-hat evidence was missing.
+The manifest recorded 0 COMPLETE, 7 PARTIAL, 0 FAILED, 0 NOT_RUN and 0/7 decision-evidence-eligible scenarios. All seven scenario runners encountered `ValueError: no valid index for a 0-dimensional object` while exporting scalar ArviZ R-hat values. Bulk ESS and native health outputs were recorded, but maximum/median R-hat, R-hat threshold counts and divergence totals were null. Three native Meridian health summaries were PASS and four were FAIL; none was eligible because the R-hat evidence was missing.
 
 This was a diagnostic serialization defect, not evidence that seven models statistically failed convergence. The Actions jobs exited non-zero, while the scenario register correctly classified the incomplete records as PARTIAL. The aggregate report withheld channel ranking stability; the empty stability output is not evidence of stable or unstable channel ranks. Archived scenario bundles do not contain posterior draws, so missing diagnostics cannot be reconstructed after the fact. The pre-fix matrix is superseded and must not be presented as a current sensitivity assessment.
 
 ## Scalar-safe R-hat correction merged
 
-PR #50, [Fix scalar R-hat export in sensitivity scenarios](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation evaluates R-hat on each posterior variable and reads the resulting array values and dimension coordinates directly rather than converting scalar xarray datasets to a DataFrame. It preserves undefined R-hat values explicitly (`r_hat: null`, `rhat_status: undefined`), counts assessed/unassessed values, and extracts the native divergence count. Eligibility still requires all R-hat values assessed, maximum R-hat at or below 1.01, zero values above threshold, and exactly zero divergences. The correction does not relax model, sampling or decision-evidence gates.
+PR #50, Fix scalar R-hat export in sensitivity scenarios (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/50), was merged as commit `a089eb996bff122c7e25a1d90a65fc8ae8d31004`. The implementation evaluates R-hat on each posterior variable and reads the resulting array values and dimension coordinates directly rather than converting scalar xarray datasets to a DataFrame. It preserves undefined R-hat values explicitly (`r_hat: null`, `rhat_status: undefined`), counts assessed/unassessed values, and extracts the native divergence count. Eligibility still requires all R-hat values assessed, maximum R-hat at or below 1.01, zero values above threshold, and exactly zero divergences. The correction does not relax model, sampling or decision-evidence gates.
 
 ## Completed standard-profile matrix: 5 December 2026
 
-The authoritative corrected seven-scenario execution is [workflow run #47414190377](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact [#15894617255](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The run completed all seven scenario jobs and the aggregate job. The final scenario register records:
+The authoritative corrected seven-scenario execution is workflow run #47414190377 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The run completed all seven scenario jobs and the aggregate job. The final scenario register records:
 
 | Status | Count |
 |---|---:|
-| COMPLETE | **7** |
-| PARTIAL | **0** |
-| FAILED | **0** |
-| NOT_RUN | **0** |
-| Decision-evidence eligible | **0 of 7** |
+| COMPLETE | 7 |
+| PARTIAL | 0 |
+| FAILED | 0 |
+| NOT_RUN | 0 |
+| Decision-evidence eligible | 0 of 7 |
 
 All scenarios completed technically at the unchanged standard profile (four chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws/chain, 500 prior draws, seed 2026). They remain ineligible because each fails the strict convergence criteria and has non-zero divergent transitions. The matrix-wide status is execution-complete, but statistical eligibility is failed; this must not be described as an incomplete matrix or as evidence supporting model choice.
 
@@ -220,11 +220,11 @@ Three Meridian native `Status.PASS` health summaries do not satisfy the independ
 
 ### Interpretation and decision
 
-- **Execution:** complete for all seven predeclared scenarios.
-- **Statistical eligibility:** zero of seven; all are excluded from decision-evidence comparisons.
-- **Channel ranking stability:** withheld.
-- **Decision-level robustness:** not established.
-- **Model selection:** no scenario is selected or authorized as a champion.
+- Execution: complete for all seven predeclared scenarios.
+- Statistical eligibility: zero of seven; all are excluded from decision-evidence comparisons.
+- Channel ranking stability: withheld.
+- Decision-level robustness: not established.
+- Model selection: no scenario is selected or authorized as a champion.
 
 Do not rank channels, choose a preferred prior/lag/saturation configuration or promote an allocation based on this matrix. The completed execution is useful evidence that the scenario workflow runs; its posterior estimates are not decision-grade under the unchanged criteria.
 
@@ -236,7 +236,7 @@ The same workflow's falsification bundle records:
 - No individual channel survives the Benjamini–Hochberg adjustment across five channel-level joint tests.
 - Circular-shift placebo empirical upper-tail probability: `p = 0.6087824351` from 500 repetitions, seed 2026.
 
-The lead warning is compatible with reverse targeting, demand anticipation or omitted temporal confounding; it is not proof of reverse causality. The non-significant placebo is not evidence proving causal validity or absence of confounding. The final 13-week holdout is excluded from both diagnostics. See [docs/FALSIFICATION_TESTS.md](FALSIFICATION_TESTS.md) and [reports/CAUSAL_FALSIFICATION_REVIEW.md](../reports/CAUSAL_FALSIFICATION_REVIEW.md).
+The lead warning is compatible with reverse targeting, demand anticipation or omitted temporal confounding; it is not proof of reverse causality. The non-significant placebo is not evidence proving causal validity or absence of confounding. The final 13-week holdout is excluded from both diagnostics. See docs/FALSIFICATION_TESTS.md (Link: FALSIFICATION_TESTS.md) and reports/CAUSAL_FALSIFICATION_REVIEW.md (Link: ../reports/CAUSAL_FALSIFICATION_REVIEW.md).
 
 ### Provenance
 

@@ -1,9 +1,9 @@
 # Priority 4 - pre-implementation reproducibility audit
 
-**Audit date:** 2026-12-05  
-**Audited branch:** `main`  
-**Audited commit:** `1aa97388bc2e6b139065b0935d1aa0fac45198a2`  
-**Work branch:** `priority4/fresh-clone-reproducibility`
+Audit date: 2026-12-05  
+Audited branch: `main`  
+Audited commit: `1aa97388bc2e6b139065b0935d1aa0fac45198a2`  
+Work branch: `priority4/fresh-clone-reproducibility`
 
 This record captures the repository state before Priority 4 implementation changes. It is an engineering reproducibility audit, not a statistical reassessment.
 
