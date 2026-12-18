@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This workflow turns an already completed standard training-only AKS model artifact into an inspectable model-health and allocation-evidence bundle. It does **not** retrain the model, repeat MCMC sampling, change the strict convergence criteria, rerun Meridian's optimizer, select a champion, or approve campaign use.
+This workflow turns an already completed standard training-only AKS model artifact into an inspectable model-health and allocation-evidence bundle. It does not retrain the model, repeat MCMC sampling, change the strict convergence criteria, rerun Meridian's optimizer, select a champion, or approve campaign use.
 
 The model-health result and output availability are deliberately separate:
 
@@ -12,12 +12,12 @@ The model-health result and output availability are deliberately separate:
 
 ## Run the workflow
 
-1. Open the repository's **Actions** tab.
-2. Select **Saved standard model health and ROI-budget review**.
-3. Choose **Run workflow** on the default branch.
+1. Open the repository's Actions tab.
+2. Select Saved standard model health and ROI-budget review.
+3. Choose Run workflow on the default branch.
 4. Supply the source Priority 1 standard AKS workflow run ID and its exact attempt.
 
-The default source is standard AKS workflow run **47525444481**, attempt **1**. The workflow verifies that the source run is completed successfully on `main`, is the Priority 1 standard AKS workflow, and contains the retained named artifact. It then verifies that the saved manifest records the standard profile, a 13-week holdout excluded from likelihood, and training-only automatic A-spline selection.
+The default source is standard AKS workflow run 47525444481, attempt 1. The workflow verifies that the source run is completed successfully on `main`, is the Priority 1 standard AKS workflow, and contains the retained named artifact. It then verifies that the saved manifest records the standard profile, a 13-week holdout excluded from likelihood, and training-only automatic A-spline selection.
 
 A strict convergence status of either PASS or FAIL is accepted as evidence. FAIL is not changed to PASS, and does not prevent the diagnostic export from being created.
 

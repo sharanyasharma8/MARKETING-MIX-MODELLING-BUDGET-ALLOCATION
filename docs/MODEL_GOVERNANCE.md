@@ -8,8 +8,8 @@ empty, malformed, conflicting or unknown evidence is never interpreted as a pass
 
 It separates two decisions:
 
-- **Technical readiness** describes evidence completeness and automated consistency.
-- **Decision-use status** describes whether the output may be used for real campaign
+- Technical readiness describes evidence completeness and automated consistency.
+- Decision-use status describes whether the output may be used for real campaign
   decisions. This repository is always marked
   `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`: the selected panel is simulated and no
   genuine experimental calibration is supplied.
@@ -107,13 +107,13 @@ Warnings and unresolved HIGH/CRITICAL items are not filtered out of report gener
 
 ## Finding severity
 
-- **CRITICAL:** invalid or conflicting source/model provenance, material manifest
+- CRITICAL: invalid or conflicting source/model provenance, material manifest
   inconsistency, required data-integrity failure or optimizer/holdout leakage.
-- **HIGH:** missing or failed primary model, predictive, posterior, sampling or
+- HIGH: missing or failed primary model, predictive, posterior, sampling or
   sensitivity evidence; failed native model-health checks.
-- **MODERATE:** warning-level diagnostics, experiment-calibration limitations and
+- MODERATE: warning-level diagnostics, experiment-calibration limitations and
   non-blocking supporting evidence gaps.
-- **LOW / INFO:** scope, limitations or non-blocking observations.
+- LOW / INFO: scope, limitations or non-blocking observations.
 
 ## Known limitations
 

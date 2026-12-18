@@ -1,13 +1,13 @@
 # Independent Bayesian model and predictive adequacy review
 
-**Current model-review disposition: `BLOCKED`.** The current standard AKS fit fails the strict posterior convergence gate. This review is not a campaign-use approval, model certification or causal validation.
+Current model-review disposition: `BLOCKED`. The current standard AKS fit fails the strict posterior convergence gate. This review is not a campaign-use approval, model certification or causal validation.
 
 ## Evidence provenance and boundary
 
 | Item | Current evidence |
 |---|---|
-| Primary workflow | [#47525444481](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481) |
-| Artifact | [#15935818860](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860) |
+| Primary workflow | #47525444481 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481) |
+| Artifact | #15935818860 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860) |
 | Artifact ZIP digest | `sha256:7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316` |
 | Model framework | Google Meridian 2.2.2 |
 | Sampling | Standard: 4 chains × 1,000 retained draws; 1,000 adaptation; 500 burn-in; 500 prior draws; seed 2026 |
@@ -26,8 +26,8 @@ The saved fit uses geometric adstock with maximum lag eight weeks, Hill saturati
 
 | Metric | National training | National temporal holdout (13 weeks) | Geo-week temporal holdout (520 cells) |
 |---|---:|---:|---:|
-| R² | 0.7734 | **-0.0295** | **0.7392** |
-| wMAPE | 1.48% | **3.59%** | **21.19%** |
+| R² | 0.7734 | -0.0295 | 0.7392 |
+| wMAPE | 1.48% | 3.59% | 21.19% |
 
 National R² remains negative. This means that the national weekly holdout forecast does not explain variation better than the national holdout mean under the R² definition, even though its wMAPE is modest. The geo-week holdout consists of 520 separate geography-week cells and has a different variance denominator. A positive geo-week score must not be used to conceal the negative national score.
 
@@ -35,7 +35,7 @@ The separate OLS benchmark reports geo-week holdout R² 0.6829, MAE 2,527,237, R
 
 ## Prior-aware posterior and sampler diagnostics
 
-The original standard artifact's diagnostic CSV predates the correction in [PR #56](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected exporter inspects the configured prior rather than inferring deterministic quantities from constant sampled values. Applying this classification to the existing saved rows changes only the interpretation of deterministic-prior diagnostics; it does not alter the model fit or any posterior draw.
+The original standard artifact's diagnostic CSV predates the correction in PR #56 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected exporter inspects the configured prior rather than inferring deterministic quantities from constant sampled values. Applying this classification to the existing saved rows changes only the interpretation of deterministic-prior diagnostics; it does not alter the model fit or any posterior draw.
 
 | Classification | Count | Interpretation |
 |---|---:|---|
@@ -45,9 +45,9 @@ The original standard artifact's diagnostic CSV predates the correction in [PR #
 | Stochastic R-hat assessed | 655 | Defined values |
 | Stochastic R-hat unassessed | 1 | `tau_g[Geo10]`; undefined and must remain a strict-gate failure |
 
-Among the **655 assessed stochastic** parameters, 252 have R-hat above 1.01 and 182 above 1.05; maximum R-hat is 1.0715. Bulk ESS minimum / median across 656 stochastic parameters is 57.95 / 1,668.65; tail ESS minimum / median is 93.34 / 1,918.24. Mean MCSE maximum / median is 0.04110 / 0.00742; MCSE/SD maximum / median across 655 defined ratios is 0.12964 / 0.02412. Direct-ArviZ/summary mismatches are 0. The sampler recorded 94 divergent transitions over 4,000 retained draws (2.35%), distributed across chains as 28, 22, 18 and 26.
+Among the 655 assessed stochastic parameters, 252 have R-hat above 1.01 and 182 above 1.05; maximum R-hat is 1.0715. Bulk ESS minimum / median across 656 stochastic parameters is 57.95 / 1,668.65; tail ESS minimum / median is 93.34 / 1,918.24. Mean MCSE maximum / median is 0.04110 / 0.00742; MCSE/SD maximum / median across 655 defined ratios is 0.12964 / 0.02412. Direct-ArviZ/summary mismatches are 0. The sampler recorded 94 divergent transitions over 4,000 retained draws (2.35%), distributed across chains as 28, 22, 18 and 26.
 
-The strict gate **FAILS** because one stochastic parameter remains unassessed, R-hat exceeds 1.01 for many stochastic parameters, and divergences are non-zero. The six deterministic-prior rows must not be counted as stochastic failures; conversely, `tau_g[Geo10]` must not be reclassified as deterministic merely because its draws are constant. The Meridian native model-health card's `Status.PASS` is a separate health summary and does not override this result.
+The strict gate FAILS because one stochastic parameter remains unassessed, R-hat exceeds 1.01 for many stochastic parameters, and divergences are non-zero. The six deterministic-prior rows must not be counted as stochastic failures; conversely, `tau_g[Geo10]` must not be reclassified as deterministic merely because its draws are constant. The Meridian native model-health card's `Status.PASS` is a separate health summary and does not override this result.
 
 ## Interpretation and limitations
 
@@ -60,9 +60,9 @@ The strict gate **FAILS** because one stochastic parameter remains unassessed, R
 
 ## Disposition
 
-The current standard AKS fit is **not converged under the strict diagnostic gate** and is **not approved for real campaign decisions**. Do not use posterior ROI/mROI point estimates, response curves or optimizer output as approved channel rankings or a campaign budget recommendation.
+The current standard AKS fit is not converged under the strict diagnostic gate and is not approved for real campaign decisions. Do not use posterior ROI/mROI point estimates, response curves or optimizer output as approved channel rankings or a campaign budget recommendation.
 
 The project portfolio/software status is `COMPLETE` (release candidate; not yet tagged); the statistical/campaign-use status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. A release tag has not been created. The previous primary review of run #47153434057 is superseded for current-primary reporting and its older metrics must not be copied into this report.
 
 
-> **Supporting-file currency:** The narrative above is based on AKS run #47525444481 / artifact #15935818860. The existing `reports/model_diagnostics_review.json` and companion CSV exports from the prior review are archived evidence for the older #471534 model, not the machine-readable export of this AKS run. Use `posterior_diagnostics.json` and `rhat_by_parameter.csv` inside artifact #15935818860 together with PR #56's prior-aware classification for the current candidate.
+> Supporting-file currency: The narrative above is based on AKS run #47525444481 / artifact #15935818860. The existing `reports/model_diagnostics_review.json` and companion CSV exports from the prior review are archived evidence for the older #471534 model, not the machine-readable export of this AKS run. Use `posterior_diagnostics.json` and `rhat_by_parameter.csv` inside artifact #15935818860 together with PR #56's prior-aware classification for the current candidate.
