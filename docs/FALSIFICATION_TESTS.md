@@ -276,7 +276,7 @@ alpha, omit the result or rewrite the p-values.
 
 ## Independent causal falsification review (5 December 2026)
 
-The current pinned-panel evidence is run #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The independent review and supporting evidence are in CAUSAL_FALSIFICATION_REVIEW.md (Link: ../reports/CAUSAL_FALSIFICATION_REVIEW.md), `falsification_review.json` and the three supporting CSV files.
+The current pinned-panel evidence is run #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). The independent review and supporting evidence are in CAUSAL_FALSIFICATION_REVIEW.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/reports/CAUSAL_FALSIFICATION_REVIEW.md), `falsification_review.json` and the three supporting CSV files.
 
 - Preserve the original future-media lead result: Wald chi-square 35.8312869 on 15 df, p=0.00186959395; 5,400 observations, 40 geography clusters; no individual channel passed BH (Channel3 raw p=0.0222384, BH q=0.111192).
 - Preserve the original circular-shift result: observed partial R-squared 0.0006779361; empirical p=0.6087824; 500 replications, seed 2026; admissible offsets 9-134 with minimum circular distance 9 weeks.

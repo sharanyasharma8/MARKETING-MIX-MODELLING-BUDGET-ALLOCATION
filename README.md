@@ -9,7 +9,7 @@ A reproducible, research-informed geo-level Marketing Mix Modelling (MMM) projec
 
 ## Current project and decision-use status
 
-Portfolio/software status: `COMPLETE` (v1.0.0 release candidate; publication pending independent review). The verified implementation baseline for this release is `37185c71da6e791ada0999d2d97441a966257b9e` (PR #69 contains release documentation only). Main-commit CI #47557985949 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) passed on Python 3.11 and 3.12. Exact-head PR #68 CI and saved-posterior verification #47557790733 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557790733) passed on tree `0a8f4c9ab8a77c9bf02b1db678c9b1f47a0cc294`; the retained AKS artifact was restored without refitting. Distribution packaging passed in PR #67 run #47556926065 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) on Python 3.11 and 3.12. The full clean-room and integrated saved-evidence review passed in PR #67 run #47556926108 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108); its stakeholder bundle is artifact #15948840093 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. See v1.0.0 release notes (Link: docs/RELEASE_NOTES_v1.0.0.md). The tag and GitHub Release remain unpublished pending independent final review.
+Portfolio/software status: `COMPLETE` (v1.0.0 release candidate; publication pending independent review). The verified implementation baseline for this release is `37185c71da6e791ada0999d2d97441a966257b9e` (PR #69 contains release documentation only). Main-commit CI #47557985949 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) passed on Python 3.11 and 3.12. Exact-head PR #68 CI and saved-posterior verification #47557790733 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557790733) passed on tree `0a8f4c9ab8a77c9bf02b1db678c9b1f47a0cc294`; the retained AKS artifact was restored without refitting. Distribution packaging passed in PR #67 run #47556926065 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) on Python 3.11 and 3.12. The full clean-room and integrated saved-evidence review passed in PR #67 run #47556926108 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108); its stakeholder bundle is artifact #15948840093 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. See v1.0.0 release notes (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/RELEASE_NOTES_v1.0.0.md). The tag and GitHub Release remain unpublished pending independent final review.
 
 Statistical/campaign-use status: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The current standard AKS fit fails its strict convergence gate, national temporal predictive fit remains weak, held-out geography results do not establish transportability, sensitivity has 0/7 decision-evidence-eligible scenarios, and genuine experiment data are unavailable. Successful execution, native model-health summaries, packaging or report generation do not override these limitations.
 ## Methods and techniques
@@ -114,7 +114,7 @@ Install the Spark extra and confirm Java 17 or later is available, then run the 
     mmm-lab validate --engine spark
     mmm-lab run --engine spark --profile standard
 
-The Spark route reads the same checksum-verified CSV, writes typed Parquet, validates that Parquet directly with DuckDB, compares all prepared values with the established Polars path, and only then converts the 6,240-row panel to Pandas for the unchanged model workflow. The default output is data/processed/spark_panel; override it with --spark-output. Missing values are not imputed, and Meridian still owns adstock and Hill saturation. Polars remains the default engine. See the PySpark ETL runbook (Link: docs/PYSPARK_ETL.md).
+The Spark route reads the same checksum-verified CSV, writes typed Parquet, validates that Parquet directly with DuckDB, compares all prepared values with the established Polars path, and only then converts the 6,240-row panel to Pandas for the unchanged model workflow. The default output is data/processed/spark_panel; override it with --spark-output. Missing values are not imputed, and Meridian still owns adstock and Hill saturation. Polars remains the default engine. See the PySpark ETL runbook (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/PYSPARK_ETL.md).
 
 Standard sampling uses four chains, 1,000 adaptation iterations, 500 burn-in iterations and 1,000 retained draws per chain, plus 500 prior draws. The fixed seed and settings are recorded in the run manifest. Bayesian sampling is compute- and memory-intensive; runtime depends on the machine, backend and available parallelism.
 
@@ -124,9 +124,9 @@ The default optimizer preserves the historical total paid-media budget and const
 
 ### Bayesian model workflow
 
-The separate Meridian model fit workflow runs a smoke-profile posterior after relevant model-pipeline changes. The current retained standard training-only AKS primary fit is workflow run #47525444481 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860). Its configuration and limitations are documented below and in docs/MODEL_DIAGNOSTIC_REVIEW.md (Link: docs/MODEL_DIAGNOSTIC_REVIEW.md). The earlier run #47153434057 is historical comparison evidence and is not the current primary model. Workflow artifacts contain generated HTML, CSV, JSON and serialized model files.
+The separate Meridian model fit workflow runs a smoke-profile posterior after relevant model-pipeline changes. The current retained standard training-only AKS primary fit is workflow run #47525444481 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860). Its configuration and limitations are documented below and in docs/MODEL_DIAGNOSTIC_REVIEW.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_DIAGNOSTIC_REVIEW.md). The earlier run #47153434057 is historical comparison evidence and is not the current primary model. Workflow artifacts contain generated HTML, CSV, JSON and serialized model files.
 
-The Saved standard model health and ROI-budget review workflow can be dispatched against a completed standard AKS run to publish a reproducible health assessment, channel ROI/mROI summary, budget comparison, independent allocation audit and stakeholder HTML report. It consumes the saved artifact only; it does not repeat Bayesian sampling. A failed strict convergence gate remains BLOCKED while the descriptive ROI/budget outputs are retained and clearly labelled as non-approved. See docs/MODEL_HEALTH_ROI_BUDGET_WORKFLOW.md (Link: docs/MODEL_HEALTH_ROI_BUDGET_WORKFLOW.md) for operation and output details.
+The Saved standard model health and ROI-budget review workflow can be dispatched against a completed standard AKS run to publish a reproducible health assessment, channel ROI/mROI summary, budget comparison, independent allocation audit and stakeholder HTML report. It consumes the saved artifact only; it does not repeat Bayesian sampling. A failed strict convergence gate remains BLOCKED while the descriptive ROI/budget outputs are retained and clearly labelled as non-approved. See docs/MODEL_HEALTH_ROI_BUDGET_WORKFLOW.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_HEALTH_ROI_BUDGET_WORKFLOW.md) for operation and output details.
 
 ## Outputs
 
@@ -154,7 +154,7 @@ Reproduce the pinned standard-run assessment after data validation:
       --response-curves reports/identifiability/input/response_curve_spend_range.csv \\
       --output artifacts/identifiability
 
-The committed identifiability input manifest and response-curve spend-axis projection are retained from the earlier standard model run `47153434057`; they are training-period design diagnostics and are not the current AKS primary fit. See identifiability review methodology and JSON/CSV contract (Link: docs/IDENTIFIABILITY_REVIEW.md). The output contract includes `identifiability_assessment.json`, `channel_identifiability.csv`, `channel_correlation_matrix.csv`, `media_design_diagnostics.csv`, and `identifiability_report.md`.
+The committed identifiability input manifest and response-curve spend-axis projection are retained from the earlier standard model run `47153434057`; they are training-period design diagnostics and are not the current AKS primary fit. See identifiability review methodology and JSON/CSV contract (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/IDENTIFIABILITY_REVIEW.md). The output contract includes `identifiability_assessment.json`, `channel_identifiability.csv`, `channel_correlation_matrix.csv`, `media_design_diagnostics.csv`, and `identifiability_report.md`.
 
 ## Independent review of the current standard AKS fit
 
@@ -177,11 +177,11 @@ The primary artifact was produced before the diagnostic-export correction in PR 
 
 Among the 655 assessed stochastic parameters, 252 exceed R-hat 1.01 (182 exceed 1.05), maximum R-hat is 1.0715, bulk ESS minimum/median is 57.95/1,668.65, tail ESS minimum/median is 93.34/1,918.24, mean MCSE max/median is 0.04110/0.00742, MCSE/SD max/median is 0.12964/0.02412, the direct-ArviZ/summary mismatch count is 0, and 94/4,000 retained draws diverged (2.35%). The strict convergence gate is FAIL. Meridian's native health result is `Status.PASS`, but that is not an independent convergence pass, statistical approval or campaign-use authorization. Do not describe the model as converged.
 
-ROI, mROI, contribution, response-curve and optimized-allocation outputs remain conditional model summaries. In light of the failed strict gate, they are not decision-grade channel rankings or real campaign recommendations. See the updated diagnostic review (Link: docs/MODEL_DIAGNOSTIC_REVIEW.md) and Meridian runtime diagnostic contract (Link: docs/MERIDIAN_RUNTIME.md).
+ROI, mROI, contribution, response-curve and optimized-allocation outputs remain conditional model summaries. In light of the failed strict gate, they are not decision-grade channel rankings or real campaign recommendations. See the updated diagnostic review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_DIAGNOSTIC_REVIEW.md) and Meridian runtime diagnostic contract (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MERIDIAN_RUNTIME.md).
 
 ## Separate geographic generalisation and allocation review
 
-A separate 32/8 geography holdout used 32 training and 8 held-out geographies over the 156-week panel (seed 2026). The independent post-fit review is workflow #47529071237 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237/artifacts/15936536943), documented in docs/GEO_VALIDATION.md (Link: docs/GEO_VALIDATION.md).
+A separate 32/8 geography holdout used 32 training and 8 held-out geographies over the 156-week panel (seed 2026). The independent post-fit review is workflow #47529071237 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237/artifacts/15936536943), documented in docs/GEO_VALIDATION.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/GEO_VALIDATION.md).
 
 - Pooled held-out geo-week R²: 0.5508; wMAPE: 30.43% across 1,248 cells.
 - All eight individual held-out geographies have negative within-geography R² and positive mean overprediction bias.
@@ -193,21 +193,21 @@ The allocation audit remains `review_required`; no proposed mix is approved for 
 
 ## Independent analytical workstreams
 
-These are distinct diagnostics with different scopes; the presence of a module or report does not itself mean the evidence passed. The current evidence state, open defects and release disposition are summarized in the refreshed project acceptance report (Link: reports/FINAL_PROJECT_ACCEPTANCE.md).
+These are distinct diagnostics with different scopes; the presence of a module or report does not itself mean the evidence passed. The current evidence state, open defects and release disposition are summarized in the refreshed project acceptance report (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/reports/FINAL_PROJECT_ACCEPTANCE.md).
 
-The independent primary-model review identified weak mixing in the earlier default time-effect specification. A leakage-safe, opt-in training-only AKS alternative is documented in docs/TIME_EFFECTS_REMEDIATION.md (Link: docs/TIME_EFFECTS_REMEDIATION.md). Its full standard candidate is now available as run #47525444481 / artifact #15935818860. It selected knots using training data only and completed execution, but the prior-aware strict convergence gate still fails; the candidate therefore does not remediate the statistical approval blocker. This primary run is distinct from the seven-scenario sensitivity matrix and does not change its 0/7 eligibility result.
+The independent primary-model review identified weak mixing in the earlier default time-effect specification. A leakage-safe, opt-in training-only AKS alternative is documented in docs/TIME_EFFECTS_REMEDIATION.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/TIME_EFFECTS_REMEDIATION.md). Its full standard candidate is now available as run #47525444481 / artifact #15935818860. It selected knots using training data only and completed execution, but the prior-aware strict convergence gate still fails; the candidate therefore does not remediate the statistical approval blocker. This primary run is distinct from the seven-scenario sensitivity matrix and does not change its 0/7 eligibility result.
 
 The authoritative completed seven-scenario sensitivity and falsification evidence is workflow #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255). All seven standard-profile scenarios completed: 7 COMPLETE, 0 PARTIAL, 0 FAILED, 0 NOT_RUN. However, 0/7 scenarios meet the decision-evidence eligibility requirements because every scenario has convergence failures and non-zero divergences. The matrix execution is complete; its decision-evidence eligibility is not. Channel-ranking stability and decision-level robustness conclusions are withheld. Do not describe sensitivity execution as incomplete, and do not describe the completed matrix as approved.
 
-The same evidence bundle retains the causal falsification warning: the future-media lead omnibus Wald test is χ²=35.83 (15 df, p=0.00187); no individual channel survives Benjamini-Hochberg correction. The circular-shift placebo empirical p-value is 0.6088 across 500 repetitions. These are diagnostic signals, not proof of reverse causality and not proof of causal validity. See docs/SENSITIVITY_EVIDENCE_EXECUTION.md (Link: docs/SENSITIVITY_EVIDENCE_EXECUTION.md) and docs/FALSIFICATION_TESTS.md (Link: docs/FALSIFICATION_TESTS.md).
+The same evidence bundle retains the causal falsification warning: the future-media lead omnibus Wald test is χ²=35.83 (15 df, p=0.00187); no individual channel survives Benjamini-Hochberg correction. The circular-shift placebo empirical p-value is 0.6088 across 500 repetitions. These are diagnostic signals, not proof of reverse causality and not proof of causal validity. See docs/SENSITIVITY_EVIDENCE_EXECUTION.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/SENSITIVITY_EVIDENCE_EXECUTION.md) and docs/FALSIFICATION_TESTS.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/FALSIFICATION_TESTS.md).
 
-- Channel design / identifiability: methodology (Link: docs/IDENTIFIABILITY_REVIEW.md) and committed training-period inputs under `reports/identifiability/input/`.
-- Geographic generalisation: geographic holdout methodology (Link: docs/GEO_VALIDATION.md), a separate 32/8 geography split that does not replace the primary chronological holdout.
-- Specification robustness: one-factor-at-a-time sensitivity review (Link: docs/SENSITIVITY_ANALYSIS.md); read scenario completion and eligibility from each run manifest.
-- Causal falsification: future-media lead and circular-shift tests (Link: docs/FALSIFICATION_TESTS.md); warning signals are not proof of causality or reverse causality.
-- Experiment evidence: experiment intake and prior-calibration contract (Link: docs/EXPERIMENT_CALIBRATION.md); no genuine randomized experiment results are currently supplied.
-- Budget allocation review: allocation audit (Link: docs/ALLOCATION_REVIEW.md) and standard-run evidence review (Link: docs/ALLOCATION_EVIDENCE_REVIEW.md); findings are not an approved business recommendation.
-- Integrated governance and reporting: model governance (Link: docs/MODEL_GOVERNANCE.md), stakeholder report (Link: docs/STAKEHOLDER_REPORT.md) and reproducible runbook (Link: docs/REPRODUCIBLE_RUNBOOK.md).
+- Channel design / identifiability: methodology (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/IDENTIFIABILITY_REVIEW.md) and committed training-period inputs under `reports/identifiability/input/`.
+- Geographic generalisation: geographic holdout methodology (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/GEO_VALIDATION.md), a separate 32/8 geography split that does not replace the primary chronological holdout.
+- Specification robustness: one-factor-at-a-time sensitivity review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/SENSITIVITY_ANALYSIS.md); read scenario completion and eligibility from each run manifest.
+- Causal falsification: future-media lead and circular-shift tests (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/FALSIFICATION_TESTS.md); warning signals are not proof of causality or reverse causality.
+- Experiment evidence: experiment intake and prior-calibration contract (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/EXPERIMENT_CALIBRATION.md); no genuine randomized experiment results are currently supplied.
+- Budget allocation review: allocation audit (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/ALLOCATION_REVIEW.md) and standard-run evidence review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/ALLOCATION_EVIDENCE_REVIEW.md); findings are not an approved business recommendation.
+- Integrated governance and reporting: model governance (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_GOVERNANCE.md), stakeholder report (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/STAKEHOLDER_REPORT.md) and reproducible runbook (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/REPRODUCIBLE_RUNBOOK.md).
 
 ## Research basis
 
@@ -215,7 +215,7 @@ The same evidence bundle retains the causal falsification warning: the future-me
 - Sun, Wang, Jin, Chan and Koehler (2017), Geo-level Bayesian Hierarchical Media Mix Modeling (Link: https://research.google/pubs/geo-level-bayesian-hierarchical-media-mix-modeling/). Motivates retaining geographic variation and partial pooling instead of collapsing the dataset into a national time series.
 - Google Meridian model specification (Link: https://developers.google.com/meridian/docs/advanced-modeling/model-spec), data sufficiency (Link: https://developers.google.com/meridian/docs/pre-modeling/amount-data-needed), diagnostics (Link: https://developers.google.com/meridian/docs/user-guide/model-diagnostics), health checks (Link: https://developers.google.com/meridian/docs/post-modeling/health-checks) and causal methodology (Link: https://developers.google.com/meridian/docs/causal-inference/about-mmm-causal-inference-methodology) guide implementation and interpretation.
 
-PyMC-Marketing and Meta Robyn were reviewed as credible alternatives but are not installed as competing MMM engines. See the research register (Link: docs/RESEARCH_REGISTER.md).
+PyMC-Marketing and Meta Robyn were reviewed as credible alternatives but are not installed as competing MMM engines. See the research register (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/RESEARCH_REGISTER.md).
 
 ## Causal interpretation and limitations
 
@@ -223,7 +223,7 @@ Predictive accuracy, association, model-estimated incremental contribution and c
 
 Observational MMM relies on assumptions about conditional exchangeability, unmeasured confounding, media allocation endogeneity, timing, mediators, geographic interference, functional form and sufficient independent media variation. These assumptions cannot be proved from this simulated dataset. No randomized lift-test evidence is supplied, so experimental calibration is not claimed. Collinear or low-spend channels may be weakly identified; posterior intervals, prior/posterior movement and sensitivity must be reviewed before interpreting ROI or budget allocation.
 
-This is an educational implementation, not a production decision system or formal model-validation opinion. See causal assumptions (Link: docs/CAUSAL_ASSUMPTIONS.md).
+This is an educational implementation, not a production decision system or formal model-validation opinion. See causal assumptions (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/CAUSAL_ASSUMPTIONS.md).
 
 ## Clean-clone deterministic reproduction
 
@@ -247,7 +247,7 @@ GitHub Actions repeats this exercise from fresh checkouts on Python 3.11 and 3.1
 
 The `.[dev]` extra is sufficient for the deterministic pipeline and saved-evidence review. Install `.[mmm,dev]` only when deliberately running the optional Google Meridian model runtime. A technically successful reproduction does not imply statistical model acceptance or campaign-use approval; the governance status remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`.
 
-See the reproducible runbook (Link: docs/REPRODUCIBLE_RUNBOOK.md) for the retained workflow run IDs, artifact digests, evidence freshness handling and complete end-to-end procedure.
+See the reproducible runbook (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/REPRODUCIBLE_RUNBOOK.md) for the retained workflow run IDs, artifact digests, evidence freshness handling and complete end-to-end procedure.
 
 
 ## Tests and CI
@@ -260,30 +260,30 @@ GitHub Actions runs Ruff and the full core pytest suite on Python 3.11 and 3.12,
 ## Documentation
 
 ### Core technical documentation
-- Architecture (Link: docs/ARCHITECTURE.md)
-- Methodology (Link: docs/METHODOLOGY.md)
-- Causal assumptions and limitations (Link: docs/CAUSAL_ASSUMPTIONS.md)
-- Research register (Link: docs/RESEARCH_REGISTER.md)
-- Model card (Link: docs/MODEL_CARD.md)
-- Data dictionary (Link: docs/DATA_DICTIONARY.md)
-- Data provenance (Link: docs/DATA_PROVENANCE.md)
-- Architecture decisions (Link: docs/DECISIONS.md)
-- Meridian runtime and sampling (Link: docs/MERIDIAN_RUNTIME.md)
+- Architecture (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/ARCHITECTURE.md)
+- Methodology (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/METHODOLOGY.md)
+- Causal assumptions and limitations (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/CAUSAL_ASSUMPTIONS.md)
+- Research register (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/RESEARCH_REGISTER.md)
+- Model card (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_CARD.md)
+- Data dictionary (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/DATA_DICTIONARY.md)
+- Data provenance (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/DATA_PROVENANCE.md)
+- Architecture decisions (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/DECISIONS.md)
+- Meridian runtime and sampling (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MERIDIAN_RUNTIME.md)
 
 ### Independent validation and model-risk evidence
-- Independent Bayesian predictive and posterior review (Link: docs/MODEL_DIAGNOSTIC_REVIEW.md)
-- Model governance (Link: docs/MODEL_GOVERNANCE.md)
-- Statistical evidence review (Link: docs/STATISTICAL_EVIDENCE_REVIEW.md)
-- Channel identifiability (Link: docs/IDENTIFIABILITY_REVIEW.md)
-- Geographic holdout validation (Link: docs/GEO_VALIDATION.md)
-- Sensitivity and robustness (Link: docs/SENSITIVITY_ANALYSIS.md)
-- Causal falsification and negative controls (Link: docs/FALSIFICATION_TESTS.md)
-- Experiment evidence intake and calibration (Link: docs/EXPERIMENT_CALIBRATION.md)
-- Allocation review methodology (Link: docs/ALLOCATION_REVIEW.md)
-- Standard-run allocation evidence (Link: docs/ALLOCATION_EVIDENCE_REVIEW.md)
-- Stakeholder reporting (Link: docs/STAKEHOLDER_REPORT.md)
-- Reproducible post-fit review runbook (Link: docs/REPRODUCIBLE_RUNBOOK.md)
-- Sensitivity evidence execution notes (Link: docs/SENSITIVITY_EVIDENCE_EXECUTION.md)
+- Independent Bayesian predictive and posterior review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_DIAGNOSTIC_REVIEW.md)
+- Model governance (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_GOVERNANCE.md)
+- Statistical evidence review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/STATISTICAL_EVIDENCE_REVIEW.md)
+- Channel identifiability (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/IDENTIFIABILITY_REVIEW.md)
+- Geographic holdout validation (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/GEO_VALIDATION.md)
+- Sensitivity and robustness (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/SENSITIVITY_ANALYSIS.md)
+- Causal falsification and negative controls (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/FALSIFICATION_TESTS.md)
+- Experiment evidence intake and calibration (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/EXPERIMENT_CALIBRATION.md)
+- Allocation review methodology (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/ALLOCATION_REVIEW.md)
+- Standard-run allocation evidence (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/ALLOCATION_EVIDENCE_REVIEW.md)
+- Stakeholder reporting (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/STAKEHOLDER_REPORT.md)
+- Reproducible post-fit review runbook (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/REPRODUCIBLE_RUNBOOK.md)
+- Sensitivity evidence execution notes (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/SENSITIVITY_EVIDENCE_EXECUTION.md)
 
 ## Project scope
 
@@ -303,5 +303,5 @@ Governance writes a machine-readable assessment, a severity-based findings regis
 Use `mmm-review` to consume saved model and independent-review artifacts, produce a
 stage-level JSON decision bundle and generate a single stakeholder HTML report without
 fitting Meridian or rerunning MCMC. See the
-reproducible review runbook (Link: docs/REPRODUCIBLE_RUNBOOK.md) for installation,
+reproducible review runbook (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/REPRODUCIBLE_RUNBOOK.md) for installation,
 GitHub Actions artifact retrieval and the complete command.
