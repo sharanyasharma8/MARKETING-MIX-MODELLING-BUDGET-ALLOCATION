@@ -29,7 +29,7 @@ Pinned source commit: `4229a279581b11ee09ad6f616324f90778480a25`; source Git blo
 
 ## Model specification and sampling
 
-The current primary candidate is the training-only automatic knot-selection fit in workflow #47525444481 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860).
+The current primary candidate is the training-only automatic knot-selection fit in workflow #47525444481 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860).
 
 - Meridian 2.2.2, standard profile, seed 2026.
 - Four chains; 1,000 adaptation steps, 500 burn-in steps and 1,000 retained draws per chain; 500 prior draws.
@@ -49,7 +49,7 @@ A negative national holdout R² remains a material limitation. National and geo-
 
 ## Posterior diagnostics and review status
 
-Applying the corrected prior-aware classification from PR #56 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56) to the saved primary parameter rows:
+Applying the corrected prior-aware classification from PR #56 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56) to the saved primary parameter rows:
 
 - 662 scalar rows total; 6 fixed deterministic-prior scalars (`slope_m[Channel0..4]` and `slope_om[Organic_channel0]`) are not applicable to stochastic convergence diagnostics.
 - Of 656 stochastic parameters, 655 have defined R-hat; stochastic `tau_g[Geo10]` remains undefined/unassessed.

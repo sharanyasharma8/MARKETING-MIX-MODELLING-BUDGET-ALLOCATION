@@ -2,7 +2,7 @@
 
 Release type: GitHub source release for an educational portfolio project  
 Release status: Candidate prepared; independent review and publication remain pending  
-Repository: sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION)  
+Repository: sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION)  
 Implementation baseline verified before the documentation-only PR #69: `37185c71da6e791ada0999d2d97441a966257b9e`
 
 ## What is included
@@ -26,11 +26,11 @@ The workflow-name repair and sampling guard in PR #68 ensure the final release-o
 
 | Area | Evidence | Result |
 |---|---|---|
-| Main-commit CI | Run #47557985949 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) on `37185c71da6e791ada0999d2d97441a966257b9e` | Passed on Python 3.11 and 3.12 |
-| PR #68 exact-head CI and saved-posterior verification | Run #47557790733 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557790733) on `0a8f4c9ab8a77c9bf02b1db678c9b1f47a0cc294` | Passed; the retained AKS artifact was restored and diagnostics regenerated without MCMC |
-| Distribution packaging | PR #67 run #47556926065 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) | Wheel and source distribution built, installed and smoke-tested on Python 3.11 and 3.12 |
-| Clean-room and integrated evidence review | PR #67 run #47556926108 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108) | Both clean-room Python matrices, saved-posterior diagnostics, integrated review and provenance reconciliation passed |
-| Stakeholder evidence bundle | Artifact #15948840093 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093) | SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26` |
+| Main-commit CI | Run #47557985949 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) on `37185c71da6e791ada0999d2d97441a966257b9e` | Passed on Python 3.11 and 3.12 |
+| PR #68 exact-head CI and saved-posterior verification | Run #47557790733 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557790733) on `0a8f4c9ab8a77c9bf02b1db678c9b1f47a0cc294` | Passed; the retained AKS artifact was restored and diagnostics regenerated without MCMC |
+| Distribution packaging | PR #67 run #47556926065 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) | Wheel and source distribution built, installed and smoke-tested on Python 3.11 and 3.12 |
+| Clean-room and integrated evidence review | PR #67 run #47556926108 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108) | Both clean-room Python matrices, saved-posterior diagnostics, integrated review and provenance reconciliation passed |
+| Stakeholder evidence bundle | Artifact #15948840093 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093) | SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26` |
 
 The report artifact was built by the full PR #67 review workflow. The later PR #68 changed workflow display names and guarded the sensitivity workflow trigger; it did not change the reporting implementation or model evidence. The package source was not modified by PR #68.
 

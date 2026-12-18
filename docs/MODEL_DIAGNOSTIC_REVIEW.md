@@ -6,8 +6,8 @@ Current model-review disposition: `BLOCKED`. The current standard AKS fit fails 
 
 | Item | Current evidence |
 |---|---|
-| Primary workflow | #47525444481 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481) |
-| Artifact | #15935818860 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860) |
+| Primary workflow | #47525444481 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481) |
+| Artifact | #15935818860 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860) |
 | Artifact ZIP digest | `sha256:7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316` |
 | Model framework | Google Meridian 2.2.2 |
 | Sampling | Standard: 4 chains × 1,000 retained draws; 1,000 adaptation; 500 burn-in; 500 prior draws; seed 2026 |
@@ -35,7 +35,7 @@ The separate OLS benchmark reports geo-week holdout R² 0.6829, MAE 2,527,237, R
 
 ## Prior-aware posterior and sampler diagnostics
 
-The original standard artifact's diagnostic CSV predates the correction in PR #56 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected exporter inspects the configured prior rather than inferring deterministic quantities from constant sampled values. Applying this classification to the existing saved rows changes only the interpretation of deterministic-prior diagnostics; it does not alter the model fit or any posterior draw.
+The original standard artifact's diagnostic CSV predates the correction in PR #56 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). The corrected exporter inspects the configured prior rather than inferring deterministic quantities from constant sampled values. Applying this classification to the existing saved rows changes only the interpretation of deterministic-prior diagnostics; it does not alter the model fit or any posterior draw.
 
 | Classification | Count | Interpretation |
 |---|---:|---|
