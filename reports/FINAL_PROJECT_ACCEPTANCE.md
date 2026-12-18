@@ -10,7 +10,7 @@ Statistical readiness: `NOT_READY`
 
 The project demonstrates a reproducible geo-level marketing-mix modelling workflow from pinned data acquisition to governed interpretation. It includes data-quality validation, a transparent chronological OLS benchmark, a standard four-chain Bayesian Meridian model, training-only time-effect knot selection, posterior and predictive diagnostics, channel identifiability, contribution and ROI/mROI analysis, response curves, constrained budget optimization, sensitivity analysis, causal falsification, a separate geographic holdout, experiment-evidence intake and an integrated governance report.
 
-The software portfolio is complete as a release candidate. The verified implementation baseline is `37185c71da6e791ada0999d2d97441a966257b9e`; main-commit CI #47557985949 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) passed on Python 3.11 and 3.12. Exact-head PR #68 CI and saved-posterior verification #47557790733 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557790733) also passed; the immutable standard AKS artifact was restored and diagnostics were regenerated without refitting. Wheel/source-distribution build and installation checks passed on PR #67 in run #47556926065 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065). The full clean-room and integrated saved-evidence report review passed in run #47556926108 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108); the resulting stakeholder bundle #15948840093 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093) has SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. PR #68 repaired YAML-safe workflow labels and prevented workflow-only edits from triggering the sensitivity MCMC matrix. The `v1.0.0` tag and GitHub Release are not yet published; an independent final review remains outstanding.
+The software portfolio is complete as a release candidate. The verified implementation baseline is `37185c71da6e791ada0999d2d97441a966257b9e`; main-commit CI #47557985949 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) passed on Python 3.11 and 3.12. Exact-head PR #68 CI and saved-posterior verification #47557790733 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557790733) also passed; the immutable standard AKS artifact was restored and diagnostics were regenerated without refitting. Wheel/source-distribution build and installation checks passed on PR #67 in run #47556926065 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065). The full clean-room and integrated saved-evidence report review passed in run #47556926108 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108); the resulting stakeholder bundle #15948840093 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093) has SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. PR #68 repaired YAML-safe workflow labels and prevented workflow-only edits from triggering the sensitivity MCMC matrix. The `v1.0.0` tag and GitHub Release are not yet published; an independent final review remains outstanding.
 
 Software completion is not statistical approval. The current primary fit fails the strict convergence gate; the seven sensitivity executions are complete but zero are decision-evidence eligible; national temporal predictive performance is weak; the spatial holdout does not establish transportability; a future-media lead test raises a falsification warning; and no genuine experiment/lift-test evidence is available. The statistical and campaign-use status therefore remains `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. No channel ranking, optimized mix, model champion or live campaign recommendation is approved.
 ## 2. Evidence provenance
@@ -27,7 +27,7 @@ The current AKS manifest records the canonical panel fingerprint and matches the
 
 ## 3. Current primary standard AKS model
 
-Source: workflow #47525444481 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), artifact digest `sha256:7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`.
+Source: workflow #47525444481 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), artifact digest `sha256:7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`.
 
 ### Configuration and holdout protection
 
@@ -51,7 +51,7 @@ The separate exported OLS benchmark on the 520 geo-week holdout rows reports R²
 
 ### Prior-aware posterior diagnostic reconciliation
 
-The saved standard artifact was produced before the post-sampling diagnostic-classification correction in PR #56 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). Applying the corrected prior-aware classification to the saved parameter rows does not refit the model or change any sampled value:
+The saved standard artifact was produced before the post-sampling diagnostic-classification correction in PR #56 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56). Applying the corrected prior-aware classification to the saved parameter rows does not refit the model or change any sampled value:
 
 - 662 scalar parameter rows in total.
 - Six fixed-prior quantities (`slope_m[Channel0..4]` and `slope_om[Organic_channel0]`) are `not_applicable_deterministic_prior`, not stochastic convergence failures.
@@ -66,7 +66,7 @@ The strict convergence gate is FAIL: at least one stochastic R-hat is unassessed
 
 ## 4. Sensitivity analysis: execution complete, evidence eligibility failed
 
-Source: workflow #47414190377 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255).
+Source: workflow #47414190377 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), consolidated artifact #15894617255 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377/artifacts/15894617255).
 
 The seven-scenario standard-profile matrix is terminal and complete:
 
@@ -82,7 +82,7 @@ All seven scenarios completed their execution, but all fail the required converg
 
 ## 5. Geographic holdout and transportability
 
-Source: geographic review workflow #47529071237 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237/artifacts/15936536943), also documented in PR #62 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/62). This is an independent post-fit diagnostic of the retained seed-2026 split: 32 training geographies and 8 held-out geographies over 156 weeks. No Meridian refit was performed.
+Source: geographic review workflow #47529071237 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237), artifact #15936536943 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47529071237/artifacts/15936536943), also documented in PR #62 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/62). This is an independent post-fit diagnostic of the retained seed-2026 split: 32 training geographies and 8 held-out geographies over 156 weeks. No Meridian refit was performed.
 
 | Evaluation unit | R² | wMAPE | Interpretation |
 |---|---:|---:|---|
@@ -95,7 +95,7 @@ The held-out geographies show approximately 20.09% positive mean prediction bias
 
 ## 6. Causal falsification and negative controls
 
-Source: falsification output within workflow #47414190377 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; see docs/FALSIFICATION_TESTS.md (Link: ../docs/FALSIFICATION_TESTS.md) and causal falsification review (Link: CAUSAL_FALSIFICATION_REVIEW.md).
+Source: falsification output within workflow #47414190377 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; see docs/FALSIFICATION_TESTS.md (Link: ../docs/FALSIFICATION_TESTS.md) and causal falsification review (Link: CAUSAL_FALSIFICATION_REVIEW.md).
 
 - Future-media lead joint Wald test: χ² = 35.83, 15 df, p ≈ 0.00187.
 - No individual channel survives Benjamini-Hochberg correction.
@@ -115,17 +115,17 @@ The future-media lead result is a diagnostic warning compatible with reverse tar
 
 | Check | Evidence | Result |
 |---|---|---|
-| Current-main CI | run #47557985949 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) | Success on the verified implementation baseline `37185c71da6e791ada0999d2d97441a966257b9e`; Python 3.11 and 3.12 |
-| PR #67 release packaging | run #47556926065 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) | Wheel/source distributions built, installed and smoke-tested on Python 3.11 and 3.12; PR #68 did not change package source |
-| PR #67 clean-room and integrated saved-evidence review | run #47556926108 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108), artifact #15948840093 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093) | All review stages passed; archive SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26` |
+| Current-main CI | run #47557985949 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47557985949) | Success on the verified implementation baseline `37185c71da6e791ada0999d2d97441a966257b9e`; Python 3.11 and 3.12 |
+| PR #67 release packaging | run #47556926065 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) | Wheel/source distributions built, installed and smoke-tested on Python 3.11 and 3.12; PR #68 did not change package source |
+| PR #67 clean-room and integrated saved-evidence review | run #47556926108 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108), artifact #15948840093 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093) | All review stages passed; archive SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26` |
 | Model-health and ROI/budget reporting integration | PR #66 head `bca3e621f900ad2af1b66536a79707d461b5285d`; CI #47555365057, packaging #47555365048, clean-clone #47555365110 | All passed before merge; the merged-main checks above passed after integration |
-| Saved-posterior restoration | run #47542460150 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150), artifact #15942610117 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150/artifacts/15942610117) | Pass; retained posterior restored without MCMC or posterior resampling; strict convergence gate remains FAIL |
+| Saved-posterior restoration | run #47542460150 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150), artifact #15942610117 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47542460150/artifacts/15942610117) | Pass; retained posterior restored without MCMC or posterior resampling; strict convergence gate remains FAIL |
 
 The current clean-clone bundle downloads and verifies the retained primary model, sensitivity/falsification and geographic evidence, recomputes diagnostics from the saved AKS posterior without a refit, rebuilds the integrated JSON/HTML report, reconciles provenance and validates output consistency. This is an engineering and evidence-processing result. It does not rerun Meridian MCMC or prove convergence.
 
 ## 9. Stakeholder HTML currency
 
-The latest full integrated saved-evidence bundle was generated by PR #67 review run #47556926108 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108), artifact #15948840093 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), archive SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. The PR #67 report implementation is merged; PR #68 subsequently changed only workflow labels and the sensitivity workflow trigger guard, not the report logic or model evidence.
+The latest full integrated saved-evidence bundle was generated by PR #67 review run #47556926108 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108), artifact #15948840093 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926108/artifacts/15948840093), archive SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26`. The PR #67 report implementation is merged; PR #68 subsequently changed only workflow labels and the sensitivity workflow trigger guard, not the report logic or model evidence.
 
 The final stakeholder HTML presents the primary temporal model and exact provenance; the full strict convergence status and prior-aware parameter counts; completed sensitivity execution separately from decision eligibility; falsification interpretation; the distinct 32/8 spatial and 13-week temporal holdouts; all eight individual held-out geography scores; pooled and national spatial metrics; experiment readiness; and governance disposition. The latest report also retains the model-health checklist, per-channel baseline and optimized ROI/mROI, posterior ROI/mROI intervals and both raw Meridian budget exports.
 
@@ -150,7 +150,7 @@ The integrated disposition remains BLOCKED, governance readiness remains NOT_REA
 | Saved-posterior restoration | PASS | Run #47542460150 / artifact #15942610117; no MCMC or resampling; strict gate remains FAIL |
 | Model-health, ROI and budget reporting | PASS | Strict checklist, posterior intervals, per-channel baseline/optimized summaries and raw budget exports included |
 | Current-main CI | PASS | Run #47557985949; Python 3.11 and 3.12 |
-| PR #67 release packaging | run #47556926065 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) | Wheel/source distributions built, installed and smoke-tested on Python 3.11 and 3.12; PR #68 did not change package source |
+| PR #67 release packaging | run #47556926065 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47556926065) | Wheel/source distributions built, installed and smoke-tested on Python 3.11 and 3.12; PR #68 did not change package source |
 | Integrated clean-clone/report bundle | PASS | PR #67 run #47556926108 / artifact #15948840093; SHA-256 `b664e95c5b825c18f17e4c2e43e568f7bb74b59e2b0554d4b2af86b291f92f26` |
 | Portfolio/software status | `COMPLETE` | Release candidate; independent final review, version tag and GitHub Release remain outstanding |
 | Statistical/campaign-use status | `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` | Strict convergence failure, predictive and geographic limitations, no sensitivity eligibility and no experiment evidence |
