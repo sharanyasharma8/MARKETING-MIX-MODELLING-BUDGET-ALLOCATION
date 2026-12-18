@@ -188,7 +188,7 @@ Remaining project dependency: remediate and independently validate model converg
 
 ## Causal falsification independent review: 5 December 2026
 
-The independent analysis is documented in CAUSAL_FALSIFICATION_REVIEW.md (Link: CAUSAL_FALSIFICATION_REVIEW.md), with machine-readable evidence and supporting CSVs. It audited sensitivity/falsification workflow #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255, and integrated review #47434253362 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362), artifact #15895710535.
+The independent analysis is documented in CAUSAL_FALSIFICATION_REVIEW.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/reports/CAUSAL_FALSIFICATION_REVIEW.md), with machine-readable evidence and supporting CSVs. It audited sensitivity/falsification workflow #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255, and integrated review #47434253362 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47434253362), artifact #15895710535.
 
 Original lead p=0.00186959 and circular-shift p=0.6087824 are unchanged. The omnibus remains below 0.05 under a conventional finite-cluster F-reference sensitivity (p=0.01476); no channel survives BH. The new evidence narrows plausible explanations but does not distinguish them. No implementation code was changed and no parallel diagnostic framework was added.
 

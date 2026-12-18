@@ -95,7 +95,7 @@ The held-out geographies show approximately 20.09% positive mean prediction bias
 
 ## 6. Causal falsification and negative controls
 
-Source: falsification output within workflow #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; see docs/FALSIFICATION_TESTS.md (Link: ../docs/FALSIFICATION_TESTS.md) and causal falsification review (Link: CAUSAL_FALSIFICATION_REVIEW.md).
+Source: falsification output within workflow #47414190377 (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47414190377), artifact #15894617255; see docs/FALSIFICATION_TESTS.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/FALSIFICATION_TESTS.md) and causal falsification review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/reports/CAUSAL_FALSIFICATION_REVIEW.md).
 
 - Future-media lead joint Wald test: χ² = 35.83, 15 df, p ≈ 0.00187.
 - No individual channel survives Benjamini-Hochberg correction.

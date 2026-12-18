@@ -236,7 +236,7 @@ The same workflow's falsification bundle records:
 - No individual channel survives the Benjamini–Hochberg adjustment across five channel-level joint tests.
 - Circular-shift placebo empirical upper-tail probability: `p = 0.6087824351` from 500 repetitions, seed 2026.
 
-The lead warning is compatible with reverse targeting, demand anticipation or omitted temporal confounding; it is not proof of reverse causality. The non-significant placebo is not evidence proving causal validity or absence of confounding. The final 13-week holdout is excluded from both diagnostics. See docs/FALSIFICATION_TESTS.md (Link: FALSIFICATION_TESTS.md) and reports/CAUSAL_FALSIFICATION_REVIEW.md (Link: ../reports/CAUSAL_FALSIFICATION_REVIEW.md).
+The lead warning is compatible with reverse targeting, demand anticipation or omitted temporal confounding; it is not proof of reverse causality. The non-significant placebo is not evidence proving causal validity or absence of confounding. The final 13-week holdout is excluded from both diagnostics. See docs/FALSIFICATION_TESTS.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/FALSIFICATION_TESTS.md) and reports/CAUSAL_FALSIFICATION_REVIEW.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/reports/CAUSAL_FALSIFICATION_REVIEW.md).
 
 ### Provenance
 

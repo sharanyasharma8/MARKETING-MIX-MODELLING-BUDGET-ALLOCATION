@@ -243,7 +243,7 @@ convergence success.
 
 
 
-> Current-primary boundary: the current primary standard training-only AKS candidate is run #47525444481 / artifact #15935818860, documented in MODEL_DIAGNOSTIC_REVIEW.md (Link: MODEL_DIAGNOSTIC_REVIEW.md). The following #471534 model diagnostics and predictive values are retained only to explain the historical sensitivity-lineage comparator. They are not current AKS metrics and must not be used as the current model result.
+> Current-primary boundary: the current primary standard training-only AKS candidate is run #47525444481 / artifact #15935818860, documented in MODEL_DIAGNOSTIC_REVIEW.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/MODEL_DIAGNOSTIC_REVIEW.md). The following #471534 model diagnostics and predictive values are retained only to explain the historical sensitivity-lineage comparator. They are not current AKS metrics and must not be used as the current model result.
 
 ### Historical comparator correction
 
@@ -269,4 +269,4 @@ approval for decisions.
 
 ## Current matrix terminal summary - 5 December 2026
 
-The final run #47414190377 / artifact #15894617255 is the current completed seven-scenario matrix. All seven scenario manifests share the same pinned panel fingerprint, code commit, seed and standard sampling profile. All seven have terminal `COMPLETE` execution status; none is decision-evidence eligible because R-hat/convergence and divergence requirements fail. No channel-ranking stability result is emitted. See SENSITIVITY_EVIDENCE_EXECUTION.md (Link: SENSITIVITY_EVIDENCE_EXECUTION.md) for the full per-scenario diagnostic register and falsification results.
+The final run #47414190377 / artifact #15894617255 is the current completed seven-scenario matrix. All seven scenario manifests share the same pinned panel fingerprint, code commit, seed and standard sampling profile. All seven have terminal `COMPLETE` execution status; none is decision-evidence eligible because R-hat/convergence and divergence requirements fail. No channel-ranking stability result is emitted. See SENSITIVITY_EVIDENCE_EXECUTION.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/SENSITIVITY_EVIDENCE_EXECUTION.md) for the full per-scenario diagnostic register and falsification results.

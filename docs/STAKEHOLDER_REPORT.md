@@ -216,7 +216,7 @@ The independent review keeps the original warning visible: future-media lead omn
 
 Supplemental summaries show strong month-patterns in spend, moderate co-movement among channels and weak/mixed raw within-geo lead correlations. These facts leave several explanations plausible, not verified. The panel is simulated and the model is not cleared for campaign decisions.
 
-See the independent causal falsification review (Link: ../reports/CAUSAL_FALSIFICATION_REVIEW.md). Status remains `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; no channel ranking or budget recommendation is approved.
+See the independent causal falsification review (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/reports/CAUSAL_FALSIFICATION_REVIEW.md). Status remains `NO_EXPERIMENTS_AVAILABLE` and `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`; no channel ranking or budget recommendation is approved.
 
 
 ## Current evidence snapshot and report currency: 6 December 2026
