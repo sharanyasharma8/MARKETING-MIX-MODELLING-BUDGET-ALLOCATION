@@ -46,7 +46,7 @@ A single Meridian geo-level Bayesian hierarchical model is used.
 - Holdout: final 13 weekly periods, common across geographies.
 - Sampling: standard profile, four chains; 1,000 adaptation, 500 burn-in and 1,000 retained draws per chain; 500 prior draws; fixed seed 2026.
 
-Meridian's geometric adstock uses normalized lag weights. The Hill function maps adstocked media to a saturating response, encoding diminishing returns. See the Meridian ModelSpec reference (Link: Link: https://developers.google.com/meridian/reference/api/meridian/model/spec/ModelSpec) and model specification mathematics (Link: Link: https://developers.google.com/meridian/docs/advanced-modeling/model-spec).
+Meridian's geometric adstock uses normalized lag weights. The Hill function maps adstocked media to a saturating response, encoding diminishing returns. See the Meridian ModelSpec reference (Link:https://developers.google.com/meridian/reference/api/meridian/model/spec/ModelSpec) and model specification mathematics (Link:https://developers.google.com/meridian/docs/advanced-modeling/model-spec).
 
 ### Sampling profiles
 

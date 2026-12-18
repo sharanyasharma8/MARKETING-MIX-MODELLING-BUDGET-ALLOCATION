@@ -70,7 +70,7 @@ The numeric posterior summaries are produced from the actual inference data. R-h
 
 The runtime exports direct calls to ArviZ rank-normalized R-hat, bulk/tail ESS and mean MCSE, one posterior variable at a time. Results are cross-checked against ArviZ summary output. The parameter CSV retains one row for every scalar parameter.
 
-Meridian 2.2.2's default slope_m and slope_om priors are Deterministic(1.0); ArviZ therefore returns undefined R-hat for these fixed quantities, and Meridian's own R-hat visualizer drops deterministic-prior parameters for this reason. The runtime detects deterministic prior families from the actual ModelSpec prior, keeps their rows in the CSV, and labels R-hat, ESS and MCSE as not_applicable_deterministic_prior. They are excluded from stochastic diagnostic denominators. See the pinned Meridian 2.2.2 prior definitions (Link: Link: https://github.com/google/meridian/blob/v2.2.2/meridian/model/prior_distribution.py) and R-hat visualizer handling (Link: Link: https://github.com/google/meridian/blob/v2.2.2/meridian/analysis/visualizer.py).
+Meridian 2.2.2's default slope_m and slope_om priors are Deterministic(1.0); ArviZ therefore returns undefined R-hat for these fixed quantities, and Meridian's own R-hat visualizer drops deterministic-prior parameters for this reason. The runtime detects deterministic prior families from the actual ModelSpec prior, keeps their rows in the CSV, and labels R-hat, ESS and MCSE as not_applicable_deterministic_prior. They are excluded from stochastic diagnostic denominators. See the pinned Meridian 2.2.2 prior definitions (Link:https://github.com/google/meridian/blob/v2.2.2/meridian/model/prior_distribution.py) and R-hat visualizer handling (Link:https://github.com/google/meridian/blob/v2.2.2/meridian/analysis/visualizer.py).
 
 The runtime does not infer a deterministic prior from a zero empirical standard deviation. Any undefined R-hat for a stochastic or unknown parameter remains undefined and fails the convergence gate. For example, the smoke artifact's constant tau_g[Geo10] remains unassessed because its prior is stochastic; it is not reclassified as deterministic merely because all recorded draws are zero.
 
@@ -80,7 +80,7 @@ The primary `run_manifest.json` also includes the versioned `panel_provenance.ca
 
 ## Recorded standard training-only AKS candidate: 5 December 2026
 
-The retained full standard candidate is workflow #47525444481 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It ran Meridian 2.2.2 with the standard profile (4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws/chain, 500 prior draws, seed 2026). Training-only automatic A-spline selection chose 62 knots with cutoff 2023-10-16. The final 13-week holdout KPI was excluded from likelihood and knot selection.
+The retained full standard candidate is workflow #47525444481 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481), artifact #15935818860 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47525444481/artifacts/15935818860), SHA-256 `7ae0c2a8ded05d488bc3661bab68a485dea2e84b7e790d2a40d19abc52791316`. It ran Meridian 2.2.2 with the standard profile (4 chains, 1,000 adaptation, 500 burn-in, 1,000 retained draws/chain, 500 prior draws, seed 2026). Training-only automatic A-spline selection chose 62 knots with cutoff 2023-10-16. The final 13-week holdout KPI was excluded from likelihood and knot selection.
 
 | Evaluation | R² | wMAPE |
 |---|---:|---:|
@@ -89,7 +89,7 @@ The retained full standard candidate is workflow #47525444481 (Link: Link: https
 
 The national holdout R² is negative. A positive geo-week score and a modest national wMAPE do not eliminate that predictive limitation.
 
-The diagnostic exporter correction was merged in PR #56 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56), merge commit `3a5a9fe7ba84c8e75fa9f82794505e6f76cf8cba`. The existing standard artifact was sampled before this correction; the corrected classifier was applied to its saved model specification and parameter rows. The classifier is based on actual configured prior families, not empirical posterior standard deviations.
+The diagnostic exporter correction was merged in PR #56 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/pull/56), merge commit `3a5a9fe7ba84c8e75fa9f82794505e6f76cf8cba`. The existing standard artifact was sampled before this correction; the corrected classifier was applied to its saved model specification and parameter rows. The classifier is based on actual configured prior families, not empirical posterior standard deviations.
 
 | Prior-aware diagnostic result | Count / value |
 |---|---:|
@@ -126,7 +126,7 @@ No experimental lift-test calibration is supplied. The source data are simulated
 
 ## Recorded initial smoke execution
 
-The existing baseline smoke workflow completed on 3 December 2026 at commit `e532502c2520ac8feb86cfd51e570c51888e059d`: workflow run #47148381279 (Link: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279). It used the smoke settings in the table above and produced the model, health report, predictive-accuracy outputs, response/adstock/Hill exports, ROI/mROI summaries and constrained optimization tables. The uploaded artifact is `meridian-model-47148381279` (artifact ID `15748727525`).
+The existing baseline smoke workflow completed on 3 December 2026 at commit `e532502c2520ac8feb86cfd51e570c51888e059d`: workflow run #47148381279 (Link:https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/runs/47148381279). It used the smoke settings in the table above and produced the model, health report, predictive-accuracy outputs, response/adstock/Hill exports, ROI/mROI summaries and constrained optimization tables. The uploaded artifact is `meridian-model-47148381279` (artifact ID `15748727525`).
 
 This run is an execution proof, not a successful model review:
 
