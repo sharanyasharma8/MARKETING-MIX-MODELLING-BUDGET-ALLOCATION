@@ -24,6 +24,15 @@ Statistical/campaign-use status: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The
 | Experiment governance | Structured intake and relevance checks for genuine incrementality-study evidence |
 | Budget allocation | Fixed-budget optimizer, spend constraints, historical-support and allocation review |
 | Reproducibility and communication | CLI, provenance manifests, evidence artifacts, governance checks, CI and stakeholder reporting |
+| Workflow orchestration | Apache Airflow DAG with task dependencies, retries, source checks, Spark quality gates and run manifests; Astronomer Runtime / Astro CLI project setup |
+
+## Workflow orchestration (Apache Airflow and Astronomer)
+
+The repository includes an Airflow DAG that coordinates the existing PySpark ETL rather than duplicating it. The DAG verifies the pinned source, runs Spark transformations and Parquet validation, checks the Polars output for parity, runs the chronological OLS benchmark, and writes a run manifest. Task dependencies, retries, and per-run artifact paths make the workflow repeatable and inspectable.
+
+The project is configured for local development with Astronomer Runtime and the Astro CLI. The DAG is manual by default because the source dataset is pinned to an immutable revision. Full setup, execution steps, output locations, and deployment boundaries are documented in [docs/AIRFLOW_ORCHESTRATION.md](docs/AIRFLOW_ORCHESTRATION.md).
+
+This orchestration runs the existing single-machine local Spark path on the project's compact simulated panel. It does not claim a distributed Spark cluster or production campaign-processing deployment. A multi-worker Astronomer deployment needs shared durable storage or an object-storage adaptation before tasks can safely exchange files across workers. Bayesian Meridian sampling remains a separately invoked workflow.
 
 ## What this project demonstrates
 
