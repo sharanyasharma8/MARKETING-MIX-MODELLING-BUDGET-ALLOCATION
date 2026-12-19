@@ -1,62 +1,68 @@
 # Airflow and Astronomer orchestration
 
-## Scope
+## Overview
 
-The Airflow workflow coordinates the existing, independently tested PySpark ETL path. It does not replace the existing CLI, Polars path, Spark transformations, DuckDB validation, or model implementation.
+The Airflow DAG coordinates the repository's existing PySpark ETL and chronological OLS benchmark. It reuses the project modules instead of introducing a second data-preparation implementation.
 
-The DAG is defined in dags/mmm_spark_pipeline.py and runs four dependent tasks:
+The DAG, `mmm_spark_pipeline`, contains four tasks:
 
-1. Verify the immutable source download against the Git blob SHA-1 already pinned by the project.
-2. Run the existing PySpark ETL. Spark writes staged Parquet, DuckDB validates the data contract, and the Spark output is compared with the Polars preparation path before promotion.
-3. Read the validated Parquet with DuckDB, re-check the modelling contract, and run the existing chronological OLS benchmark.
-4. Write a run manifest that links the source identity, Spark report, quality checks, and baseline metrics.
+| Task | Responsibility |
+|---|---|
+| `verify_source` | Download the pinned source CSV and verify its Git blob SHA-1. |
+| `run_spark_etl` | Run the existing PySpark transformations, write staged Parquet, validate it with DuckDB, compare it with the Polars output, and promote it only after the checks pass. |
+| `run_chronological_baseline` | Read the validated Parquet with DuckDB, re-check the modelling contract, and run the existing 13-week chronological OLS benchmark. |
+| `write_run_manifest` | Write a run-level record of source identity, ETL checks, quality results and benchmark metrics. |
 
-Only small dictionaries and artifact paths pass between Airflow tasks through XCom. DataFrames and the Parquet dataset are not serialized into XCom.
+Only small metadata dictionaries and file paths pass between tasks through XCom. DataFrames and Parquet data are kept on the filesystem.
 
-The Bayesian Meridian fit, sensitivity matrix, and budget optimisation are intentionally not part of this routine DAG. Those are explicit, resource-intensive analytical workflows and retain their existing run controls and evidence requirements.
+Bayesian Meridian sampling, sensitivity analysis and budget optimisation remain separate, explicitly invoked workflows. The routine DAG does not refit the Bayesian model.
 
 ## Runtime
 
 The Astro project uses:
 
-- Astronomer Runtime 3.2 patch 1, pinned as `astrocrpublic.azurecr.io/runtime:3.2-1-python-3.12`.
-- Apache Airflow 3.2 with Python 3.12. The Python variant is explicit because the Runtime 3.2 default is Python 3.13, while this project's package requires Python below 3.13.
-- PySpark from the existing optional spark extra.
-- Java 21 for the local Spark runtime.
-- The Astro CLI for local development and execution.
+- Astronomer Runtime `3.2-1` with the Python 3.12 image variant.
+- Airflow 3.x. The DAG validation workflow tests against Apache Airflow 3.2.2.
+- PySpark 4.3.0.
+- Java 21 in the Astro container.
+- The Astro CLI for local development.
 
-The Dockerfile pins the Runtime patch and Python version. The Astro Runtime build consumes `packages.txt` and `requirements.txt`: the former installs Java 21, and the latter installs the project's runtime dependencies using the same version bounds declared in `pyproject.toml`. The Dockerfile copies the `mmm_decision_lab` source package into the DAG directory after the Runtime dependency-install step and adds that directory to `PYTHONPATH`. This avoids an editable install before the project source is present in the image and makes the package import path explicit for DAG parsing and task execution. The orchestration CI builds the actual Astro image and imports the package, DuckDB, Polars and PySpark as a smoke test. See the [Astro Runtime image reference](https://www.astronomer.io/docs/runtime/runtime-image-architecture) for image-tag conventions and supported Python variants.
+The explicit Python 3.12 image matches the package's `requires-python = ">=3.11,<3.13"` constraint. The Astro build installs OS packages from `packages.txt` and Python dependencies from `requirements.txt`. Those Python requirements mirror the core dependencies and Spark extra in `pyproject.toml`; keep the two declarations aligned when changing runtime dependencies.
+
+The Dockerfile copies `src/mmm_decision_lab` into the DAG directory and adds that directory to `PYTHONPATH`. This happens after the Runtime image's dependency-install hook, avoiding an editable install before the project source is present. CI builds the image and checks that the project package, DuckDB, Polars and PySpark can be imported from inside it.
 
 ## Run locally
 
-Install Docker and the Astro CLI using the official Astronomer instructions. From the repository root:
+Install Docker and the [Astro CLI](https://www.astronomer.io/docs/astro/cli/install-cli), then run these commands from the repository root:
 
-    astro dev start
+```bash
+astro dev start
+```
 
-Open the local Airflow UI, find mmm_spark_pipeline, and trigger it manually. The DAG is intentionally manual by default because the source panel is pinned to an immutable revision; repeatedly processing the same snapshot on a timer would not make the data fresher.
+Open the local Airflow UI at `http://localhost:8080`, find `mmm_spark_pipeline`, and trigger it manually. The DAG has no recurring schedule by default: the source dataset is pinned to an immutable revision, so repeatedly processing it on a timer does not provide fresher data.
 
-To enable a recurring schedule, set the MMM_AIRFLOW_SCHEDULE environment variable before starting Astro. For example, in a POSIX shell:
+Useful local commands:
 
-    export MMM_AIRFLOW_SCHEDULE="@weekly"
-    astro dev start
+```bash
+astro dev logs
+astro dev stop
+```
 
-The setting is read when Airflow parses the DAG. Restart the local Astro environment after changing it. A recurring schedule reruns the same pinned snapshot unless the source revision is deliberately updated in the project.
-
-Stop the local environment with:
-
-    astro dev stop
+A recurring schedule can be configured with the `MMM_AIRFLOW_SCHEDULE` environment variable. The setting is read when Airflow parses the DAG, so restart the local Astro environment after changing it. A recurring schedule still processes the same pinned source snapshot until the project's source revision is deliberately updated.
 
 ## Outputs
 
-For each DAG run, the project writes:
+Each run uses its sanitized Airflow run ID to create its own output directory:
 
-- Spark Parquet output under data/processed/airflow_spark/<run-id>/.
-- Spark validation evidence, OLS metrics, predictions, coefficients, and the consolidated run manifest under artifacts/airflow/<run-id>/.
+- Parquet data: `data/processed/airflow_spark/<run-id>/`
+- ETL report, baseline metrics, predictions, coefficients and manifest: `artifacts/airflow/<run-id>/`
 
-The run ID is sanitized before it is used in a local filesystem path. Manifest writes use a temporary file followed by an atomic rename. The source acquisition verifies the immutable blob before reuse, and the Spark ETL promotes its staging output only after its independent checks pass. Airflow retries a failed task twice with exponential backoff.
+The manifest is written through a temporary file and atomic rename. Airflow retries a failed task twice with exponential backoff. The Spark ETL keeps its own staging and validation checks; failed validation prevents promotion of the staged dataset.
 
-## Storage and execution boundary
+## Execution and storage boundaries
 
-The included Astro project is a reproducible local-development setup using Astro's LocalExecutor. Its task stages pass small metadata values through XCom and share the checked-out project workspace for the source CSV and Parquet artifacts.
+The included Astro project is intended for local development with Astro's LocalExecutor. The tasks share the local project workspace for the source CSV, Parquet files and run artifacts.
 
-A multi-worker Astronomer deployment must provide a durable shared filesystem for these paths or adapt the source and output locations to object storage. This repository does not provision cloud storage, Spark clusters, credentials, or remote compute. The existing Spark implementation uses a single-machine local master and the source contains 6,240 simulated geo-week rows; this demonstrates a real Spark ETL and orchestration workflow, not large-scale distributed execution or production campaign processing.
+A multi-worker Astronomer deployment needs durable shared storage for those paths or an object-storage implementation. This repository does not provision cloud storage, credentials, remote workers or a Spark cluster. Spark runs with a single-machine `local[*]` master over the 6,240-row simulated panel. This demonstrates a working Spark ETL and Airflow orchestration path, not distributed cluster processing or production campaign operations.
+
+The CI workflow validates the Docker image, imports, DAG parsing, task dependencies and retry configuration. It does not start a local Astro deployment or deploy to an Astronomer account; those deployment steps have not been represented as completed.
