@@ -119,7 +119,7 @@ jobs:
       GEO_DIAGNOSTICS_RUN_ID: ${{ inputs.geo_diagnostics_run_id || '47320126129' }}
       GEO_TRANSPORTABILITY_RUN_ID: ${{ inputs.geo_transportability_run_id || '47529071237' }}
       IDENTIFIABILITY_RUN_ID: ${{ inputs.identifiability_run_id || '' }}
-      CI_COMMIT_SHA: ${{ inputs.ci_commit_sha || github.sha }}
+      CI_COMMIT_SHA: ${{ inputs.ci_commit_sha || github.event.workflow_run.head_sha || '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -283,12 +283,14 @@ jobs:
 
           repository = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
-          commit_sha = os.environ["CI_COMMIT_SHA"]
+          commit_sha = os.environ.get("CI_COMMIT_SHA", "").strip()
           supplied_run_id = os.environ.get("IDENTIFIABILITY_RUN_ID", "").strip()
           artifact_name = "mmm-decision-lab-evidence-py3.12"
 
-          if not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
+          if commit_sha and not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
               raise SystemExit(f"Invalid CI commit SHA: {commit_sha!r}")
+          if not commit_sha and not supplied_run_id:
+              raise SystemExit("Supply a CI run ID or a commit SHA to resolve the identifiability artifact.")
 
           def get_json(path):
               request = urllib.request.Request(
@@ -315,8 +317,12 @@ jobs:
               candidate = get_json(f"actions/runs/{supplied_run_id}")
               if candidate.get("path") != ".github/workflows/ci.yml":
                   raise SystemExit("The supplied run is not the project's CI workflow.")
-              if candidate.get("head_sha") != commit_sha:
+              if commit_sha and candidate.get("head_sha") != commit_sha:
                   raise SystemExit("The supplied CI run does not match the requested commit SHA.")
+              if not commit_sha:
+                  commit_sha = candidate.get("head_sha", "")
+              if not re.fullmatch(r"[0-9a-f]{40}", commit_sha):
+                  raise SystemExit("The supplied CI run has no valid head commit SHA.")
               if candidate.get("status") != "completed" or candidate.get("conclusion") != "success":
                   raise SystemExit("The supplied CI run has not completed successfully.")
               if not has_artifact(supplied_run_id):
