@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("airflow")
-from airflow.models import DagBag  # noqa: E402
+from airflow.models.dagbag import DagBag  # noqa: E402
 
 
 def _load_dag():
