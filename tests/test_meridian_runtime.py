@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from mmm_decision_lab import cli
 from mmm_decision_lab.cli import build_parser
 from mmm_decision_lab.meridian_model import (
     _is_meridian_sampling_error,
@@ -424,6 +425,31 @@ class _FakeTrainingInputBuilder:
 
 class _FakeTrainingBuilderModule:
     DataFrameInputDataBuilder = _FakeTrainingInputBuilder
+
+
+def test_validate_cli_does_not_access_run_only_aks_options(
+    panel, tmp_path, monkeypatch, capsys
+) -> None:
+    data_path = tmp_path / "panel.csv"
+    data_path.write_text("validated by the fixture", encoding="utf-8")
+
+    class FakeQuality:
+        @staticmethod
+        def to_dict():
+            return {"status": "pass"}
+
+    monkeypatch.setattr(cli, "_load_model_frame", lambda args: (panel, None))
+    monkeypatch.setattr(cli, "validate_panel", lambda frame: FakeQuality())
+    monkeypatch.setattr(cli, "profile_panel", lambda frame, output: {"rows": len(frame)})
+
+    output = tmp_path / "validation-output"
+    result = cli.main(
+        ["validate", "--data", str(data_path), "--output", str(output)]
+    )
+
+    assert result == 0
+    assert (output / "data_quality.json").is_file()
+    assert '"status": "pass"' in capsys.readouterr().out
 
 
 def test_training_only_aks_selects_knots_without_holdout_kpi(panel) -> None:
