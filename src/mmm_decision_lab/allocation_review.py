@@ -974,7 +974,9 @@ def audit_allocation(
             draw_level_allocation_summary=allocation_draw_summary,
         ),
         "allocation_draw_distribution": allocation_draw_summary,
-        "campaign_recommendation_gate": real_campaign_recommendation_gate(),
+        "campaign_recommendation_gate": real_campaign_recommendation_gate(
+            draw_level_allocation_available=allocation_draw_summary is not None,
+        ),
         "scenarios": scenarios,
         "warnings": warnings,
         "limitations": [
