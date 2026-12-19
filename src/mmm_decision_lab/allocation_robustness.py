@@ -193,12 +193,12 @@ def review_response_curves(
         if supported:
             expected_at_proposal = float(np.interp(proposed, x, mean))
             lower = (
-                float(np.interp(proposed, x, pivot["ci_lo"].to_numpy(dtype=float)))
-                if "ci_lo" in pivot.columns and pivot["ci_lo"].notna().all() else None
+                float(np.interp(proposed, x, pivot["ci_low"].to_numpy(dtype=float)))
+                if "ci_low" in pivot.columns and pivot["ci_low"].notna().all() else None
             )
             upper = (
-                float(np.interp(proposed, x, pivot["ci_hi"].to_numpy(dtype=float)))
-                if "ci_hi" in pivot.columns and pivot["ci_hi"].notna().all() else None
+                float(np.interp(proposed, x, pivot["ci_high"].to_numpy(dtype=float)))
+                if "ci_high" in pivot.columns and pivot["ci_high"].notna().all() else None
             )
             width_ratio = (
                 (upper - lower) / max(abs(expected_at_proposal), 1e-12)
