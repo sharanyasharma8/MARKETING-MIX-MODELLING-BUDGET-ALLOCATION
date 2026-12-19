@@ -115,10 +115,12 @@ these intervals separately from the baseline channel intervals in
 analyzer_summary_metrics.csv.
 
 The spend values are fixed across the optimized export's mean and interval rows.
-Therefore the export does not provide a posterior distribution over optimized
-channel spend or allocation shares. It contains neither draw-by-draw optimized
-spend vectors nor their joint dependence. Return intervals at a fixed selected
-spend are not a substitute for uncertainty in the re-optimized allocation.
+Therefore the export by itself does not provide a posterior distribution over
+optimized channel spend or allocation shares. It contains neither draw-by-draw
+optimized spend vectors nor their joint dependence. The separate draw-level
+routine below reconstructs that analysis from the saved posterior. Return
+intervals at a fixed selected spend are not a substitute for uncertainty in the
+re-optimized allocation.
 
 
 ## Audit-only alternative scenarios
@@ -204,7 +206,7 @@ flags are raised, status is `no_automated_flags_review_still_required`; it is ne
   supplied history, not necessarily optimizer infeasibility.
 - The review does not validate model health, convergence, causal identification,
   prior sensitivity, or external experimental calibration.
-- Posterior return intervals conditional on the selected spend are available, but they are not intervals for re-optimized spend allocations.
+- Draw-level allocation distributions are conditional on the saved posterior and Meridian’s discrete optimization grid. They do not repair failed convergence or prove a global optimum for non-monotonic response draws.
 - Equal-weight and custom-share scenarios do not include predicted returns.
 - The campaign recommendation gate always declines real campaign allocations for this simulated-data project.
 
@@ -225,11 +227,12 @@ extracts the optimized incremental-outcome, ROI and mROI intervals separately fr
 the baseline analyzer_summary_metrics.csv intervals and verifies that spend is
 fixed across their summary rows.
 
-A draw-level allocation sensitivity analysis would need to run the optimizer using
-aligned joint posterior draws and retain the resulting channel spend vector for each
-draw. It could then report channel spend/share distributions, uncertainty in
-allocation changes and probabilities of receiving more or less budget. Marginal
-return intervals at a fixed spend do not recover this joint distribution.
+The repository now includes a draw-level routine that runs the same Meridian
+2.2.2 discrete optimization search against each aligned joint posterior draw. It
+retains the resulting five-channel spend vector and reports channel spend/share
+distributions, probabilities of increases or decreases from historical spend,
+and joint share correlations. It does not combine independent marginal return
+intervals.
 
 ## Response-curve support and shape
 
@@ -289,3 +292,66 @@ missing, or appropriate experimental calibration is absent.
 The gate is intentionally independent of mechanical budget feasibility. Passing the
 fixed-total and channel-bound checks cannot override any of these research or
 identification limitations.
+
+## Draw-level posterior allocation re-optimization
+
+The fixed-spend `budget_optimized.csv` export cannot supply optimized allocations
+for individual posterior draws. The repository now provides a separate, post-fit
+routine for the pinned standard AKS artifact. It restores the saved Meridian 2.2.2
+protobuf and never samples or refits the model.
+
+Run it from the repository root:
+
+```bash
+python scripts/run_draw_level_allocation_robustness.py \
+  --artifact-dir artifacts/aks-standard \
+  --output-dir artifacts/draw-level-allocation \
+  --batch-size 100
+```
+
+The routine uses all four chains and all 1,000 retained draws per chain. For each
+joint chain/draw it evaluates the channel response grid and calls Meridian’s own
+`OptimizationGrid` search with the same training window, fixed total budget,
+historical channel-share centre and ±30% channel spend constraints as the saved
+standard run. The same chain/draw is retained across all five channels. It does
+not multiply independent marginal return intervals.
+
+Before writing evidence, the routine checks that:
+
+- The restored model matches the pinned saved artifact and Meridian version.
+- The reconstructed posterior-mean optimizer allocation matches the saved
+  `budget_optimized.csv` mean spend vector.
+- The mean of the draw-preserving response grids reconciles to Meridian’s
+  posterior-mean response grid.
+- Every draw contains all paid channels and preserves the rounded fixed budget.
+- Every selected spend remains inside its optimizer grid bounds.
+
+The outputs are:
+
+| File | Contents |
+|---|---|
+| `optimized_allocation_draws.csv` | One row per chain, draw and channel, with spend, share and conditional incremental outcome |
+| `allocation_channel_posterior_summary.csv` | Per-channel spend and share means, medians, standard deviations, 90% intervals, and probabilities of spend increases/decreases versus historical spend |
+| `allocation_share_correlations.csv` | Joint posterior correlation of optimized channel shares |
+| `allocation_scenario_draws.csv` | Draw-level expected incremental outcome at the draw optimizer, posterior-mean allocation and historical allocation |
+| `draw_level_allocation_diagnostics.json` | Grid reconciliation, budget checks, response-shape flags and saved convergence status |
+| `allocation_assessment.json` | Independent audit with draw-level allocation uncertainty marked assessed |
+
+The per-draw optimizer uses Meridian’s grid-based greedy marginal-ROI search.
+Meridian warns that this search may not find a global optimum when a channel
+response curve is non-monotonic. The routine records how many posterior draws
+contain such curves. Those draws need additional review rather than being
+presented as certified global optima.
+
+The draw-specific optimizer outcome is an oracle sensitivity comparison: it shows
+what the model’s optimizer selects when conditioned on each parameter draw. It
+is not an implementable policy because the true parameter draw is unknown when a
+budget decision is made. It is also not a posterior predictive distribution of
+observed conversions or revenue.
+
+The pinned saved standard fit fails its registered convergence gate and has 94
+divergent transitions. Therefore the new allocation distributions are conditional
+on a model with unresolved sampling diagnostics. They are useful for research into
+allocation sensitivity, but they do not make the model decision-grade. The
+real-campaign recommendation gate remains
+`DECLINE_REAL_CAMPAIGN_ALLOCATION`.
