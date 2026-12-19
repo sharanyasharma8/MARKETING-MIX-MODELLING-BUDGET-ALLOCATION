@@ -4,6 +4,7 @@ import importlib
 
 import numpy as np
 import pandas as pd
+import pytest
 
 allocation_robustness = importlib.import_module("mmm_decision_lab.allocation_robustness")
 
@@ -100,3 +101,64 @@ def test_malformed_response_curve_evidence_is_unavailable_not_a_pass():
     )
     assert result["status"] == "unavailable"
     assert all(row["status"] == "unavailable" for row in result["channels"].values())
+
+
+def allocation_draw_export() -> pd.DataFrame:
+    rows = []
+    spends = {
+        (0, 0): [50.0, 30.0, 20.0],
+        (1, 0): [40.0, 40.0, 20.0],
+    }
+    for (chain, draw), values in spends.items():
+        for channel, spend in zip(CHANNELS, values, strict=True):
+            rows.append({
+                "chain": chain,
+                "draw": draw,
+                "channel": channel,
+                "spend": spend,
+                "share": spend / 100.0,
+            })
+    return pd.DataFrame(rows)
+
+
+def test_joint_allocation_draws_require_complete_aligned_fixed_budget_vectors():
+    result = allocation_robustness.summarize_optimized_allocation_draws(
+        allocation_draw_export(),
+        CHANNELS,
+        expected_draw_count=2,
+        total_budget=100.0,
+    )
+
+    assert result["status"] == "assessed"
+    assert result["draw_count"] == 2
+    assert result["chain_count"] == 2
+    assert result["channel_summary"]["Channel0"]["spend_mean"] == 45.0
+    assert result["channel_summary"]["Channel0"]["share_q05"] == 0.405
+    assert result["spend_sum_max_abs_error"] == 0.0
+
+
+def test_joint_allocation_draws_reject_incomplete_or_mismatched_vectors():
+    incomplete = allocation_draw_export().iloc[:-1]
+    with pytest.raises(ValueError, match="exactly one row for every paid channel"):
+        allocation_robustness.summarize_optimized_allocation_draws(incomplete, CHANNELS)
+
+    mismatched = allocation_draw_export()
+    mismatched.loc[0, "share"] = 0.1
+    with pytest.raises(ValueError, match="shares must sum to one"):
+        allocation_robustness.summarize_optimized_allocation_draws(mismatched, CHANNELS)
+
+
+def test_allocation_uncertainty_requires_joint_draw_evidence():
+    draw_summary = allocation_robustness.summarize_optimized_allocation_draws(
+        allocation_draw_export(),
+        CHANNELS,
+        total_budget=100.0,
+    )
+    result = allocation_robustness.allocation_uncertainty_status(
+        posterior_return_intervals_available=True,
+        posterior_return_intervals_complete=True,
+        draw_level_allocation_summary=draw_summary,
+    )
+    assert result["status"] == "assessed"
+    assert result["optimized_spend_draw_distribution_available"] is True
+    assert result["draw_count"] == 2
