@@ -60,3 +60,29 @@ def test_candidate_summary_records_sampling_failure_without_calling_it_a_fit(tmp
     assert row["fit_status"] == "SAMPLING_FAILED"
     assert row["convergence_status"] == "NOT_ASSESSED"
     assert row["decision_use_approved"] is False
+
+
+
+def test_candidate_summary_distinguishes_aks_selection_failure_from_sampling_failure(
+    tmp_path,
+) -> None:
+    candidate = tmp_path / "aks-cap-8"
+    candidate.mkdir()
+    (candidate / "aks_selection_failure.json").write_text(
+        json.dumps(
+            {
+                "exception_type": "ValueError",
+                "message": "No feasible knot count in the selected range.",
+                "training_end": "2023-10-16",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    report = summarize(tmp_path)
+
+    row = report["candidates"][0]
+    assert row["fit_status"] == "AKS_SELECTION_FAILED"
+    assert row["convergence_status"] == "NOT_ASSESSED"
+    assert row["failure"]["exception_type"] == "ValueError"
+    assert row["decision_use_approved"] is False
