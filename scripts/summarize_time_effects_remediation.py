@@ -100,7 +100,7 @@ def main() -> int:
     args.root.mkdir(parents=True, exist_ok=True)
     report = summarize(args.root)
     (args.root / "candidate_comparison.json").write_text(
-        json.dumps(report, indent=2, sort_keys=True, default=str) + "\\n",
+        json.dumps(report, indent=2, sort_keys=True, default=str) + chr(10),
         encoding="utf-8",
     )
     columns = [
