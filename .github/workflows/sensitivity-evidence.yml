@@ -57,6 +57,8 @@ jobs:
           - geometric_lag8_no_saturation_default_prior
           - geometric_lag8_hill_lower_centre_prior
           - geometric_lag8_hill_wider_prior
+          - geometric_lag8_hill_beta_alpha_prior
+          - geometric_lag8_hill_later_ec_prior
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

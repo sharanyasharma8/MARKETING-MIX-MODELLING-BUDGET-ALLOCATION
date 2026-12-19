@@ -1,8 +1,9 @@
 """One-factor-at-a-time Meridian sensitivity analysis for the MMM decision lab.
 
 The default matrix changes one modelling assumption at a time from the documented
-geometric / 8-week / Hill / default-ROI-prior reference model. This keeps the
-comparison interpretable and avoids an unnecessary full-factorial MCMC grid.
+geometric / 8-week / Hill / default-prior reference model. It includes separate
+sensitivity cases for the ROI, adstock-decay and Hill half-saturation priors. This
+keeps comparisons interpretable and avoids an unnecessary full-factorial MCMC grid.
 """
 
 from __future__ import annotations
@@ -63,6 +64,28 @@ class PriorAssumption:
 
 
 @dataclass(frozen=True)
+class AdstockPriorAssumption:
+    """Beta prior parameters for the paid-media geometric decay parameter."""
+
+    name: str
+    concentration1: float
+    concentration0: float
+    rationale: str
+
+
+@dataclass(frozen=True)
+class SaturationPriorAssumption:
+    """Truncated-normal prior parameters for the paid-media Hill half-saturation."""
+
+    name: str
+    loc: float
+    scale: float
+    low: float
+    high: float
+    rationale: str
+
+
+@dataclass(frozen=True)
 class SensitivityScenario:
     """A fully specified model variant relative to the common source panel."""
 
@@ -72,6 +95,8 @@ class SensitivityScenario:
     max_lag: int
     saturation: str
     prior: PriorAssumption
+    adstock_prior: AdstockPriorAssumption | None = None
+    saturation_prior: SaturationPriorAssumption | None = None
 
 
 DEFAULT_ROI_PRIOR = PriorAssumption(
@@ -94,6 +119,23 @@ WIDER_ROI_PRIOR = PriorAssumption(
     loc=0.2,
     scale=1.2,
     rationale="Same log-scale centre as default, with greater prior dispersion.",
+)
+
+# These are one-factor sensitivity assumptions, not estimated or calibrated priors.
+# Beta(2, 2) concentrates alpha_m around 0.5 relative to Meridian's Uniform(0, 1).
+CENTRED_ADSTOCK_PRIOR = AdstockPriorAssumption(
+    name="beta_2_2",
+    concentration1=2.0,
+    concentration0=2.0,
+    rationale="Sensitivity to a decay prior centred at 0.5 with less mass near 0 and 1.",
+)
+LATER_SATURATION_PRIOR = SaturationPriorAssumption(
+    name="shifted_truncated_normal",
+    loc=1.2,
+    scale=0.8,
+    low=0.1,
+    high=10.0,
+    rationale="Shifts the half-saturation prior centre from 0.8 to 1.2 media units on Meridian's scaled axis.",
 )
 
 
@@ -155,6 +197,24 @@ def build_sensitivity_matrix() -> list[SensitivityScenario]:
             max_lag=8,
             saturation="hill",
             prior=WIDER_ROI_PRIOR,
+        ),
+        SensitivityScenario(
+            scenario_id="geometric_lag8_hill_beta_alpha_prior",
+            description="Changes the paid-media adstock alpha prior only: Uniform(0, 1) to Beta(2, 2).",
+            adstock="geometric",
+            max_lag=8,
+            saturation="hill",
+            prior=DEFAULT_ROI_PRIOR,
+            adstock_prior=CENTRED_ADSTOCK_PRIOR,
+        ),
+        SensitivityScenario(
+            scenario_id="geometric_lag8_hill_later_ec_prior",
+            description="Changes the paid-media Hill half-saturation prior location only: 0.8 to 1.2.",
+            adstock="geometric",
+            max_lag=8,
+            saturation="hill",
+            prior=DEFAULT_ROI_PRIOR,
+            saturation_prior=LATER_SATURATION_PRIOR,
         ),
     ]
 
@@ -555,7 +615,22 @@ def _run_scenario(
         np.float64(scenario.prior.scale),
         name=components.constants.ROI_M,
     )
-    prior = components.prior_distribution.PriorDistribution(roi_m=prior_distribution)
+    prior_arguments = {"roi_m": prior_distribution}
+    if scenario.adstock_prior is not None:
+        prior_arguments["alpha_m"] = components.tfp_jax.distributions.Beta(
+            np.float64(scenario.adstock_prior.concentration1),
+            np.float64(scenario.adstock_prior.concentration0),
+            name=components.constants.ALPHA_M,
+        )
+    if scenario.saturation_prior is not None:
+        prior_arguments["ec_m"] = components.tfp_jax.distributions.TruncatedNormal(
+            np.float64(scenario.saturation_prior.loc),
+            np.float64(scenario.saturation_prior.scale),
+            np.float64(scenario.saturation_prior.low),
+            np.float64(scenario.saturation_prior.high),
+            name=components.constants.EC_M,
+        )
+    prior = components.prior_distribution.PriorDistribution(**prior_arguments)
     model_spec = components.spec.ModelSpec(
         prior=prior,
         holdout=holdout,

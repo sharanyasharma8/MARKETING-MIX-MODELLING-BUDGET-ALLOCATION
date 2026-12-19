@@ -12,7 +12,7 @@ from mmm_decision_lab.config import CHANNELS
 
 def test_sensitivity_matrix_is_one_factor_at_a_time() -> None:
     scenarios = sensitivity.build_sensitivity_matrix()
-    assert len(scenarios) == 7
+    assert len(scenarios) == 9
     reference = scenarios[0]
     assert (reference.adstock, reference.max_lag, reference.saturation) == (
         "geometric",
@@ -28,6 +28,8 @@ def test_sensitivity_matrix_is_one_factor_at_a_time() -> None:
         "geometric_lag8_no_saturation_default_prior": {"saturation"},
         "geometric_lag8_hill_lower_centre_prior": {"prior"},
         "geometric_lag8_hill_wider_prior": {"prior"},
+        "geometric_lag8_hill_beta_alpha_prior": {"adstock_prior"},
+        "geometric_lag8_hill_later_ec_prior": {"saturation_prior"},
     }
     for scenario in scenarios[1:]:
         changed = set()
@@ -39,7 +41,24 @@ def test_sensitivity_matrix_is_one_factor_at_a_time() -> None:
             changed.add("saturation")
         if scenario.prior != reference.prior:
             changed.add("prior")
+        if scenario.adstock_prior != reference.adstock_prior:
+            changed.add("adstock_prior")
+        if scenario.saturation_prior != reference.saturation_prior:
+            changed.add("saturation_prior")
         assert changed == expected[scenario.scenario_id]
+
+
+def test_adstock_and_saturation_prior_sensitivity_settings_are_explicit() -> None:
+    scenarios = {item.scenario_id: item for item in sensitivity.build_sensitivity_matrix()}
+    adstock = scenarios["geometric_lag8_hill_beta_alpha_prior"].adstock_prior
+    saturation = scenarios["geometric_lag8_hill_later_ec_prior"].saturation_prior
+
+    assert adstock is not None
+    assert (adstock.concentration1, adstock.concentration0) == (2.0, 2.0)
+    assert saturation is not None
+    assert (saturation.loc, saturation.scale, saturation.low, saturation.high) == (
+        1.2, 0.8, 0.1, 10.0
+    )
 
 
 def test_matrix_covers_required_lags_and_shapes() -> None:
@@ -369,9 +388,13 @@ def _fake_components():
     return SimpleNamespace(
         arviz=FakeArviz(),
         tfp_jax=SimpleNamespace(
-            distributions=SimpleNamespace(LogNormal=lambda *args, **kwargs: (args, kwargs))
+            distributions=SimpleNamespace(
+                LogNormal=lambda *args, **kwargs: (args, kwargs),
+                Beta=lambda *args, **kwargs: (args, kwargs),
+                TruncatedNormal=lambda *args, **kwargs: (args, kwargs),
+            )
         ),
-        constants=SimpleNamespace(ROI_M="roi_m"),
+        constants=SimpleNamespace(ROI_M="roi_m", ALPHA_M="alpha_m", EC_M="ec_m"),
         optimizer=SimpleNamespace(BudgetOptimizer=FakeOptimizer),
         visualizer=SimpleNamespace(
             MediaSummary=FakeMediaSummary,
@@ -404,12 +427,12 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         scenario_ids=selected,
     )
 
-    assert result["manifest"]["scenario_count"] == 7
+    assert result["manifest"]["scenario_count"] == len(selected)
     assert result["manifest"]["holdout_start"] == "2023-07-10"
     assert result["manifest"]["holdout_end"] == "2023-08-07"
     assert result["manifest"]["training_end"] == "2023-07-03"
     assert result["manifest"]["seed"] == 41
-    assert result["manifest"]["completed_scenarios"] == 7
+    assert result["manifest"]["completed_scenarios"] == len(selected)
     assert result["manifest"]["decision_evidence_eligible_scenarios"] == 0
     assert result["stability"].empty
     assert all(
@@ -442,8 +465,8 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
     assert {
         model.kwargs["model_spec"]["saturation_spec"] for model in FakeModel.instances
     } == {"hill", "none"}
-    assert len(result["roi_metrics"]) == 7 * len(CHANNELS)
-    assert len(result["allocations"]) == 7 * len(CHANNELS)
+    assert len(result["roi_metrics"]) == len(selected) * len(CHANNELS)
+    assert len(result["allocations"]) == len(selected) * len(CHANNELS)
     assert "Smoke-only evidence" in (tmp_path / "sensitivity_report.md").read_text()
     assert (tmp_path / "sensitivity_matrix.csv").exists()
     assert (tmp_path / "sensitivity_ranking_stability.csv").exists()

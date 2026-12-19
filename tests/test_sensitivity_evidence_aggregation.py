@@ -127,7 +127,7 @@ def test_empty_evidence_produces_explicit_not_run_statuses_and_report(
     assert exit_code == 1
     assert manifest["completed_scenarios"] == 0
     assert manifest["not_run_scenarios"] == [item.scenario_id for item in build_sensitivity_matrix()]
-    assert len(statuses) == 7
+    assert len(statuses) == len(build_sensitivity_matrix())
     assert {item["status"] for item in statuses} == {"NOT_RUN"}
     assert isinstance(manifest["primary_model_comparison"], dict)
     assert manifest["primary_model_comparison"]["status"] == "not_available"
@@ -230,7 +230,7 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
     statuses = json.loads((output / "scenario_statuses.json").read_text())
     assert exit_code == 1
     assert manifest["completed_scenarios"] == 0
-    assert manifest["partial_scenarios"] == 7
+    assert manifest["partial_scenarios"] == len(build_sensitivity_matrix())
     assert manifest["decision_evidence_eligible_scenarios"] == 0
     assert manifest["panel_provenance"]["canonical_panel_sha256"] == "b" * 64
     assert manifest["source_commit"] == "4229a279581b11ee09ad6f616324f90778480a25"
@@ -238,7 +238,7 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
     assert manifest["canonical_panel_sha256"] == "b" * 64
     assert manifest["sensitivity_cross_run_lineage"]["status"] == "incomplete"
     assert manifest["cross_workstream_lineage"]["status"] == "blocked_incomplete"
-    assert len(statuses) == 7
+    assert len(statuses) == len(build_sensitivity_matrix())
     assert {item["status"] for item in statuses} == {"PARTIAL"}
     assert (output / "sensitivity_ranking_stability.csv").read_text(encoding="utf-8").strip() == ""
 

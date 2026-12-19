@@ -1139,15 +1139,18 @@ def assess_run(
     sensitivity_evidence = sensitivity_present
 
     if sensitivity_manifest is not None:
+        canonical_scenario_count = len(build_sensitivity_matrix())
         records = sensitivity_manifest.get("scenario_statuses")
         record_errors: list[str] = []
         expected_count = sensitivity_manifest.get("scenario_count")
         eligible_count = sensitivity_manifest.get("decision_evidence_eligible_scenarios")
-        if expected_count != 7 or isinstance(expected_count, bool):
-            record_errors.append(f"scenario_count must be exactly 7, received {expected_count!r}.")
-        if not isinstance(records, list) or len(records) != 7:
+        if expected_count != canonical_scenario_count or isinstance(expected_count, bool):
             record_errors.append(
-                f"scenario_statuses must contain exactly 7 records, received "
+                f"scenario_count must be exactly {canonical_scenario_count}, received {expected_count!r}."
+            )
+        if not isinstance(records, list) or len(records) != canonical_scenario_count:
+            record_errors.append(
+                f"scenario_statuses must contain exactly {canonical_scenario_count} records, received "
                 f"{len(records) if isinstance(records, list) else 'a non-list value'}."
             )
             records = records if isinstance(records, list) else []
@@ -1177,9 +1180,10 @@ def assess_run(
             record_errors.append(
                 f"Scenario IDs do not match the canonical matrix; missing={missing_ids}, unexpected={unexpected_ids}."
             )
-        if eligible_count != 7 or isinstance(eligible_count, bool):
+        if eligible_count != canonical_scenario_count or isinstance(eligible_count, bool):
             record_errors.append(
-                f"decision_evidence_eligible_scenarios must be exactly 7, received {eligible_count!r}."
+                "decision_evidence_eligible_scenarios must be exactly "
+                f"{canonical_scenario_count}, received {eligible_count!r}."
             )
 
         lineage = sensitivity_manifest.get("cross_workstream_lineage")
@@ -1236,8 +1240,9 @@ def assess_run(
         else:
             sensitivity_status = "PASS"
             sensitivity_summary = (
-                "All seven unique standard-scenario records are COMPLETE and explicitly eligible; "
-                "the aggregator register, output tables and matched provenance lineage are consistent."
+                f"All {canonical_scenario_count} unique canonical scenario records are COMPLETE and "
+                "explicitly eligible; the aggregator register, output tables and matched provenance "
+                "lineage are consistent."
             )
         sensitivity_evidence = [
             name for name in _SENSITIVITY_FILES if (root / name).is_file()
@@ -1248,7 +1253,7 @@ def assess_run(
     elif sensitivity_present:
         sensitivity_status = "WARNING"
         sensitivity_summary = (
-            "Sensitivity output files exist, but the aggregator's seven-scenario eligibility manifest is unavailable."
+            "Sensitivity output files exist, but the canonical scenario eligibility manifest is unavailable."
         )
 
     gates.append(
@@ -1268,7 +1273,7 @@ def assess_run(
             "Specification sensitivity is incomplete or not verified",
             sensitivity_summary,
             "Channel effects and the optimized mix may depend on adstock, lag, saturation or prior assumptions.",
-            "Complete all seven standard scenarios, consume the aggregator's eligibility register and confirm matched provenance before interpreting ranking stability.",
+            "Complete the full canonical sensitivity matrix, consume the aggregator's eligibility register and confirm matched provenance before interpreting ranking stability.",
         )
     elif not (root / "sensitivity_ranking_stability.csv").is_file():
         _finding(

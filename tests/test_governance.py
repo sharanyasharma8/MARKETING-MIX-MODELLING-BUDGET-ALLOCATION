@@ -141,9 +141,9 @@ def _complete_artifact_set(root) -> None:
     _write_json(
         root / "sensitivity_run_manifest.json",
         {
-            "scenario_count": 7,
+            "scenario_count": len(scenario_records),
             "scenario_statuses": scenario_records,
-            "decision_evidence_eligible_scenarios": 7,
+            "decision_evidence_eligible_scenarios": len(scenario_records),
             "cross_workstream_lineage": {"status": "matched"},
             "evidence_integration_status": "ready_for_review",
         },
@@ -210,7 +210,7 @@ def test_incomplete_standard_sensitivity_manifest_is_not_a_pass(tmp_path) -> Non
     manifest = json.loads((tmp_path / "sensitivity_run_manifest.json").read_text(encoding="utf-8"))
     manifest["scenario_statuses"][-1]["status"] = "NOT_RUN"
     manifest["scenario_statuses"][-1]["decision_evidence_eligible"] = False
-    manifest["decision_evidence_eligible_scenarios"] = 6
+    manifest["decision_evidence_eligible_scenarios"] = len(manifest["scenario_statuses"]) - 1
     _write_json(tmp_path / "sensitivity_run_manifest.json", manifest)
     _write_json(tmp_path / "scenario_statuses.json", manifest["scenario_statuses"])
 
@@ -224,8 +224,8 @@ def test_partial_or_malformed_scenario_manifest_is_not_a_pass(tmp_path) -> None:
     _complete_artifact_set(tmp_path)
     manifest = json.loads((tmp_path / "sensitivity_run_manifest.json").read_text(encoding="utf-8"))
     manifest["scenario_statuses"].pop()
-    manifest["scenario_count"] = 6
-    manifest["decision_evidence_eligible_scenarios"] = 6
+    manifest["scenario_count"] = len(manifest["scenario_statuses"])
+    manifest["decision_evidence_eligible_scenarios"] = len(manifest["scenario_statuses"])
     _write_json(tmp_path / "sensitivity_run_manifest.json", manifest)
     _write_json(tmp_path / "scenario_statuses.json", manifest["scenario_statuses"])
 
