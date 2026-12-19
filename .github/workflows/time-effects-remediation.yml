@@ -1,0 +1,117 @@
+name: Time-effects remediation candidates
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - "src/mmm_decision_lab/meridian_model.py"
+      - "src/mmm_decision_lab/cli.py"
+      - "scripts/summarize_time_effects_remediation.py"
+      - "tests/test_meridian_runtime.py"
+      - "tests/test_time_effects_remediation.py"
+      - "docs/TIME_EFFECTS_REMEDIATION.md"
+      - ".github/workflows/time-effects-remediation.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: account3-standard-evidence-refs/heads/main-v3
+  cancel-in-progress: false
+
+jobs:
+  candidates:
+    name: Fit capped training-only AKS candidates
+    if: >-
+      github.event.pull_request.head.ref == 'research/mmm-time-effects-remediation' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'sharanyasharma8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out the exact pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify candidate commit
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Candidate SHA: $ACTUAL_SHA"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install pinned Meridian and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+
+      - name: Verify Meridian runtime
+        run: |
+          python --version
+          python - <<'PY'
+          import meridian
+          assert meridian.__version__ == "2.2.2", meridian.__version__
+          print("Google Meridian", meridian.__version__)
+          PY
+
+      - name: Run predeclared knot-cap candidates
+        env:
+          XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+          XLA_FLAGS: "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+          TF_CPP_MIN_LOG_LEVEL: "2"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          NUMEXPR_NUM_THREADS: "1"
+          TF_NUM_INTRAOP_THREADS: "1"
+          TF_NUM_INTEROP_THREADS: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/time-effects-remediation
+          for cap in 8 10 16; do
+            output="artifacts/time-effects-remediation/aks-cap-$cap"
+            echo "Running training-only AKS with max_internal_knots=$cap"
+            if mmm-lab run \
+              --profile standard \
+              --holdout-weeks 13 \
+              --seed 2026 \
+              --spend-constraint 0.30 \
+              --train-only-aks \
+              --aks-min-internal-knots 2 \
+              --aks-max-internal-knots "$cap" \
+              --aks-base-penalty-min 10 \
+              --aks-base-penalty-max 200 \
+              --aks-penalty-points 100 \
+              --output "$output"; then
+              echo "Fit process completed for cap=$cap"
+            else
+              status=$?
+              echo "Fit process failed for cap=$cap with exit code $status"
+            fi
+          done
+
+      - name: Summarize candidate diagnostics
+        if: always()
+        run: |
+          python scripts/summarize_time_effects_remediation.py \
+            --root artifacts/time-effects-remediation
+
+      - name: Upload candidate model and diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-effects-remediation-${{ github.event.pull_request.head.sha }}
+          path: artifacts/time-effects-remediation/
+          if-no-files-found: error
+          retention-days: 30
