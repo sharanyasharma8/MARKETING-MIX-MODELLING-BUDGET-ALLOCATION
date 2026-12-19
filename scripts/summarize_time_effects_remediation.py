@@ -132,7 +132,12 @@ def main() -> int:
                 }
             )
     print(json.dumps(report, indent=2, sort_keys=True, default=str))
-    return 0 if report["candidate_count"] else 1
+    return (
+        0
+        if report["candidate_count"] > 0
+        and report["completed_fit_count"] == report["candidate_count"]
+        else 1
+    )
 
 
 if __name__ == "__main__":
