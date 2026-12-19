@@ -132,11 +132,28 @@ def review_response_curves(
         raise ValueError("credible_width_ratio_threshold must be positive.")
     if not 0.0 <= boundary_fraction < 0.5:
         raise ValueError("boundary_fraction must be in [0, 0.5).")
-    frame = _load_frame(source)
+    try:
+        frame = _load_frame(source)
+    except (FileNotFoundError, pd.errors.EmptyDataError, OSError) as exc:
+        return {
+            "status": "unavailable",
+            "reason": f"Response curve evidence could not be read: {type(exc).__name__}: {exc}",
+            "channels": {
+                channel: {"status": "unavailable", "reason": "Response curve evidence could not be read."}
+                for channel in channels
+            },
+        }
     names = _columns(frame)
     required = {"channel", "metric", "spend", "incremental_outcome"}
     if not required.issubset(names):
-        raise ValueError(f"Response curve CSV must contain {sorted(required)}.")
+        return {
+            "status": "unavailable",
+            "reason": f"Response curve CSV is missing required columns: {sorted(required - set(names))}.",
+            "channels": {
+                channel: {"status": "unavailable", "reason": "Response curve CSV has an incomplete schema."}
+                for channel in channels
+            },
+        }
     channel_col, metric_col = names["channel"], names["metric"]
     spend_col, outcome_col = names["spend"], names["incremental_outcome"]
     frame[spend_col] = pd.to_numeric(frame[spend_col], errors="coerce")
