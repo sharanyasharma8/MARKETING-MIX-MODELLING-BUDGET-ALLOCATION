@@ -1,0 +1,85 @@
+name: Draw-level allocation robustness
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/run_draw_level_allocation_robustness.py"
+      - "src/mmm_decision_lab/allocation_robustness.py"
+      - "src/mmm_decision_lab/allocation_review.py"
+      - "tests/test_allocation_robustness.py"
+      - "tests/test_allocation_review_robustness_integration.py"
+      - "docs/ALLOCATION_REVIEW.md"
+      - ".github/workflows/allocation-draw-robustness.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: allocation-draw-robustness-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  posterior-draw-allocation:
+    name: Re-optimize saved joint posterior draws
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Check out the allocation analysis
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install the pinned Meridian runtime and development dependencies
+        run: python -m pip install -e ".[mmm,dev]"
+
+      - name: Verify Meridian version
+        run: |
+          python - <<'PY'
+          import meridian
+          assert meridian.__version__ == "2.2.2", meridian.__version__
+          print("Google Meridian", meridian.__version__)
+          PY
+
+      - name: Download the exact saved standard AKS posterior
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: "15935818860"
+          repository: ${{ github.repository }}
+          run-id: 47525444481
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          merge-multiple: true
+          path: artifacts/aks-standard
+
+      - name: Restore the posterior and verify the registered diagnostics
+        run: |
+          python scripts/verify_saved_aks_diagnostics.py \
+            --artifact-dir artifacts/aks-standard \
+            --output-dir artifacts/aks-diagnostic-verification
+
+      - name: Re-optimize the fixed budget for every joint posterior draw
+        run: |
+          python scripts/run_draw_level_allocation_robustness.py \
+            --artifact-dir artifacts/aks-standard \
+            --output-dir artifacts/draw-level-allocation \
+            --batch-size 100
+
+      - name: Upload draw-level allocation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: draw-level-allocation-robustness-${{ github.run_id }}
+          path: |
+            artifacts/aks-diagnostic-verification/
+            artifacts/draw-level-allocation/
+          if-no-files-found: ignore
+          retention-days: 30
