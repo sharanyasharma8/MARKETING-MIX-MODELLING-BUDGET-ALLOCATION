@@ -18,8 +18,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: account3-standard-evidence-refs/heads/main-v3
-  cancel-in-progress: false
+  group: time-effects-remediation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   candidates:
