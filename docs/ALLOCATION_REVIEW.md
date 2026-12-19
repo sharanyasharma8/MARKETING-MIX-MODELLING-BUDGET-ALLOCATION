@@ -245,6 +245,37 @@ These are diagnostics on the exported posterior mean and interval curves. They a
 not a new optimizer run and do not establish causal response or posterior allocation
 uncertainty. A curve screen without flags is not approval.
 
+## Saved optimizer and response-curve evidence
+
+The saved standard Meridian artifact (workflow run 47525444481) provides a concrete
+example of why return uncertainty and allocation uncertainty must remain separate.
+Its `budget_optimized.csv` contains posterior return summaries for all
+five paid channels at one fixed spend vector. Mean ROI ranges from 1.005 to 1.686,
+while the corresponding lower and upper interval bounds range from 0.275 to 0.525
+and 1.967 to 2.997 across channels. The intervals are wide relative to their means,
+and they come from a fit that failed the registered convergence gate. They are
+diagnostic evidence, not decision-grade return estimates.
+
+The saved `response_curves.csv` grid covers each selected channel spend.
+The proposed spends are inside every grid and are not within the configured two
+percent boundary band. The exported posterior mean curves are increasing over the
+grid and do not trigger the finite-difference diminishing-returns shape screen.
+However, the interpolated interval width divided by the absolute expected
+incremental outcome at the selected spend is:
+
+| Channel | Interval width / absolute expected incremental outcome |
+| --- | ---: |
+| Channel0 | 1.81 |
+| Channel1 | 1.90 |
+| Channel2 | 1.53 |
+| Channel3 | 1.62 |
+| Channel4 | 1.48 |
+
+Every channel therefore exceeds the default width threshold of 1.0. The response
+curve review must report `review_required` for all five channels even though
+the spend is within-grid and the posterior mean curve has no shape violation. The
+wide intervals and the failed convergence gate are material limitations.
+
 ## Conditions for declining an allocation
 
 The assessment now includes a fail-closed campaign recommendation gate. For this
