@@ -455,6 +455,98 @@ def test_training_only_aks_selects_knots_without_holdout_kpi(panel) -> None:
     assert not (training_times > pd.Timestamp(training_end)).any()
 
 
+def test_training_only_aks_passes_penalty_and_internal_knot_bounds(panel) -> None:
+    dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
+    training_end = dates[-14].date().isoformat()
+    captured = {}
+    penalties = np.geomspace(10.0, 200.0, num=5)
+
+    class TunedAKS:
+        def __init__(self, input_data) -> None:
+            captured["input_data"] = input_data
+
+        def automatic_knot_selection(self, **kwargs):
+            captured["kwargs"] = kwargs
+            return SimpleNamespace(knots=np.asarray([0, 7, 18], dtype=int))
+
+    knots = _select_training_only_knots(
+        panel,
+        training_end,
+        _FakeTrainingBuilderModule,
+        TunedAKS,
+        min_internal_knots=2,
+        max_internal_knots=8,
+        base_penalty=penalties,
+    )
+
+    assert knots == [0, 7, 18]
+    assert captured["kwargs"]["min_internal_knots"] == 2
+    assert captured["kwargs"]["max_internal_knots"] == 8
+    np.testing.assert_array_equal(captured["kwargs"]["base_penalty"], penalties)
+    observed_dates = pd.to_datetime(captured["input_data"]["kpi"]["time"])
+    assert observed_dates.max().date().isoformat() == training_end
+    assert not (observed_dates > pd.Timestamp(training_end)).any()
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({"min_internal_knots": 0, "max_internal_knots": 8}, "min_internal_knots"),
+        ({"min_internal_knots": 4, "max_internal_knots": 3}, "max_internal_knots"),
+        ({"base_penalty": np.asarray([10.0, np.nan])}, "base_penalty"),
+        ({"base_penalty": np.asarray([10.0, 5.0])}, "base_penalty"),
+        ({"base_penalty": np.asarray([10.0])}, "base_penalty"),
+    ],
+)
+def test_training_only_aks_rejects_invalid_regularisation_settings(
+    panel, kwargs, message
+) -> None:
+    dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
+    training_end = dates[-14].date().isoformat()
+
+    class UnusedAKS:
+        def __init__(self, input_data) -> None:
+            pass
+
+        def automatic_knot_selection(self, **options):
+            raise AssertionError("Invalid AKS settings must fail before selection.")
+
+    with pytest.raises(ValueError, match=message):
+        _select_training_only_knots(
+            panel,
+            training_end,
+            _FakeTrainingBuilderModule,
+            UnusedAKS,
+            **kwargs,
+        )
+
+
+def test_cli_exposes_aks_regularisation_options() -> None:
+    args = build_parser().parse_args(
+        [
+            "run",
+            "--train-only-aks",
+            "--aks-min-internal-knots",
+            "2",
+            "--aks-max-internal-knots",
+            "8",
+            "--aks-base-penalty-min",
+            "10",
+            "--aks-base-penalty-max",
+            "200",
+            "--aks-penalty-points",
+            "100",
+        ]
+    )
+
+    assert args.train_only_aks is True
+    assert args.aks_min_internal_knots == 2
+    assert args.aks_max_internal_knots == 8
+    assert args.aks_base_penalty_min == 10.0
+    assert args.aks_base_penalty_max == 200.0
+    assert args.aks_penalty_points == 100
+
+
 def test_training_only_aks_rejects_knots_in_the_reserved_holdout(panel) -> None:
     dates = pd.DatetimeIndex(pd.to_datetime(panel["time"]).unique()).sort_values()
     training_end = dates[-14].date().isoformat()
