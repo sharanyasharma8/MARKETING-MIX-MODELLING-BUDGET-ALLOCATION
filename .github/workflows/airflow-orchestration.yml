@@ -39,6 +39,10 @@ jobs:
       - name: Build the Astro Runtime image
         run: docker build --pull --progress=plain -t mmm-decision-lab-astro:ci .
 
+      - name: Verify the project package and Spark runtime in the image
+        run: |
+          docker run --rm --entrypoint python mmm-decision-lab-astro:ci -c "import duckdb, mmm_decision_lab, polars, pyspark; print('Project package, DuckDB, Polars and PySpark imports passed')"
+
       - name: Parse the DAG and verify the dependency graph
         env:
           AIRFLOW_HOME: /tmp/airflow-home
