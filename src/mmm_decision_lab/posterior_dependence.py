@@ -24,6 +24,16 @@ DEFAULT_PARAMETER_FAMILIES = (
     "eta_m",
     "beta_gm",
     "tau_g",
+    "mu_t",
+    "knot_values",
+    "gamma_gc",
+    "gamma_gn",
+    "beta_gn",
+    "beta_gom",
+    "alpha_om",
+    "ec_om",
+    "eta_om",
+    "beta_om",
 )
 DEFAULT_STRONG_CORRELATION = 0.80
 
@@ -88,10 +98,14 @@ def _parameter_draws(
             (value for value in coordinate_values.values() if value.startswith("Geo")),
             None,
         )
-        if channel is not None:
+        if family.endswith("_om") or any(
+            value.startswith("Organic_channel") for value in coordinate_values.values()
+        ):
+            group = "organic_media_response"
+        elif channel is not None:
             group = f"media_channel:{channel}"
-        elif family == "tau_g" or geography is not None:
-            group = "geography_effects"
+        elif geography is not None:
+            group = f"geography:{geography}"
         else:
             group = f"parameter_family:{family}"
         records.append(
