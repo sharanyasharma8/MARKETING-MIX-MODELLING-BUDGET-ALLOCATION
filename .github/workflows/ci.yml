@@ -90,7 +90,7 @@ jobs:
     name: Restore saved AKS posterior and verify corrected diagnostics
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - name: Check out the verification code
         uses: actions/checkout@v4
@@ -169,12 +169,21 @@ jobs:
             --artifact-dir artifacts/aks-standard \
             --output-dir artifacts/aks-diagnostic-verification
 
-      - name: Upload post-fit verification evidence
+      - name: Re-optimize the fixed budget for every joint posterior draw
+        run: |
+          python scripts/run_draw_level_allocation_robustness.py \
+            --artifact-dir artifacts/aks-standard \
+            --output-dir artifacts/draw-level-allocation \
+            --batch-size 100
+
+      - name: Upload post-fit verification and allocation evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: saved-aks-posterior-verification-${{ github.run_id }}
-          path: artifacts/aks-diagnostic-verification/
+          name: saved-aks-posterior-and-allocation-verification-${{ github.run_id }}
+          path: |
+            artifacts/aks-diagnostic-verification/
+            artifacts/draw-level-allocation/
           if-no-files-found: ignore
           retention-days: 30
 
