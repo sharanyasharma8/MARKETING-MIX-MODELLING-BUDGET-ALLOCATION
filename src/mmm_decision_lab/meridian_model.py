@@ -768,6 +768,16 @@ def run_meridian(
         model_spec=model_spec,
     )
 
+    # Preserve the fitted posterior dependence evidence beside the sampler diagnostics.
+    from mmm_decision_lab.posterior_dependence import write_posterior_dependence
+
+    deterministic_families = _deterministic_prior_families(model_spec, mmm.inference_data.posterior)
+    posterior_dependence = write_posterior_dependence(
+        mmm.inference_data,
+        output,
+        deterministic_prior_families=deterministic_families,
+    )
+
     health = reviewer.ModelReviewer(mmm).run()
     health.output_model_health_card(filename="model_health.html", filepath=str(output))
     health_status = {
@@ -931,5 +941,6 @@ def run_meridian(
         "health_status": health_status["overall_status"],
         "health_score": health_status["health_score"],
         "posterior_diagnostics": posterior_diagnostics,
+        "posterior_dependence": posterior_dependence,
         "artifacts": sorted(path.name for path in output.iterdir()),
     }
