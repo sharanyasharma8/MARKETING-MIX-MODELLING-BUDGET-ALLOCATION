@@ -111,7 +111,10 @@ def test_geographic_effects_are_compared_within_geography():
         [shared, shared * 0.9 + rng.normal(0.0, 0.1, size=shared.shape)],
         axis=-1,
     )
-    tau = shared
+    tau = np.stack(
+        [shared, shared * 0.85 + rng.normal(0.0, 0.1, size=shared.shape)],
+        axis=-1,
+    )
     posterior = FakePosterior({
         "beta_gn": FakeArray(
             beta, ("chain", "draw", "geo"),
