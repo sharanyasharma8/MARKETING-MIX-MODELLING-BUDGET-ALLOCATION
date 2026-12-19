@@ -18,11 +18,21 @@ def _read_json(path: Path) -> dict[str, Any] | None:
 def _candidate_summary(candidate_dir: Path) -> dict[str, Any]:
     manifest = _read_json(candidate_dir / "run_manifest.json")
     failure = _read_json(candidate_dir / "sampling_failure.json")
+    aks_failure = _read_json(candidate_dir / "aks_selection_failure.json")
     if manifest is None:
+        if aks_failure is not None:
+            fit_status = "AKS_SELECTION_FAILED"
+            failure_detail = aks_failure
+        elif failure is not None:
+            fit_status = "SAMPLING_FAILED"
+            failure_detail = failure
+        else:
+            fit_status = "NOT_COMPLETED"
+            failure_detail = None
         return {
             "candidate": candidate_dir.name,
-            "fit_status": "SAMPLING_FAILED" if failure else "NOT_COMPLETED",
-            "failure": failure,
+            "fit_status": fit_status,
+            "failure": failure_detail,
             "convergence_status": "NOT_ASSESSED",
             "max_r_hat": None,
             "rhat_parameters_over_1_01": None,
