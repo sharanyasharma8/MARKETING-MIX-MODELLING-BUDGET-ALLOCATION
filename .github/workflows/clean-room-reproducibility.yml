@@ -189,5 +189,5 @@ jobs:
       geo_health_run_id: ${{ inputs.geo_health_run_id || '47320126129' }}
       geo_diagnostics_run_id: ${{ inputs.geo_health_run_id || '47320126129' }}
       identifiability_run_id: ${{ inputs.identifiability_run_id || '' }}
-      ci_commit_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      ci_commit_sha: ${{ inputs.identifiability_run_id && '' || github.event.pull_request.head.sha || github.sha }}
       require_clean_room: true
