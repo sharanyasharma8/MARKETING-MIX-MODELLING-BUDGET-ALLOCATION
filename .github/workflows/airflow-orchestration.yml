@@ -33,9 +33,9 @@ jobs:
         run: python -m pip install pytest ruff
 
       - name: Lint the DAG and its tests
-        run: ruff check dags/mmm_spark_pipeline.py tests/test_airflow_dag.py
+        run: ruff check dags/mmm_spark_pipeline.py tests/airflow/test_airflow_dag.py
 
       - name: Parse the DAG and verify the dependency graph
         env:
           AIRFLOW_HOME: /tmp/airflow-home
-        run: pytest -q tests/test_airflow_dag.py
+        run: pytest -q --confcutdir=tests/airflow tests/airflow/test_airflow_dag.py
