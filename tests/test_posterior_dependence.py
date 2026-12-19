@@ -7,7 +7,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from mmm_decision_lab.posterior_dependence import analyze_posterior_dependence
+from mmm_decision_lab.posterior_dependence import (
+    DEFAULT_PARAMETER_FAMILIES,
+    analyze_posterior_dependence,
+)
 
 
 class FakeArray:
@@ -92,3 +95,40 @@ def test_dependence_rejects_invalid_threshold():
         analyze_posterior_dependence(
             SimpleNamespace(posterior=posterior), strong_correlation_threshold=0
         )
+
+
+def test_default_screen_includes_temporal_and_geography_effect_families():
+    assert "mu_t" in DEFAULT_PARAMETER_FAMILIES
+    assert "knot_values" in DEFAULT_PARAMETER_FAMILIES
+    assert "gamma_gc" in DEFAULT_PARAMETER_FAMILIES
+    assert "beta_gn" in DEFAULT_PARAMETER_FAMILIES
+
+
+def test_geographic_effects_are_compared_within_geography():
+    rng = np.random.default_rng(19)
+    shared = rng.normal(size=(3, 100))
+    beta = np.stack(
+        [
+            np.stack([shared[0], shared[1]], axis=-1),
+            np.stack([shared[0] * 0.9 + rng.normal(0, .1, 100),
+                      shared[1] * 0.9 + rng.normal(0, .1, 100)], axis=-1),
+        ],
+        axis=-1,
+    )
+    tau = np.stack([shared[0], shared[1]], axis=-1)
+    posterior = FakePosterior({
+        "beta_gn": FakeArray(
+            beta, ("chain", "draw", "geo"),
+            {"geo": ["Geo0", "Geo1"]},
+        ),
+        "tau_g": FakeArray(
+            tau, ("chain", "draw", "geo"),
+            {"geo": ["Geo0", "Geo1"]},
+        ),
+    })
+    result = analyze_posterior_dependence(
+        SimpleNamespace(posterior=posterior),
+        parameter_families=("beta_gn", "tau_g"),
+    )
+    pairs = result["pairwise_comparisons"]
+    assert pairs == 2
