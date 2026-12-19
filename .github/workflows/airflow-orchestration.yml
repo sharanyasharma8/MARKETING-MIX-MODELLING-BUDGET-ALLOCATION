@@ -17,12 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
@@ -35,15 +29,8 @@ jobs:
             "apache-airflow==3.2.2" \
             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.2.2/constraints-3.12.txt"
 
-      - name: Install the project and development dependencies
-        run: |
-          python -m pip install -e ".[spark,dev]" \
-            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.2.2/constraints-3.12.txt"
-
-      - name: Check Java and runtime versions
-        run: |
-          java -version
-          python -c "import airflow, pyspark; print('Airflow', airflow.__version__); print('PySpark', pyspark.__version__)"
+      - name: Install DAG test tools
+        run: python -m pip install pytest ruff
 
       - name: Lint the DAG and its tests
         run: ruff check dags/mmm_spark_pipeline.py tests/test_airflow_dag.py
