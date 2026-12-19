@@ -54,7 +54,7 @@ def test_optimized_return_intervals_are_conditional_on_fixed_spend():
     assert channel["incremental_outcome"]["mean"] == 100.0
     assert channel["incremental_outcome"]["ci_low"] == 70.0
     assert channel["incremental_outcome"]["ci_high"] == 130.0
-    assert channel["roi"]["width_to_abs_mean"] == 0.6
+    assert np.isclose(channel["roi"]["width_to_abs_mean"], 0.6)
 
 
 def test_response_curve_review_interpolates_and_flags_out_of_grid_spend():
