@@ -98,3 +98,77 @@ def test_stakeholder_html_missing_analytical_metric_summary_fails_closed() -> No
             "NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS",
             stages,
         )
+
+
+def test_identifiability_artifact_can_come_from_the_current_pr_commit(monkeypatch) -> None:
+    spec = next(item for item in manifest.SOURCE_SPECS if item["role"] == "identifiability")
+    monkeypatch.setattr(manifest, "SOURCE_SPECS", (spec,))
+    monkeypatch.setenv("IDENTIFIABILITY_RUN_ID", "12345")
+
+    current_sha = "a" * 40
+    feature_branch = "feature/airflow-astro-orchestration"
+
+    def fake_api_json(url: str, token: str) -> dict:
+        if url.endswith("/actions/runs/12345"):
+            return {
+                "status": "completed",
+                "conclusion": "success",
+                "path": ".github/workflows/ci.yml",
+                "head_branch": feature_branch,
+                "head_sha": current_sha,
+            }
+        if url.endswith("/actions/runs/12345/artifacts?per_page=100"):
+            return {
+                "artifacts": [
+                    {
+                        "id": 987,
+                        "name": "mmm-decision-lab-evidence-py3.12",
+                        "expired": False,
+                        "digest": "sha256:artifact-checksum",
+                    }
+                ]
+            }
+        raise AssertionError(f"Unexpected GitHub API URL: {url}")
+
+    monkeypatch.setattr(manifest, "_api_json", fake_api_json)
+
+    record = manifest._evidence_records("owner/repository", "token", current_sha)[0]
+
+    assert record["freshness"] == "CURRENT"
+    assert record["source_branch"] == feature_branch
+    assert record["errors"] == []
+
+
+def test_identifiability_artifact_from_a_different_commit_is_rejected(monkeypatch) -> None:
+    spec = next(item for item in manifest.SOURCE_SPECS if item["role"] == "identifiability")
+    monkeypatch.setattr(manifest, "SOURCE_SPECS", (spec,))
+    monkeypatch.setenv("IDENTIFIABILITY_RUN_ID", "12345")
+
+    def fake_api_json(url: str, token: str) -> dict:
+        if url.endswith("/actions/runs/12345"):
+            return {
+                "status": "completed",
+                "conclusion": "success",
+                "path": ".github/workflows/ci.yml",
+                "head_branch": "main",
+                "head_sha": "b" * 40,
+            }
+        if url.endswith("/actions/runs/12345/artifacts?per_page=100"):
+            return {
+                "artifacts": [
+                    {
+                        "id": 987,
+                        "name": "mmm-decision-lab-evidence-py3.12",
+                        "expired": False,
+                        "digest": "sha256:artifact-checksum",
+                    }
+                ]
+            }
+        raise AssertionError(f"Unexpected GitHub API URL: {url}")
+
+    monkeypatch.setattr(manifest, "_api_json", fake_api_json)
+
+    record = manifest._evidence_records("owner/repository", "token", "a" * 40)[0]
+
+    assert record["freshness"] == "MISMATCHED"
+    assert any("Source commit mismatch" in error for error in record["errors"])
