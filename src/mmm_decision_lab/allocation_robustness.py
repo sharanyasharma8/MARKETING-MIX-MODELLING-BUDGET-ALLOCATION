@@ -273,27 +273,142 @@ def review_response_curves(
     }
 
 
+def summarize_optimized_allocation_draws(
+    source: str | Path | pd.DataFrame,
+    channels: list[str] | tuple[str, ...],
+    *,
+    expected_draw_count: int | None = None,
+    total_budget: float | None = None,
+    total_budget_tolerance: float = 1e-6,
+) -> dict[str, Any]:
+    """Validate aligned draw-level allocations and summarize channel uncertainty."""
+    frame = _load_frame(source)
+    required = {"chain", "draw", "channel", "spend", "share"}
+    names = _columns(frame)
+    missing = sorted(required - set(names))
+    if missing:
+        raise ValueError(f"Allocation draw export is missing required columns: {missing}.")
+    frame = frame.rename(columns={names[name]: name for name in required})
+    if frame.empty:
+        raise ValueError("Allocation draw export must contain at least one draw.")
+    frame["channel"] = frame["channel"].astype(str)
+    expected_channels = [str(channel) for channel in channels]
+    if len(set(expected_channels)) != len(expected_channels) or not expected_channels:
+        raise ValueError("channels must be a non-empty sequence of unique names.")
+    observed_channels = set(frame["channel"])
+    if observed_channels != set(expected_channels):
+        raise ValueError(
+            "Allocation draw channels do not match the paid-channel set: "
+            f"expected={sorted(expected_channels)}, observed={sorted(observed_channels)}."
+        )
+    if frame.duplicated(["chain", "draw", "channel"]).any():
+        raise ValueError("Allocation draw export contains duplicate chain/draw/channel rows.")
+    frame["spend"] = pd.to_numeric(frame["spend"], errors="coerce")
+    frame["share"] = pd.to_numeric(frame["share"], errors="coerce")
+    if not np.isfinite(frame[["spend", "share"]].to_numpy(dtype=float)).all():
+        raise ValueError("Allocation draw export contains non-finite spend or share values.")
+    if (frame["spend"] < 0).any() or (frame["share"] < 0).any():
+        raise ValueError("Allocation draw spend and shares must be non-negative.")
+
+    grouped = frame.groupby(["chain", "draw"], sort=True, dropna=False)
+    channel_counts = grouped["channel"].nunique()
+    row_counts = grouped.size()
+    if not (channel_counts.eq(len(expected_channels)) & row_counts.eq(len(expected_channels))).all():
+        raise ValueError("Every posterior draw must contain exactly one row for every paid channel.")
+    draw_count = int(len(channel_counts))
+    if expected_draw_count is not None and draw_count != expected_draw_count:
+        raise ValueError(
+            f"Expected {expected_draw_count} joint posterior draws, found {draw_count}."
+        )
+    per_draw = grouped.agg(total_spend=("spend", "sum"), total_share=("share", "sum"))
+    if not np.allclose(per_draw["total_share"], 1.0, rtol=0.0, atol=total_budget_tolerance):
+        raise ValueError("Channel shares must sum to one within every posterior draw.")
+    if total_budget is not None and not np.allclose(
+        per_draw["total_spend"], total_budget, rtol=0.0,
+        atol=max(abs(total_budget) * total_budget_tolerance, 1e-8),
+    ):
+        raise ValueError("The fixed total budget is not preserved in every posterior draw.")
+
+    wide_spend = frame.pivot(index=["chain", "draw"], columns="channel", values="spend")
+    wide_share = frame.pivot(index=["chain", "draw"], columns="channel", values="share")
+    wide_spend = wide_spend.reindex(columns=expected_channels)
+    wide_share = wide_share.reindex(columns=expected_channels)
+    channel_summary: dict[str, dict[str, float]] = {}
+    for channel in expected_channels:
+        spend = wide_spend[channel].to_numpy(dtype=float)
+        share = wide_share[channel].to_numpy(dtype=float)
+        channel_summary[channel] = {
+            "spend_mean": float(np.mean(spend)),
+            "spend_median": float(np.median(spend)),
+            "spend_sd": float(np.std(spend, ddof=1)) if draw_count > 1 else 0.0,
+            "spend_q05": float(np.quantile(spend, 0.05)),
+            "spend_q95": float(np.quantile(spend, 0.95)),
+            "share_mean": float(np.mean(share)),
+            "share_median": float(np.median(share)),
+            "share_sd": float(np.std(share, ddof=1)) if draw_count > 1 else 0.0,
+            "share_q05": float(np.quantile(share, 0.05)),
+            "share_q95": float(np.quantile(share, 0.95)),
+        }
+    correlations = wide_share.corr().to_dict()
+    return {
+        "status": "assessed",
+        "draw_count": draw_count,
+        "chain_count": int(frame["chain"].nunique()),
+        "channel_count": len(expected_channels),
+        "fixed_total_budget": float(total_budget) if total_budget is not None else None,
+        "share_sum_max_abs_error": float(np.max(np.abs(per_draw["total_share"].to_numpy() - 1.0))),
+        "spend_sum_max_abs_error": (
+            float(np.max(np.abs(per_draw["total_spend"].to_numpy() - total_budget)))
+            if total_budget is not None else None
+        ),
+        "channel_summary": channel_summary,
+        "share_correlation": correlations,
+        "interpretation": (
+            "These are conditional optimizer allocations obtained by re-optimizing each aligned "
+            "joint posterior draw. They quantify parameter-draw sensitivity under Meridian's "
+            "additive-channel response and fixed flighting/cost assumptions. They are not a real "
+            "campaign recommendation or a predictive distribution for observed outcomes."
+        ),
+    }
+
+
 def allocation_uncertainty_status(
     *,
     posterior_return_intervals_available: bool = False,
     posterior_return_intervals_complete: bool = False,
+    draw_level_allocation_summary: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Describe what the fixed-spend optimizer export cannot establish."""
+    """Describe whether re-optimized posterior allocation draws were assessed."""
+    draw_level_available = (
+        isinstance(draw_level_allocation_summary, Mapping)
+        and draw_level_allocation_summary.get("status") == "assessed"
+        and int(draw_level_allocation_summary.get("draw_count", 0)) > 0
+    )
     return {
-        "status": "not_assessed",
-        "optimized_spend_draw_distribution_available": False,
+        "status": "assessed" if draw_level_available else "not_assessed",
+        "optimized_spend_draw_distribution_available": bool(draw_level_available),
+        "draw_count": (
+            int(draw_level_allocation_summary["draw_count"])
+            if draw_level_available else 0
+        ),
         "posterior_return_intervals_available": bool(posterior_return_intervals_available),
         "posterior_return_intervals_complete": bool(posterior_return_intervals_complete),
         "reason": (
-            "Meridian budget_optimized.csv reports posterior intervals for incremental outcome, ROI "
-            "and mROI conditional on one selected spend vector. Its spend column is fixed across "
-            "mean and interval rows, so it does not provide draw-by-draw optimized spend vectors "
-            "or a joint posterior distribution over allocations."
+            "Aligned joint posterior draws were re-optimized over Meridian's discrete spend grid. "
+            "The resulting draw-by-draw spend vectors are available for channel allocation summaries."
+            if draw_level_available else
+            "Meridian budget_optimized.csv reports posterior return intervals conditional on one "
+            "selected spend vector. Those rows do not contain draw-by-draw optimized spend vectors. "
+            "Allocation uncertainty remains unassessed until aligned joint posterior draws are "
+            "re-optimized and their channel spend shares are summarized."
         ),
         "required_evidence": (
-            "Re-optimize under aligned joint posterior draws, preserve the resulting spend vector "
-            "for each draw, and summarize channel spend/share distributions and allocation "
-            "probabilities. Marginal channel return intervals cannot be used as a substitute."
+            "Keep chain/draw identifiers aligned across channels, re-optimize every draw under the "
+            "same fixed-budget and spend constraints, and validate that every draw preserves the "
+            "total budget. Do not combine marginal channel intervals as a substitute."
+            if not draw_level_available else
+            "Interpret the allocation distribution together with convergence, sampler and response-curve "
+            "diagnostics. A generated distribution does not override failed model diagnostics."
         ),
     }
 
