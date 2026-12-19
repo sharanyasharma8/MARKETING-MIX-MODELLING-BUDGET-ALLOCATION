@@ -38,7 +38,7 @@ The Astro project uses:
 
 The explicit Python 3.12 image matches the package's `requires-python = ">=3.11,<3.13"` constraint. The Astro build installs OS packages from `packages.txt` and Python dependencies from `requirements.txt`. Those Python requirements mirror the core dependencies and Spark extra in `pyproject.toml`; keep the two declarations aligned when changing runtime dependencies.
 
-The Dockerfile copies `src/mmm_decision_lab` into the DAG directory and adds that directory to `PYTHONPATH`. This happens after the Runtime image's dependency-install hook, avoiding an editable install before the project source is present. CI builds the image and checks that the project package, DuckDB, Polars and PySpark can be imported from inside it.
+The Dockerfile copies `src/mmm_decision_lab` into the project root, outside the Airflow DAG-discovery directory, and adds the project root to `PYTHONPATH`. This happens after the Runtime image's dependency-install hook, avoiding an editable install before the project source is present and preventing Airflow from treating package modules as DAG files. CI builds the image, checks the project package and Spark imports, and parses the DAG using the Airflow version bundled in the image.
 
 ## Run locally
 
