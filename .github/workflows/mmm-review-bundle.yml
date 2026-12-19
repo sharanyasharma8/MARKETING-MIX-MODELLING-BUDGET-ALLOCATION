@@ -329,25 +329,37 @@ jobs:
                   raise SystemExit(f"CI run {supplied_run_id} has no unexpired {artifact_name!r} artifact.")
               selected_run_id = supplied_run_id
           else:
-              query = urllib.parse.urlencode({"head_sha": commit_sha, "per_page": 100})
-              data = get_json(f"actions/runs?{query}")
-              candidates = [
-                  run for run in data.get("workflow_runs", [])
-                  if run.get("path") == ".github/workflows/ci.yml"
-                  and run.get("head_sha") == commit_sha
-                  and run.get("status") == "completed"
-                  and run.get("conclusion") == "success"
-              ]
-              candidates.sort(
-                  key=lambda run: run.get("run_started_at") or run.get("created_at") or "",
-                  reverse=True,
-              )
+              import time
+
               selected_run_id = None
-              for candidate in candidates:
-                  candidate_id = str(candidate["id"])
-                  if has_artifact(candidate_id):
-                      selected_run_id = candidate_id
+              for attempt in range(20):
+                  query = urllib.parse.urlencode({"head_sha": commit_sha, "per_page": 100})
+                  data = get_json(f"actions/runs?{query}")
+                  candidates = [
+                      run for run in data.get("workflow_runs", [])
+                      if run.get("path") == ".github/workflows/ci.yml"
+                      and run.get("head_sha") == commit_sha
+                      and run.get("status") == "completed"
+                      and run.get("conclusion") == "success"
+                  ]
+                  candidates.sort(
+                      key=lambda run: run.get("run_started_at") or run.get("created_at") or "",
+                      reverse=True,
+                  )
+                  for candidate in candidates:
+                      candidate_id = str(candidate["id"])
+                      if has_artifact(candidate_id):
+                          selected_run_id = candidate_id
+                          break
+                  if selected_run_id is not None:
                       break
+                  if attempt < 19:
+                      print(
+                          f"No successful CI artifact found for {commit_sha}; "
+                          f"checking again ({attempt + 1}/20)."
+                      )
+                      time.sleep(15)
+
               if selected_run_id is None:
                   raise SystemExit(
                       f"No successful CI run for {commit_sha} has an unexpired {artifact_name!r} artifact."
