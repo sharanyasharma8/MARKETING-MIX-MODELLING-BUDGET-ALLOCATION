@@ -6,6 +6,15 @@ The Airflow DAG coordinates the repository's existing PySpark ETL and chronologi
 
 The DAG, `mmm_spark_pipeline`, contains four tasks:
 
+```mermaid
+flowchart TD
+    A["verify_source"] --> B["run_spark_etl"]
+    B --> C["run_chronological_baseline"]
+    A --> D["write_run_manifest"]
+    B --> D
+    C --> D
+```
+
 | Task | Responsibility |
 |---|---|
 | `verify_source` | Download the pinned source CSV and verify its Git blob SHA-1. |
