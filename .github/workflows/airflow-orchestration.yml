@@ -35,6 +35,10 @@ jobs:
       - name: Lint the DAG and its tests
         run: ruff check dags/mmm_spark_pipeline.py tests/airflow/test_airflow_dag.py
 
+
+      - name: Build the Astro Runtime image
+        run: docker build --pull --progress=plain -t mmm-decision-lab-astro:ci .
+
       - name: Parse the DAG and verify the dependency graph
         env:
           AIRFLOW_HOME: /tmp/airflow-home
