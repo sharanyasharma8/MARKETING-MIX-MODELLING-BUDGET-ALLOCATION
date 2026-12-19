@@ -133,9 +133,9 @@ def summarize_predictive_validation(
 
     if geo["time"].min() != national["time"].min() or geo["time"].max() != national["time"].max():
         raise ValueError("Geo and national model-fit exports must cover the same date range.")
-    if (geo["time"].max() <= training_cutoff).any():
+    if geo["time"].max() <= training_cutoff:
         raise ValueError("The model-fit exports do not contain any holdout dates.")
-    if (geo["time"].min() > training_cutoff).any():
+    if geo["time"].min() > training_cutoff:
         raise ValueError("The model-fit exports do not contain any training dates.")
 
     rows: list[dict[str, Any]] = []
@@ -182,6 +182,18 @@ def summarize_predictive_validation(
         (metrics["scope"] == "national") & (metrics["evaluation_set"] == "Test")
     ].iloc[0]
     holdout_dates = national.loc[national["time"] > training_cutoff, "time"]
+    def json_row(row: pd.Series) -> dict[str, Any]:
+        return {
+            key: (
+                value.item()
+                if isinstance(value, np.generic)
+                else None
+                if pd.isna(value)
+                else value
+            )
+            for key, value in row.to_dict().items()
+        }
+
     report = {
         "schema_version": 1,
         "training_end": training_cutoff.date().isoformat(),
@@ -193,10 +205,12 @@ def summarize_predictive_validation(
         "all_heldout_geographies_have_negative_r_squared": bool(
             len(geo_holdout) > 0 and (geo_holdout["r_squared"] < 0).all()
         ),
-        "national_holdout": national_holdout.to_dict(),
-        "pooled_geo_holdout": metrics.loc[
-            (metrics["scope"] == "pooled_geo") & (metrics["evaluation_set"] == "Test")
-        ].iloc[0].to_dict(),
+        "national_holdout": json_row(national_holdout),
+        "pooled_geo_holdout": json_row(
+            metrics.loc[
+                (metrics["scope"] == "pooled_geo") & (metrics["evaluation_set"] == "Test")
+            ].iloc[0]
+        ),
         "interpretation": (
             "Predictive diagnostics on the supplied simulated panel. Geo-level and "
             "national metrics use different aggregation levels and are not directly "
