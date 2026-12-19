@@ -56,7 +56,21 @@ def extract_optimized_return_intervals(
         summary: dict[str, Any] = {
             "status": "available",
             "spend_interpretation": "fixed selected optimizer spend; not a posterior spend distribution",
+            "selected_optimizer_spend": None,
+            "spend_is_fixed_across_return_intervals": None,
         }
+        spend_col = names.get("spend")
+        if spend_col is not None:
+            spend_values = pd.to_numeric(rows[spend_col], errors="coerce").dropna().to_numpy(dtype=float)
+            if spend_values.size:
+                summary["selected_optimizer_spend"] = float(spend_values[0])
+                summary["spend_values_across_summary_rows"] = sorted(set(float(value) for value in spend_values))
+                summary["spend_is_fixed_across_return_intervals"] = bool(
+                    np.allclose(spend_values, spend_values[0], rtol=1e-9, atol=1e-6)
+                )
+                if not summary["spend_is_fixed_across_return_intervals"]:
+                    summary["status"] = "review_required"
+                    summary["reason"] = "Spend differs across posterior return summary rows; conditional fixed-spend interpretation is not established."
         for metric in RETURN_METRICS:
             column = names.get(metric)
             values: dict[str, float | None] = {}
