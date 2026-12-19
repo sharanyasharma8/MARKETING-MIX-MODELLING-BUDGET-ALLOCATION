@@ -92,3 +92,14 @@ def test_campaign_gate_fails_closed():
     assert result["disposition"] == "DECLINE_REAL_CAMPAIGN_ALLOCATION"
     assert result["status"] == "not_approved"
     assert any("simulated" in reason for reason in result["reasons"])
+
+
+
+def test_malformed_response_curve_evidence_is_unavailable_not_a_pass():
+    result = review_response_curves(
+        pd.DataFrame({"channel": CHANNELS, "spend": [10.0, 20.0, 30.0]}),
+        CHANNELS,
+        {"Channel0": 10.0, "Channel1": 20.0, "Channel2": 30.0},
+    )
+    assert result["status"] == "unavailable"
+    assert all(row["status"] == "unavailable" for row in result["channels"].values())
