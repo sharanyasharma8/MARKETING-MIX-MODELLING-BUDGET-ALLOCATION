@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("airflow")
-from airflow.dag_processing.dagbag import DagBag  # noqa: E402
+try:
+    from airflow.dag_processing.dagbag import DagBag
+except ImportError:
+    pytest.skip("Apache Airflow 3 is not installed", allow_module_level=True)
 
 
 def _load_dag():
