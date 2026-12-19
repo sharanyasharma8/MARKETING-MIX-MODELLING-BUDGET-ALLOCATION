@@ -360,3 +360,26 @@ All eight individual held-out geographies have negative within-geography R² and
 The review reports approximately 20.09% positive held-out bias. Its pooled model wMAPE (30.43%) is worse than the same-week cross-sectional naive benchmark (27.80%). The eight-cluster bootstrap is a descriptive sensitivity range with substantial uncertainty, not a precise population-of-markets interval. No posterior predictive intervals were generated because the retained sampler groups did not include the required held-out posterior-predictive draws.
 
 Conclusion: the evidence does not establish geographic transportability. It applies to one deterministic split of simulated geographies and does not prove performance in real markets, causal validity, experimental calibration or campaign readiness. Keep `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS` unchanged.
+
+
+## Geographic OLS benchmark without geography fixed effects
+
+The geography evaluation now includes a transparent OLS comparator fitted on the
+32 training geographies across the full panel. Held-out geography KPI rows are not
+used in fitting. The benchmark uses the common per-capita media, control, promotion
+and time features, but omits geography fixed effects because those effects cannot
+be estimated for unseen geographies.
+
+The output includes pooled and per-geography errors and 90% observation prediction
+interval coverage where the fitted statsmodels version supports it. These are
+frequentist OLS intervals on a transformed log-per-capita outcome, not Bayesian
+credible intervals.
+
+## Meridian posterior interval coverage
+
+The existing 90% Meridian expected-versus-actual output includes posterior mean,
+lower and upper expected-KPI summaries by geo and week. Per-geography reporting now
+records interval coverage, average width and width relative to actual KPI for the
+training and held-out cohorts. This is a descriptive within-panel check against
+observed KPI, not external calibration and not an observation-level predictive
+interval.
