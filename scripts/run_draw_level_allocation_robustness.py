@@ -208,6 +208,14 @@ class DrawLevelBudgetOptimizer(optimizer.BudgetOptimizer):
                 )
                 grid_values[row_index] = np.asarray(row, dtype=np.float64)
 
+            # Meridian evaluates padded grid cells at zero multiplier internally,
+            # then restores NaN outside each channel's spend range. Preserve that
+            # mask so padded cells cannot contaminate draw-grid reconciliation.
+            grid_values = np.where(
+                np.isnan(spend_grid[:, None, None, :]),
+                np.nan,
+                grid_values,
+            )
             yield draw_offset, grid_values
             draw_offset += batch_draws
 
