@@ -1,6 +1,6 @@
 # MMM Decision Lab: Marketing Mix Modelling and Budget Allocation
 
-CI: Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/ci.yml
+[![Core CI](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/ci.yml) [![Airflow orchestration](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/airflow-orchestration.yml/badge.svg?branch=main)](https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/actions/workflows/airflow-orchestration.yml)
 
 A reproducible, research-informed geo-level Marketing Mix Modelling (MMM) project built around Google's open-source Meridian framework. It demonstrates the workflow from data acquisition and quality checks to exploratory analysis, a transparent regression benchmark, Bayesian MMM diagnostics, channel contribution and ROI analysis, response curves and constrained budget allocation.
 
@@ -30,7 +30,7 @@ Statistical/campaign-use status: `NOT_APPROVED_FOR_REAL_CAMPAIGN_DECISIONS`. The
 
 The repository includes an Airflow DAG that coordinates the existing PySpark ETL rather than duplicating it. The DAG verifies the pinned source, runs Spark transformations and Parquet validation, checks the Polars output for parity, runs the chronological OLS benchmark, and writes a run manifest. Task dependencies, retries, and per-run artifact paths make the workflow repeatable and inspectable.
 
-The project is configured for local development with Astronomer Runtime and the Astro CLI. The DAG is manual by default because the source dataset is pinned to an immutable revision. Full setup, execution steps, output locations, and deployment boundaries are documented in [docs/AIRFLOW_ORCHESTRATION.md](docs/AIRFLOW_ORCHESTRATION.md).
+The project is configured for local development with Astronomer Runtime and the Astro CLI. The DAG is manual by default because the source dataset is pinned to an immutable revision. To try it locally, install Docker and the Astro CLI, run `astro dev start` from the repository root, then trigger `mmm_spark_pipeline` in the Airflow UI. Use `astro dev logs` to inspect the services and `astro dev stop` to shut them down. Full setup, outputs and deployment boundaries are documented in [the Airflow and Astronomer guide](docs/AIRFLOW_ORCHESTRATION.md).
 
 This orchestration runs the existing single-machine local Spark path on the project's compact simulated panel. It does not claim a distributed Spark cluster or production campaign-processing deployment. A multi-worker Astronomer deployment needs shared durable storage or an object-storage adaptation before tasks can safely exchange files across workers. Bayesian Meridian sampling remains a separately invoked workflow.
 
@@ -65,7 +65,7 @@ Pinned simulated CSV (immutable commit + Git blob verification)
 
 Technologies have distinct responsibilities:
 - Polars 2.2.0: default lazy CSV preparation and typed Parquet staging.
-- PySpark 4.3.0 (optional): typed local Spark DataFrame ETL and Parquet materialization; Java 17 or later is required.
+- PySpark 4.3.0 (optional): typed local Spark DataFrame ETL and Parquet materialization; Java 17 or later is required. The Astronomer Runtime image uses Java 21.
 - DuckDB 2.0.1: SQL checks, including direct reads of Spark Parquet output for duplicates, missingness, finite values, weekly gaps, panel balance and channel variation.
 - Google Meridian 2.2.2: the sole primary MMM engine.
 - statsmodels: transparent fixed-effects OLS benchmark.
@@ -264,7 +264,7 @@ See the reproducible runbook (Link: https://github.com/sharanyasharma8/MARKETING
     ruff check .
     pytest -q
 
-GitHub Actions runs Ruff and the full core pytest suite on Python 3.11 and 3.12, validates the pinned panel with Polars and DuckDB, executes the chronological OLS benchmark and runs the training-period-only channel-identifiability assessment. Core CI installs `.[dev]`, not the optional `[mmm]` extra, so the Meridian API adapter test is skipped when Google Meridian is not installed. To run the optional Meridian adapter tests locally, install `.[mmm,dev]`. Generated evidence is uploaded as a workflow artifact. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that a new Bayesian fit has completed or converged.
+GitHub Actions runs Ruff and the full core pytest suite on Python 3.11 and 3.12, validates the pinned panel with Polars and DuckDB, executes the chronological OLS benchmark and runs the training-period-only channel-identifiability assessment. The separate Airflow orchestration workflow installs Airflow, lints and parses the DAG, builds the Astro Runtime image, and smoke-tests the project and Spark imports inside that image. Core CI installs `.[dev]`, not the optional `[mmm]` extra, so the Meridian API adapter test is skipped when Google Meridian is not installed. To run the optional Meridian adapter tests locally, install `.[mmm,dev]`. Generated evidence is uploaded as a workflow artifact. CI does not run long Meridian MCMC sampling; a passing CI run is not proof that a new Bayesian fit has completed or converged.
 
 ## Documentation
 
