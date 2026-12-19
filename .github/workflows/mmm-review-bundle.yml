@@ -506,7 +506,7 @@ jobs:
           GEO_HEALTH_RUN_ID: ${{ inputs.geo_health_run_id || '47320126129' }}
           GEO_DIAGNOSTICS_RUN_ID: ${{ inputs.geo_diagnostics_run_id || '47320126129' }}
           GEO_TRANSPORTABILITY_RUN_ID: ${{ inputs.geo_transportability_run_id || '47529071237' }}
-          IDENTIFIABILITY_RUN_ID: ${{ inputs.identifiability_run_id || '47328402592' }}
+          IDENTIFIABILITY_RUN_ID: ${{ steps.resolve-identifiability.outputs.run_id }}
           REQUIRE_CLEAN_ROOM: ${{ inputs.require_clean_room || false }}
         run: python scripts/finalize_reproducibility_manifest.py --root .
 
