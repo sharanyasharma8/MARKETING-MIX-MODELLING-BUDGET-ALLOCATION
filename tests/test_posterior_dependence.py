@@ -14,7 +14,12 @@ class FakeArray:
     def __init__(self, values, dims, coords):
         self.values = np.asarray(values, dtype=float)
         self.dims = tuple(dims)
-        self.coords = {name: SimpleNamespace(values=np.asarray(items)) for name, items in coords.items()}
+        self.coords = {
+            name: SimpleNamespace(
+                values=np.asarray(items.values if hasattr(items, "values") else items)
+            )
+            for name, items in coords.items()
+        }
 
     def transpose(self, *dims):
         axes = [self.dims.index(name) for name in dims]
