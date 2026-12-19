@@ -388,9 +388,13 @@ def _fake_components():
     return SimpleNamespace(
         arviz=FakeArviz(),
         tfp_jax=SimpleNamespace(
-            distributions=SimpleNamespace(LogNormal=lambda *args, **kwargs: (args, kwargs))
+            distributions=SimpleNamespace(
+                LogNormal=lambda *args, **kwargs: (args, kwargs),
+                Beta=lambda *args, **kwargs: (args, kwargs),
+                TruncatedNormal=lambda *args, **kwargs: (args, kwargs),
+            )
         ),
-        constants=SimpleNamespace(ROI_M="roi_m"),
+        constants=SimpleNamespace(ROI_M="roi_m", ALPHA_M="alpha_m", EC_M="ec_m"),
         optimizer=SimpleNamespace(BudgetOptimizer=FakeOptimizer),
         visualizer=SimpleNamespace(
             MediaSummary=FakeMediaSummary,
@@ -423,12 +427,12 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
         scenario_ids=selected,
     )
 
-    assert result["manifest"]["scenario_count"] == 7
+    assert result["manifest"]["scenario_count"] == len(selected)
     assert result["manifest"]["holdout_start"] == "2023-07-10"
     assert result["manifest"]["holdout_end"] == "2023-08-07"
     assert result["manifest"]["training_end"] == "2023-07-03"
     assert result["manifest"]["seed"] == 41
-    assert result["manifest"]["completed_scenarios"] == 7
+    assert result["manifest"]["completed_scenarios"] == len(selected)
     assert result["manifest"]["decision_evidence_eligible_scenarios"] == 0
     assert result["stability"].empty
     assert all(
@@ -461,8 +465,8 @@ def test_runner_uses_paired_holdout_seed_and_training_only_outputs(panel, tmp_pa
     assert {
         model.kwargs["model_spec"]["saturation_spec"] for model in FakeModel.instances
     } == {"hill", "none"}
-    assert len(result["roi_metrics"]) == 7 * len(CHANNELS)
-    assert len(result["allocations"]) == 7 * len(CHANNELS)
+    assert len(result["roi_metrics"]) == len(selected) * len(CHANNELS)
+    assert len(result["allocations"]) == len(selected) * len(CHANNELS)
     assert "Smoke-only evidence" in (tmp_path / "sensitivity_report.md").read_text()
     assert (tmp_path / "sensitivity_matrix.csv").exists()
     assert (tmp_path / "sensitivity_ranking_stability.csv").exists()
