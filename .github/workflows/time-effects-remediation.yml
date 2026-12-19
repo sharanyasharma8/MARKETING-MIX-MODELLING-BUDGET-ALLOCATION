@@ -88,10 +88,10 @@ jobs:
               --seed 2026 \
               --spend-constraint 0.30 \
               --train-only-aks \
-              --aks-min-internal-knots 2 \
+              --aks-min-internal-knots 0 \
               --aks-max-internal-knots "$cap" \
-              --aks-base-penalty-min 10 \
-              --aks-base-penalty-max 200 \
+              --aks-base-penalty-min 0.01 \
+              --aks-base-penalty-max 100 \
               --aks-penalty-points 100 \
               --output "$output"; then
               echo "Fit process completed for cap=$cap"
