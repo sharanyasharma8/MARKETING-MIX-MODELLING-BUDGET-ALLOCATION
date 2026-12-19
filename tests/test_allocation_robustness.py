@@ -78,9 +78,13 @@ def test_response_curve_review_interpolates_and_flags_out_of_grid_spend():
 
 
 def test_allocation_uncertainty_is_not_claimed_from_return_intervals():
-    result = allocation_uncertainty_status()
+    result = allocation_uncertainty_status(
+        posterior_return_intervals_available=True,
+        posterior_return_intervals_complete=True,
+    )
     assert result["status"] == "not_assessed"
     assert result["posterior_return_intervals_available"] is True
+    assert result["posterior_return_intervals_complete"] is True
     assert result["optimized_spend_draw_distribution_available"] is False
 
 
