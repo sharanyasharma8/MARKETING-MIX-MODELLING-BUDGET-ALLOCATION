@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+import pathlib
+import typing
 
-import numpy as np
-import pandas as pd
+import numpy
+import pandas
 
 
 _REQUIRED_GEO_COLUMNS = {"geo", "time", "metric", "expected", "actual"}
@@ -15,8 +15,8 @@ _REQUIRED_NATIONAL_COLUMNS = {"time", "metric", "expected", "actual"}
 _METRICS = {"mean", "ci_lo", "ci_hi"}
 
 
-def _load_fit_rows(path: Path, *, include_geo: bool) -> pd.DataFrame:
-    frame = pd.read_csv(path)
+def _load_fit_rows(path: pathlib.Path, *, include_geo: bool) -> pandas.DataFrame:
+    frame = pandas.read_csv(path)
     required = _REQUIRED_GEO_COLUMNS if include_geo else _REQUIRED_NATIONAL_COLUMNS
     missing = sorted(required.difference(frame.columns))
     if missing:
@@ -24,7 +24,7 @@ def _load_fit_rows(path: Path, *, include_geo: bool) -> pd.DataFrame:
 
     keys = ["geo", "time"] if include_geo else ["time"]
     frame = frame.copy()
-    frame["time"] = pd.to_datetime(frame["time"], errors="raise")
+    frame["time"] = pandas.to_datetime(frame["time"], errors="raise")
     frame["metric"] = frame["metric"].astype(str)
     if not set(frame["metric"].unique()).issuperset(_METRICS):
         raise ValueError(f"{path} must contain mean, ci_lo and ci_hi metric rows.")
@@ -42,9 +42,9 @@ def _load_fit_rows(path: Path, *, include_geo: bool) -> pd.DataFrame:
 
     numeric = ["expected", "actual", "ci_lo", "ci_hi"]
     for column in numeric:
-        merged[column] = pd.to_numeric(merged[column], errors="coerce")
+        merged[column] = pandas.to_numeric(merged[column], errors="coerce")
     values = merged[numeric].to_numpy(dtype=float)
-    if not np.isfinite(values).all():
+    if not numpy.isfinite(values).all():
         raise ValueError(f"{path} contains non-finite predictions, actuals or interval bounds.")
     if (merged["ci_lo"] > merged["ci_hi"]).any():
         raise ValueError(f"{path} contains lower interval bounds above upper bounds.")
@@ -54,25 +54,25 @@ def _load_fit_rows(path: Path, *, include_geo: bool) -> pd.DataFrame:
     return merged
 
 
-def _score(frame: pd.DataFrame) -> dict[str, Any]:
+def _score(frame: pandas.DataFrame) -> dict[str, typing.Any]:
     actual = frame["actual"].to_numpy(dtype=float)
     expected = frame["expected"].to_numpy(dtype=float)
     error = expected - actual
-    absolute_actual = np.abs(actual)
-    denominator = float(np.square(actual - actual.mean()).sum())
+    absolute_actual = numpy.abs(actual)
+    denominator = float(numpy.square(actual - actual.mean()).sum())
     r_squared = (
-        1.0 - float(np.square(error).sum()) / denominator
+        1.0 - float(numpy.square(error).sum()) / denominator
         if len(actual) >= 2 and denominator > 0
         else None
     )
     nonzero = absolute_actual > 0
     mape = (
-        float(np.mean(np.abs(error[nonzero]) / absolute_actual[nonzero]))
+        float(numpy.mean(numpy.abs(error[nonzero]) / absolute_actual[nonzero]))
         if nonzero.any()
         else None
     )
     total_actual = float(absolute_actual.sum())
-    wmape = float(np.abs(error).sum() / total_actual) if total_actual > 0 else None
+    wmape = float(numpy.abs(error).sum() / total_actual) if total_actual > 0 else None
     mean_actual = float(absolute_actual.mean())
     interval_width = frame["ci_hi"].to_numpy(dtype=float) - frame["ci_lo"].to_numpy(
         dtype=float
@@ -80,28 +80,28 @@ def _score(frame: pd.DataFrame) -> dict[str, Any]:
     return {
         "observation_count": int(len(frame)),
         "r_squared": r_squared,
-        "mae": float(np.mean(np.abs(error))),
-        "rmse": float(np.sqrt(np.mean(np.square(error)))),
+        "mae": float(numpy.mean(numpy.abs(error))),
+        "rmse": float(numpy.sqrt(numpy.mean(numpy.square(error)))),
         "mape": mape,
         "wmape": wmape,
-        "mean_error_expected_minus_actual": float(np.mean(error)),
+        "mean_error_expected_minus_actual": float(numpy.mean(error)),
         "mean_error_pct_of_mean_abs_actual": (
-            float(np.mean(error) / mean_actual * 100.0) if mean_actual > 0 else None
+            float(numpy.mean(error) / mean_actual * 100.0) if mean_actual > 0 else None
         ),
         "interval_coverage": float(
-            np.mean(
+            numpy.mean(
                 (actual >= frame["ci_lo"].to_numpy(dtype=float))
                 & (actual <= frame["ci_hi"].to_numpy(dtype=float))
             )
         ),
-        "mean_interval_width": float(np.mean(interval_width)),
+        "mean_interval_width": float(numpy.mean(interval_width)),
         "mean_interval_width_over_mean_abs_actual": (
-            float(np.mean(interval_width) / mean_actual) if mean_actual > 0 else None
+            float(numpy.mean(interval_width) / mean_actual) if mean_actual > 0 else None
         ),
     }
 
 
-def _evaluation_slices(frame: pd.DataFrame, training_end: pd.Timestamp):
+def _evaluation_slices(frame: pandas.DataFrame, training_end: pandas.Timestamp):
     dates = frame["time"]
     return {
         "Train": frame.loc[dates <= training_end],
@@ -111,23 +111,23 @@ def _evaluation_slices(frame: pd.DataFrame, training_end: pd.Timestamp):
 
 
 def summarize_predictive_validation(
-    geo_fit_csv: Path,
-    national_fit_csv: Path,
-    output_dir: Path,
+    geo_fit_csv: pathlib.Path,
+    national_fit_csv: pathlib.Path,
+    output_dir: pathlib.Path,
     *,
     training_end: str,
-) -> dict[str, Any]:
+) -> dict[str, typing.Any]:
     """Write per-geo, pooled-geo and national holdout metrics from Meridian exports.
 
     National intervals must come from Meridian's aggregate-geography output. Summing
     per-geo marginal interval endpoints would not preserve posterior covariance.
     """
-    training_cutoff = pd.Timestamp(training_end)
-    if pd.isna(training_cutoff):
+    training_cutoff = pandas.Timestamp(training_end)
+    if pandas.isna(training_cutoff):
         raise ValueError("training_end must be a valid date.")
 
-    geo = _load_fit_rows(Path(geo_fit_csv), include_geo=True)
-    national = _load_fit_rows(Path(national_fit_csv), include_geo=False)
+    geo = _load_fit_rows(pathlib.Path(geo_fit_csv), include_geo=True)
+    national = _load_fit_rows(pathlib.Path(national_fit_csv), include_geo=False)
     if geo.empty or national.empty:
         raise ValueError("Geo and national model-fit exports must not be empty.")
 
@@ -138,7 +138,7 @@ def summarize_predictive_validation(
     if geo["time"].min() > training_cutoff:
         raise ValueError("The model-fit exports do not contain any training dates.")
 
-    rows: list[dict[str, Any]] = []
+    rows: list[dict[str, typing.Any]] = []
     geo_slices = _evaluation_slices(geo, training_cutoff)
     for evaluation_set, subset in geo_slices.items():
         rows.append(
@@ -169,8 +169,8 @@ def summarize_predictive_validation(
             }
         )
 
-    metrics = pd.DataFrame.from_records(rows)
-    output_dir = Path(output_dir)
+    metrics = pandas.DataFrame.from_records(rows)
+    output_dir = pathlib.Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     metrics_path = output_dir / "predictive_validation_metrics.csv"
     metrics.to_csv(metrics_path, index=False)
@@ -182,13 +182,13 @@ def summarize_predictive_validation(
         (metrics["scope"] == "national") & (metrics["evaluation_set"] == "Test")
     ].iloc[0]
     holdout_dates = national.loc[national["time"] > training_cutoff, "time"]
-    def json_row(row: pd.Series) -> dict[str, Any]:
+    def json_row(row: pandas.Series) -> dict[str, typing.Any]:
         return {
             key: (
                 value.item()
-                if isinstance(value, np.generic)
+                if isinstance(value, numpy.generic)
                 else None
-                if pd.isna(value)
+                if pandas.isna(value)
                 else value
             )
             for key, value in row.to_dict().items()
