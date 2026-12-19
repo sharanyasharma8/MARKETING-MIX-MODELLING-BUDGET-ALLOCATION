@@ -74,10 +74,19 @@ identifies a deterministic prior. A constant value under a stochastic or unknown
 prior remains unresolved. High posterior correlation is a warning about parameter
 trade-offs, not proof of non-identifiability.
 
-Posterior correlation results are generated only when the fit pipeline is rerun.
-No correlation coefficients are claimed from the saved CSV summary because
-marginal means, standard deviations and interval endpoints are insufficient to
-reconstruct posterior dependence.
+The retained meridian_model.binpb contains the fitted posterior draws. The
+saved-artifact verification script restores this exact model with Meridian's
+serializer and recalculates posterior dependence without invoking MCMC. It writes
+the three files above alongside the verified convergence exports. The marginal CSV
+summary alone would not be sufficient to reconstruct posterior dependence, but the
+serialized posterior is.
+
+The same verification pass now recreates national expected-versus-actual results
+using the saved posterior and the existing temporal training/holdout IDs. It reports
+MAE, RMSE, bias, wMAPE, R-squared where defined, and 90% interval coverage and
+width by evaluation population. The intervals describe posterior uncertainty in
+expected KPI, not observation-level predictive intervals. They are internal
+diagnostics on the simulated panel, not external predictive validation.
 
 ## Prior sensitivity
 
