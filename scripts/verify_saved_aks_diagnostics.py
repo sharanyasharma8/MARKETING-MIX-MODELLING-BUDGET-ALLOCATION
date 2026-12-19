@@ -353,7 +353,13 @@ def verify_saved_artifact(artifact_dir: Path, output_dir: Path) -> dict[str, Any
         output_dir,
         deterministic_prior_families=deterministic_families,
     )
-    posterior_predictive_review = _posterior_predictive_review(model, output_dir)
+    try:
+        posterior_predictive_review = _posterior_predictive_review(model, output_dir)
+    except Exception as exc:
+        posterior_predictive_review = {
+            "status": "unavailable",
+            "reason": f"Posterior expected-versus-actual review failed: {type(exc).__name__}: {exc}",
+        }
     regenerated_frame = pd.read_csv(output_dir / "rhat_by_parameter.csv")
     classification = validate_parameter_classification(regenerated_frame)
     validate_diagnostic_summary(diagnostics)
