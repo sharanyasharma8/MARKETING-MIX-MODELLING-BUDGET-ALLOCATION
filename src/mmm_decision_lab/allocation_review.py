@@ -21,6 +21,7 @@ from mmm_decision_lab.allocation_robustness import (
     allocation_uncertainty_status,
     extract_optimized_return_intervals,
     real_campaign_recommendation_gate,
+    summarize_optimized_allocation_draws,
     review_response_curves,
 )
 
@@ -446,6 +447,7 @@ def audit_allocation(
     historical_panel_csv: str | Path | pd.DataFrame | None = None,
     summary_metrics_csv: str | Path | pd.DataFrame | None = None,
     response_curves_csv: str | Path | pd.DataFrame | None = None,
+    allocation_draws_csv: str | Path | pd.DataFrame | None = None,
     spend_constraint_lower: float | Mapping[str, float] = DEFAULT_SPEND_CONSTRAINT,
     spend_constraint_upper: float | Mapping[str, float] = DEFAULT_SPEND_CONSTRAINT,
     budget_tolerance: float = DEFAULT_BUDGET_TOLERANCE,
@@ -535,6 +537,12 @@ def audit_allocation(
     meridian_round_factor = _meridian_round_factor(total_baseline, meridian_grid_gtol)
     meridian_rounding_unit = float(10 ** (-meridian_round_factor))
 
+    allocation_draw_summary = (
+        summarize_optimized_allocation_draws(
+            allocation_draws_csv, channels, total_budget=total_proposed
+        )
+        if allocation_draws_csv is not None else None
+    )
     summary_metrics = _summary_metric_values(summary_metrics_csv, channels)
     historical = _historical_weekly_spend(
         historical_panel_csv, channels, optimization_start, optimization_end, support_quantiles
@@ -963,15 +971,21 @@ def audit_allocation(
         "allocation_uncertainty": allocation_uncertainty_status(
             posterior_return_intervals_available=bool(channels_with_any_optimized_return_intervals),
             posterior_return_intervals_complete=optimized_return_intervals_complete,
+            draw_level_allocation_summary=allocation_draw_summary,
         ),
+        "allocation_draw_distribution": allocation_draw_summary,
         "campaign_recommendation_gate": real_campaign_recommendation_gate(),
         "scenarios": scenarios,
         "warnings": warnings,
         "limitations": [
             "This module audits exported Meridian outputs; it does not fit a model or rerun the optimizer.",
             "The optimized budget export contains posterior intervals for incremental outcome, ROI and mROI conditional on one selected spend vector; its spend values are fixed across mean and interval rows.",
-            "The optimized budget export does not contain a draw-by-draw optimized spend vector or a joint posterior distribution over channel allocation shares.",
-            "Posterior return intervals at a fixed selected spend are not posterior uncertainty intervals for re-optimized spend allocations.",
+            (
+                "No draw-level re-optimized spend distribution was supplied to this audit."
+                if allocation_draw_summary is None else
+                "The supplied draw-level allocation distribution is conditional on the saved posterior and Meridian's discrete optimization grid; inspect convergence and non-monotonicity diagnostics before interpreting it."
+            ),
+            "Posterior return intervals at a fixed selected spend are not substitutes for re-optimized allocation draws.",
             "Response-curve checks interpolate exported posterior mean and interval values on the saved spend grid; they are support and shape screens, not external validation or a draw-level re-optimization.",
             "Historical support is only assessed when a matching weekly historical panel is supplied and filtered to the optimizer's exact time window.",
             "Spend support checks compare aggregate channel spend per week across geographies; they do not prove the counterfactual is causally identified.",
@@ -1002,6 +1016,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="response_curves.csv (posterior mean and intervals over spend grid)",
     )
+    parser.add_argument(
+        "--allocation-draws",
+        type=Path,
+        help="long-form chain/draw/channel CSV from draw-level re-optimization",
+    )
     parser.add_argument("--optimization-start", help="inclusive optimization start date (YYYY-MM-DD)")
     parser.add_argument("--optimization-end", help="inclusive optimization end date (YYYY-MM-DD)")
     parser.add_argument("--spend-constraint", type=float, default=DEFAULT_SPEND_CONSTRAINT)
@@ -1022,6 +1041,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         historical_panel_csv=args.historical_panel,
         summary_metrics_csv=args.summary_metrics,
         response_curves_csv=args.response_curves,
+        allocation_draws_csv=args.allocation_draws,
         spend_constraint_lower=args.spend_constraint,
         spend_constraint_upper=args.spend_constraint,
         budget_tolerance=args.budget_tolerance,
