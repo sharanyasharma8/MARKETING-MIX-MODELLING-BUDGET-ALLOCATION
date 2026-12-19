@@ -3,13 +3,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from mmm_decision_lab.allocation_review import audit_allocation
 from mmm_decision_lab.allocation_robustness import (
     allocation_uncertainty_status,
     extract_optimized_return_intervals,
     real_campaign_recommendation_gate,
     review_response_curves,
 )
-from mmm_decision_lab.allocation_review import audit_allocation
 
 
 CHANNELS = ["Channel0", "Channel1", "Channel2"]
