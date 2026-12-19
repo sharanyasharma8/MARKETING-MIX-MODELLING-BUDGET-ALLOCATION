@@ -169,10 +169,9 @@ def analyze_posterior_dependence(
 
     scalars: list[dict[str, Any]] = []
     constant_unresolved: list[str] = []
-    deterministic_excluded: list[str] = []
+    deterministic_excluded: list[str] = sorted(deterministic.intersection(data_vars))
     for family in available:
         if family in deterministic:
-            deterministic_excluded.append(family)
             continue
         family_records = _parameter_draws(family, posterior[family])
         for record in family_records:
