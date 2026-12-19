@@ -19,7 +19,7 @@ The implementation follows the exports written by `meridian_model.run_meridian`:
 | Input | Purpose | Expected contents |
 |---|---|---|
 | `budget_nonoptimized.csv` | Baseline spend and baseline ROI/mROI point estimates | Meridian xarray dataframe export with `channel`, `spend` and normally `roi`, `mroi` |
-| `budget_optimized.csv` | Proposed spend and optimized ROI/mROI point estimates | Same channel set and spend contract as baseline |
+| `budget_optimized.csv` | Proposed spend and posterior return summaries at the selected spend vector | Meridian xarray dataframe export with channel, metric, spend, incremental_outcome, roi and mroi; metric labels include mean, median, ci_lo and ci_hi |
 | `analyzer_summary_metrics.csv` | Posterior uncertainty | Meridian xarray export with `channel`, `metric`, `distribution`, `roi`, `mroi`; metric labels include `mean`, `median`, `ci_low`, `ci_high` (older `ci_lo`/`ci_hi` aliases are accepted) |
 | historical panel (optional, recommended) | Observed spend support | Pre-holdout geo-week data with `time` and `ChannelN_spend` fields, or long `time`, `channel`, `spend` fields |
 
@@ -109,12 +109,17 @@ Posterior ROI and mROI means and interval endpoints are read from
 as large as the absolute posterior mean is flagged. Missing mean or interval values
 are reported as missing evidence, not silently treated as certainty.
 
-Important limitation: the currently exported optimizer budget tables contain point
-metrics, not draw-level credible intervals for the optimized allocation. The audit
-therefore uses the available analyzer posterior intervals as baseline channel
-uncertainty evidence and clearly states that they are not optimized-scenario intervals.
-For a decision-grade stability analysis, export and compare posterior distributions
-under each reoptimized scenario rather than treating baseline intervals as such.
+The optimized budget export contains posterior intervals for incremental
+outcome, ROI and mROI conditional on the selected spend vector. The audit now reads
+these intervals separately from the baseline channel intervals in
+analyzer_summary_metrics.csv.
+
+The spend values are fixed across the optimized export's mean and interval rows.
+Therefore the export does not provide a posterior distribution over optimized
+channel spend or allocation shares. It contains neither draw-by-draw optimized
+spend vectors nor their joint dependence. Return intervals at a fixed selected
+spend are not a substitute for uncertainty in the re-optimized allocation.
+
 
 ## Audit-only alternative scenarios
 
@@ -146,6 +151,7 @@ python -m mmm_decision_lab.allocation_review \
   --optimized artifacts/budget_optimized.csv \
   --historical-panel data/geo_all_channels.csv \
   --summary-metrics artifacts/analyzer_summary_metrics.csv \
+  --response-curves artifacts/response_curves.csv \
   --optimization-start 2021-01-25 \
   --optimization-end 2023-10-16 \
   --spend-constraint 0.30 \
@@ -170,6 +176,7 @@ assessment = audit_allocation(
     "artifacts/budget_optimized.csv",
     historical_panel_csv="data/geo_all_channels_train.csv",
     summary_metrics_csv="artifacts/analyzer_summary_metrics.csv",
+    response_curves_csv="artifacts/response_curves.csv",
     optimization_start="2021-01-25",
     optimization_end="2023-10-16",
     output_json="artifacts/allocation_assessment.json",
@@ -197,6 +204,57 @@ flags are raised, status is `no_automated_flags_review_still_required`; it is ne
   supplied history, not necessarily optimizer infeasibility.
 - The review does not validate model health, convergence, causal identification,
   prior sensitivity, or external experimental calibration.
-- Baseline ROI/mROI intervals are not intervals for an optimized allocation.
+- Posterior return intervals conditional on the selected spend are available, but they are not intervals for re-optimized spend allocations.
 - Equal-weight and custom-share scenarios do not include predicted returns.
-- The review does not automate a business recommendation or approve a budget.
+- The campaign recommendation gate always declines real campaign allocations for this simulated-data project.
+
+
+## Optimized posterior returns and allocation uncertainty
+
+The saved budget_optimized.csv is a long-form Meridian export. In the inspected
+standard run it contains 20 rows: five paid channels and four statistic rows per
+channel (mean, median, ci_lo, ci_hi). The table includes posterior summaries
+for incremental outcome, ROI and mROI. The spend value is identical across the
+statistic rows for each channel.
+
+This means posterior return intervals are available conditional on one selected
+optimizer spend vector. They are not posterior intervals for the spend decision.
+The export does not contain the optimized spend vector for every posterior draw,
+nor a joint posterior distribution over channel allocation shares. The audit now
+extracts the optimized incremental-outcome, ROI and mROI intervals separately from
+the baseline analyzer_summary_metrics.csv intervals and verifies that spend is
+fixed across their summary rows.
+
+A draw-level allocation sensitivity analysis would need to run the optimizer using
+aligned joint posterior draws and retain the resulting channel spend vector for each
+draw. It could then report channel spend/share distributions, uncertainty in
+allocation changes and probabilities of receiving more or less budget. Marginal
+return intervals at a fixed spend do not recover this joint distribution.
+
+## Response-curve support and shape
+
+Pass Meridian's response_curves.csv with --response-curves. The audit interpolates
+the expected incremental outcome and 90% interval at each proposed spend, checks
+whether the proposed spend lies within the exported response grid, and screens
+the curve for decreasing expected response or local increases in marginal response.
+It also flags a proposed spend close to the grid boundary, a missing interval, an
+interval that crosses zero or an interval width at least as large as the absolute
+mean.
+
+These are diagnostics on the exported posterior mean and interval curves. They are
+not a new optimizer run and do not establish causal response or posterior allocation
+uncertainty. A curve screen without flags is not approval.
+
+## Conditions for declining an allocation
+
+The assessment now includes a fail-closed campaign recommendation gate. For this
+simulated-data project the disposition is always DECLINE_REAL_CAMPAIGN_ALLOCATION.
+A real campaign recommendation must also be declined if the strict convergence gate
+fails or is unavailable, prior sensitivity changes the result materially, held-out
+geography prediction is weak or uncertain, response curves are unsupported or
+unstable at the proposed spend, draw-level re-optimized allocation uncertainty is
+missing, or appropriate experimental calibration is absent.
+
+The gate is intentionally independent of mechanical budget feasibility. Passing the
+fixed-total and channel-bound checks cannot override any of these research or
+identification limitations.
