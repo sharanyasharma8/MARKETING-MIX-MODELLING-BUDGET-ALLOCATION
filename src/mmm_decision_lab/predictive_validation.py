@@ -110,6 +110,19 @@ def _evaluation_slices(frame: pandas.DataFrame, training_end: pandas.Timestamp):
     }
 
 
+def _json_safe_row(row: pandas.Series) -> dict[str, typing.Any]:
+    return {
+        key: (
+            value.item()
+            if isinstance(value, numpy.generic)
+            else None
+            if pandas.isna(value)
+            else value
+        )
+        for key, value in row.to_dict().items()
+    }
+
+
 def summarize_predictive_validation(
     geo_fit_csv: pathlib.Path,
     national_fit_csv: pathlib.Path,
@@ -182,18 +195,6 @@ def summarize_predictive_validation(
         (metrics["scope"] == "national") & (metrics["evaluation_set"] == "Test")
     ].iloc[0]
     holdout_dates = national.loc[national["time"] > training_cutoff, "time"]
-    def json_row(row: pandas.Series) -> dict[str, typing.Any]:
-        return {
-            key: (
-                value.item()
-                if isinstance(value, numpy.generic)
-                else None
-                if pandas.isna(value)
-                else value
-            )
-            for key, value in row.to_dict().items()
-        }
-
     report = {
         "schema_version": 1,
         "training_end": training_cutoff.date().isoformat(),
@@ -205,8 +206,8 @@ def summarize_predictive_validation(
         "all_heldout_geographies_have_negative_r_squared": bool(
             len(geo_holdout) > 0 and (geo_holdout["r_squared"] < 0).all()
         ),
-        "national_holdout": json_row(national_holdout),
-        "pooled_geo_holdout": json_row(
+        "national_holdout": _json_safe_row(national_holdout),
+        "pooled_geo_holdout": _json_safe_row(
             metrics.loc[
                 (metrics["scope"] == "pooled_geo") & (metrics["evaluation_set"] == "Test")
             ].iloc[0]
