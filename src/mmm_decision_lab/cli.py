@@ -93,7 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--aks-min-internal-knots",
         type=int,
         default=None,
-        help="Minimum internal knots for tuned training-only AKS. Defaults to 2 when AKS tuning is used.",
+        help="Minimum internal knots for tuned training-only AKS. Defaults to 0 when an explicit maximum is supplied.",
     )
     run.add_argument(
         "--aks-max-internal-knots",
@@ -138,8 +138,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if aks_options_supplied and not args.train_only_aks:
             parser.error("AKS tuning options require --train-only-aks.")
-        if args.aks_min_internal_knots is not None and args.aks_min_internal_knots < 1:
-            parser.error("--aks-min-internal-knots must be positive.")
+        if args.aks_min_internal_knots is not None and args.aks_min_internal_knots < 0:
+            parser.error("--aks-min-internal-knots must be nonnegative.")
         if args.aks_max_internal_knots is not None and args.aks_max_internal_knots < 1:
             parser.error("--aks-max-internal-knots must be positive.")
         if (
