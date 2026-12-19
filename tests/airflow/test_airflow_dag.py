@@ -29,8 +29,8 @@ def test_mmm_spark_dag_has_ordered_tasks_and_retries() -> None:
     assert dag.max_active_runs == 1
 
     expected_dependencies = {
-        "verify_source": {"run_spark_etl"},
-        "run_spark_etl": {"run_chronological_baseline"},
+        "verify_source": {"run_spark_etl", "write_run_manifest"},
+        "run_spark_etl": {"run_chronological_baseline", "write_run_manifest"},
         "run_chronological_baseline": {"write_run_manifest"},
         "write_run_manifest": set(),
     }
