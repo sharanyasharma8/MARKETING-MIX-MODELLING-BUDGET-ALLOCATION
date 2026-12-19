@@ -509,6 +509,21 @@ def audit_allocation(
     response_curve_review = review_response_curves(
         response_curves_csv, channels, proposed
     )
+    channels_with_any_optimized_return_intervals = [
+        channel for channel in channels
+        if any(
+            optimized_return_intervals.get(channel, {}).get(metric, {}).get("status") == "available"
+            for metric in ("incremental_outcome", "roi", "mroi")
+        )
+    ]
+    optimized_return_intervals_complete = bool(channels) and all(
+        optimized_return_intervals.get(channel, {}).get("spend_is_fixed_across_return_intervals") is True
+        and all(
+            optimized_return_intervals.get(channel, {}).get(metric, {}).get("status") == "available"
+            for metric in ("incremental_outcome", "roi", "mroi")
+        )
+        for channel in channels
+    )
     if any(value < 0 for value in [*baseline.values(), *proposed.values()]):
         raise ValueError("Channel spend cannot be negative")
 
@@ -923,12 +938,8 @@ def audit_allocation(
             "historical_panel_supplied": historical_panel_csv is not None,
             "summary_metrics_supplied": summary_metrics_csv is not None,
             "response_curves_supplied": response_curves_csv is not None,
-            "optimized_return_intervals_extracted": bool(optimized_return_intervals)
-            and all(
-                optimized_return_intervals[channel].get(metric, {}).get("status") == "available"
-                for channel in channels
-                for metric in ("roi", "mroi")
-            ),
+            "optimized_return_intervals_extracted": optimized_return_intervals_complete,
+            "channels_with_any_optimized_return_intervals": channels_with_any_optimized_return_intervals,
             "budget_tolerance_relative": budget_tolerance,
             "spend_constraint_default_reference": "fractional change relative to nonoptimized channel spend",
             "meridian_grid_gtol": meridian_grid_gtol,
@@ -949,7 +960,10 @@ def audit_allocation(
         "directional_return_review": directional_review,
         "optimized_posterior_return_intervals": optimized_return_intervals,
         "response_curve_review": response_curve_review,
-        "allocation_uncertainty": allocation_uncertainty_status(),
+        "allocation_uncertainty": allocation_uncertainty_status(
+            posterior_return_intervals_available=bool(channels_with_any_optimized_return_intervals),
+            posterior_return_intervals_complete=optimized_return_intervals_complete,
+        ),
         "campaign_recommendation_gate": real_campaign_recommendation_gate(),
         "scenarios": scenarios,
         "warnings": warnings,
