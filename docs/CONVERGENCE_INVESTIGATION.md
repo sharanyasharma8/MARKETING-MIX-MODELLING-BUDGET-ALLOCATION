@@ -105,7 +105,7 @@ pairs. All of these were within the temporal-effect and knot-value families:
 | Time-knot values | 1,891 | 141 |
 | Paid media channel groups | 4,950 | 0 |
 | Organic media response group | 946 | 0 |
-| Geography effects | 233 | 0 |
+| Geography effects | 237 | 0 |
 
 The largest absolute correlation was 1.00. This concentration in the time-effect
 basis is consistent with substantial posterior co-movement among temporal
