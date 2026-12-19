@@ -66,7 +66,7 @@ def mmm_spark_pipeline():
     @task(task_id="verify_source")
     def verify_source() -> dict[str, str]:
         """Download the immutable source and verify its Git blob identity."""
-        from mmm_decision_lab.config import SOURCE_GIT_BLOB_SHA1, SOURCE_COMMIT
+        from mmm_decision_lab.config import SOURCE_COMMIT, SOURCE_GIT_BLOB_SHA1
         from mmm_decision_lab.data import download_dataset, git_blob_sha1
 
         source_path = _project_root() / "data" / "raw" / "geo_all_channels.csv"
