@@ -256,12 +256,17 @@ def review_response_curves(
     }
 
 
-def allocation_uncertainty_status() -> dict[str, Any]:
+def allocation_uncertainty_status(
+    *,
+    posterior_return_intervals_available: bool = False,
+    posterior_return_intervals_complete: bool = False,
+) -> dict[str, Any]:
     """Describe what the fixed-spend optimizer export cannot establish."""
     return {
         "status": "not_assessed",
         "optimized_spend_draw_distribution_available": False,
-        "posterior_return_intervals_available": True,
+        "posterior_return_intervals_available": bool(posterior_return_intervals_available),
+        "posterior_return_intervals_complete": bool(posterior_return_intervals_complete),
         "reason": (
             "Meridian budget_optimized.csv reports posterior intervals for incremental outcome, ROI "
             "and mROI conditional on one selected spend vector. Its spend column is fixed across "
