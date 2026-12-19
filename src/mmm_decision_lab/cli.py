@@ -126,36 +126,38 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    aks_options_supplied = any(
-        value is not None
-        for value in (
-            args.aks_min_internal_knots,
-            args.aks_max_internal_knots,
-            args.aks_base_penalty_min,
-            args.aks_base_penalty_max,
+    if args.command == "run":
+        aks_options_supplied = any(
+            value is not None
+            for value in (
+                args.aks_min_internal_knots,
+                args.aks_max_internal_knots,
+                args.aks_base_penalty_min,
+                args.aks_base_penalty_max,
+            )
         )
-    )
-    if aks_options_supplied and not args.train_only_aks:
-        parser.error("AKS tuning options require --train-only-aks.")
-    if args.aks_min_internal_knots is not None and args.aks_min_internal_knots < 1:
-        parser.error("--aks-min-internal-knots must be positive.")
-    if args.aks_max_internal_knots is not None and args.aks_max_internal_knots < 1:
-        parser.error("--aks-max-internal-knots must be positive.")
-    if (
-        args.aks_min_internal_knots is not None
-        and args.aks_max_internal_knots is not None
-        and args.aks_min_internal_knots > args.aks_max_internal_knots
-    ):
-        parser.error("--aks-min-internal-knots cannot exceed --aks-max-internal-knots.")
-    if (args.aks_base_penalty_min is None) != (args.aks_base_penalty_max is None):
-        parser.error("Both AKS base-penalty bounds must be supplied together.")
-    if args.aks_base_penalty_min is not None and (
-        args.aks_base_penalty_min <= 0
-        or args.aks_base_penalty_max <= args.aks_base_penalty_min
-    ):
-        parser.error("AKS base-penalty bounds must be positive and increasing.")
-    if args.aks_penalty_points < 2:
-        parser.error("--aks-penalty-points must be at least 2.")
+        if aks_options_supplied and not args.train_only_aks:
+            parser.error("AKS tuning options require --train-only-aks.")
+        if args.aks_min_internal_knots is not None and args.aks_min_internal_knots < 1:
+            parser.error("--aks-min-internal-knots must be positive.")
+        if args.aks_max_internal_knots is not None and args.aks_max_internal_knots < 1:
+            parser.error("--aks-max-internal-knots must be positive.")
+        if (
+            args.aks_min_internal_knots is not None
+            and args.aks_max_internal_knots is not None
+            and args.aks_min_internal_knots > args.aks_max_internal_knots
+        ):
+            parser.error("--aks-min-internal-knots cannot exceed --aks-max-internal-knots.")
+        if (args.aks_base_penalty_min is None) != (args.aks_base_penalty_max is None):
+            parser.error("Both AKS base-penalty bounds must be supplied together.")
+        if args.aks_base_penalty_min is not None and (
+            args.aks_base_penalty_min <= 0
+            or args.aks_base_penalty_max <= args.aks_base_penalty_min
+        ):
+            parser.error("AKS base-penalty bounds must be positive and increasing.")
+        if args.aks_penalty_points < 2:
+            parser.error("--aks-penalty-points must be at least 2.")
+    
     args.output.mkdir(parents=True, exist_ok=True)
     if not args.data.exists() or args.force_data:
         download_dataset(args.data, force=args.force_data)
