@@ -125,6 +125,10 @@ def _select_training_only_knots(
     training_end: str,
     data_frame_input_data_builder: Any,
     aks_class: Any,
+    *,
+    min_internal_knots: int | None = None,
+    max_internal_knots: int | None = None,
+    base_penalty: np.ndarray | None = None,
 ) -> list[int]:
     """Select time-effect knots from pre-holdout KPI data only.
 
@@ -144,7 +148,40 @@ def _select_training_only_knots(
         raise ValueError("Training-only knot selection does not end at training_end.")
 
     training_data = build_meridian_input(training_frame, data_frame_input_data_builder)
-    selection = aks_class(training_data).automatic_knot_selection()
+    aks = aks_class(training_data)
+    constrained_selection = (
+        min_internal_knots is not None
+        or max_internal_knots is not None
+        or base_penalty is not None
+    )
+    if constrained_selection:
+        minimum = 0 if min_internal_knots is None else min_internal_knots
+        maximum = max_internal_knots
+        if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0:
+            raise ValueError("min_internal_knots must be a nonnegative integer.")
+        if maximum is not None and (
+            isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < minimum
+        ):
+            raise ValueError("max_internal_knots must be an integer at least min_internal_knots.")
+        if base_penalty is not None:
+            penalties = np.asarray(base_penalty, dtype=float)
+            if (
+                penalties.ndim != 1
+                or penalties.size < 2
+                or not np.isfinite(penalties).all()
+                or (penalties <= 0).any()
+                or not np.all(np.diff(penalties) > 0)
+            ):
+                raise ValueError("base_penalty must be a strictly increasing vector of at least two positive finite values.")
+        else:
+            penalties = None
+        selection = aks.automatic_knot_selection(
+            base_penalty=penalties,
+            min_internal_knots=minimum,
+            max_internal_knots=maximum,
+        )
+    else:
+        selection = aks.automatic_knot_selection()
     raw_knots = getattr(selection, "knots", None)
     if raw_knots is None:
         raise ValueError("Meridian AKS did not return knot locations.")
@@ -664,6 +701,11 @@ def run_meridian(
     seed: int = 2026,
     spend_constraint: float = 0.30,
     train_only_aks: bool = False,
+    aks_min_internal_knots: int | None = None,
+    aks_max_internal_knots: int | None = None,
+    aks_base_penalty_min: float | None = None,
+    aks_base_penalty_max: float | None = None,
+    aks_penalty_points: int = 100,
 ) -> dict[str, Any]:
     """Fit Meridian with a deterministic final-period holdout and export outputs."""
     if profile_name not in PROFILES:
@@ -672,6 +714,46 @@ def run_meridian(
         raise ValueError("spend_constraint must be between 0 and 1")
     if not isinstance(train_only_aks, bool):
         raise TypeError("train_only_aks must be a boolean")
+    aks_options_supplied = any(
+        value is not None
+        for value in (
+            aks_min_internal_knots,
+            aks_max_internal_knots,
+            aks_base_penalty_min,
+            aks_base_penalty_max,
+        )
+    )
+    if aks_options_supplied and not train_only_aks:
+        raise ValueError("AKS tuning options require train_only_aks=True.")
+    if aks_min_internal_knots is not None and (
+        isinstance(aks_min_internal_knots, bool)
+        or not isinstance(aks_min_internal_knots, int)
+        or aks_min_internal_knots < 0
+    ):
+        raise ValueError("aks_min_internal_knots must be a nonnegative integer.")
+    if aks_max_internal_knots is not None and (
+        isinstance(aks_max_internal_knots, bool)
+        or not isinstance(aks_max_internal_knots, int)
+        or aks_max_internal_knots < 1
+    ):
+        raise ValueError("aks_max_internal_knots must be a positive integer.")
+    if (
+        aks_min_internal_knots is not None
+        and aks_max_internal_knots is not None
+        and aks_min_internal_knots > aks_max_internal_knots
+    ):
+        raise ValueError("aks_min_internal_knots cannot exceed aks_max_internal_knots.")
+    if (aks_base_penalty_min is None) != (aks_base_penalty_max is None):
+        raise ValueError("Both AKS base-penalty bounds must be supplied together.")
+    if aks_base_penalty_min is not None and (
+        not np.isfinite(aks_base_penalty_min)
+        or not np.isfinite(aks_base_penalty_max)
+        or aks_base_penalty_min <= 0
+        or aks_base_penalty_max <= aks_base_penalty_min
+    ):
+        raise ValueError("AKS base-penalty bounds must be finite, positive and increasing.")
+    if isinstance(aks_penalty_points, bool) or not isinstance(aks_penalty_points, int) or aks_penalty_points < 2:
+        raise ValueError("aks_penalty_points must be an integer of at least two.")
 
     windows = _resolve_time_windows(frame, holdout_weeks)
     (
@@ -703,12 +785,52 @@ def run_meridian(
     if train_only_aks:
         from meridian.model.knots import AKS
 
-        selected_training_knots = _select_training_only_knots(
-            frame,
-            windows["training_end"],
-            data_frame_input_data_builder,
-            AKS,
+        penalty_grid = (
+            np.geomspace(
+                aks_base_penalty_min,
+                aks_base_penalty_max,
+                num=aks_penalty_points,
+            )
+            if aks_base_penalty_min is not None
+            else None
         )
+        try:
+            selected_training_knots = _select_training_only_knots(
+                frame,
+                windows["training_end"],
+                data_frame_input_data_builder,
+                AKS,
+                min_internal_knots=aks_min_internal_knots,
+                max_internal_knots=aks_max_internal_knots,
+                base_penalty=penalty_grid,
+            )
+        except Exception as exc:
+            (output / "aks_selection_failure.json").write_text(
+                json.dumps(
+                    {
+                        "selection_method": "training_only_automatic_a_spline",
+                        "training_end": windows["training_end"],
+                        "min_internal_knots": aks_min_internal_knots,
+                        "max_internal_knots": aks_max_internal_knots,
+                        "base_penalty_min": aks_base_penalty_min,
+                        "base_penalty_max": aks_base_penalty_max,
+                        "base_penalty_points": (
+                            aks_penalty_points if penalty_grid is not None else None
+                        ),
+                        "exception_type": type(exc).__name__,
+                        "message": str(exc),
+                        "interpretation": (
+                            "Knot selection failed before model construction and MCMC sampling. "
+                            "No posterior convergence or model-health result exists for this candidate."
+                        ),
+                    },
+                    indent=2,
+                    default=str,
+                )
+                + chr(10),
+                encoding="utf-8",
+            )
+            raise
 
     model_spec_kwargs = {
         "holdout": holdout,
@@ -919,6 +1041,22 @@ def run_meridian(
             ),
             "training_selection_end": windows["training_end"] if train_only_aks else None,
             "holdout_kpi_used_for_selection": False if train_only_aks else None,
+            "aks_tuning": (
+                {
+                    "min_internal_knots": (0 if aks_min_internal_knots is None else aks_min_internal_knots),
+                    "max_internal_knots": aks_max_internal_knots,
+                    "base_penalty_min": aks_base_penalty_min,
+                    "base_penalty_max": aks_base_penalty_max,
+                    "base_penalty_points": (
+                        aks_penalty_points if aks_base_penalty_min is not None else None
+                    ),
+                    "interpretation": (
+                        "Caps apply to internal knots; Meridian adds boundary knots to the returned locations."
+                    ),
+                }
+                if train_only_aks and aks_options_supplied
+                else None
+            ),
         },
         "adstock": "geometric",
         "saturation": "Hill",

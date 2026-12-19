@@ -89,12 +89,75 @@ def build_parser() -> argparse.ArgumentParser:
             "the default model specification remains unchanged when omitted."
         ),
     )
+    run.add_argument(
+        "--aks-min-internal-knots",
+        type=int,
+        default=None,
+        help="Minimum internal knots for tuned training-only AKS. Defaults to 0 when an explicit maximum is supplied.",
+    )
+    run.add_argument(
+        "--aks-max-internal-knots",
+        type=int,
+        default=None,
+        help="Maximum internal knots for tuned training-only AKS. Meridian adds boundary knots separately.",
+    )
+    run.add_argument(
+        "--aks-base-penalty-min",
+        type=float,
+        default=None,
+        help="Lower positive bound for the geometric AKS penalty grid.",
+    )
+    run.add_argument(
+        "--aks-base-penalty-max",
+        type=float,
+        default=None,
+        help="Upper positive bound for the geometric AKS penalty grid.",
+    )
+    run.add_argument(
+        "--aks-penalty-points",
+        type=int,
+        default=100,
+        help="Number of penalty values between the AKS bounds. Minimum 2.",
+    )
     _add_data_engine_options(run)
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "run":
+        aks_options_supplied = any(
+            value is not None
+            for value in (
+                args.aks_min_internal_knots,
+                args.aks_max_internal_knots,
+                args.aks_base_penalty_min,
+                args.aks_base_penalty_max,
+            )
+        )
+        if aks_options_supplied and not args.train_only_aks:
+            parser.error("AKS tuning options require --train-only-aks.")
+        if args.aks_min_internal_knots is not None and args.aks_min_internal_knots < 0:
+            parser.error("--aks-min-internal-knots must be nonnegative.")
+        if args.aks_max_internal_knots is not None and args.aks_max_internal_knots < 1:
+            parser.error("--aks-max-internal-knots must be positive.")
+        if (
+            args.aks_min_internal_knots is not None
+            and args.aks_max_internal_knots is not None
+            and args.aks_min_internal_knots > args.aks_max_internal_knots
+        ):
+            parser.error("--aks-min-internal-knots cannot exceed --aks-max-internal-knots.")
+        if (args.aks_base_penalty_min is None) != (args.aks_base_penalty_max is None):
+            parser.error("Both AKS base-penalty bounds must be supplied together.")
+        if args.aks_base_penalty_min is not None and (
+            args.aks_base_penalty_min <= 0
+            or args.aks_base_penalty_max <= args.aks_base_penalty_min
+        ):
+            parser.error("AKS base-penalty bounds must be positive and increasing.")
+        if args.aks_penalty_points < 2:
+            parser.error("--aks-penalty-points must be at least 2.")
+
     args.output.mkdir(parents=True, exist_ok=True)
     if not args.data.exists() or args.force_data:
         download_dataset(args.data, force=args.force_data)
@@ -143,6 +206,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             seed=args.seed,
             spend_constraint=args.spend_constraint,
             train_only_aks=args.train_only_aks,
+            aks_min_internal_knots=args.aks_min_internal_knots,
+            aks_max_internal_knots=args.aks_max_internal_knots,
+            aks_base_penalty_min=args.aks_base_penalty_min,
+            aks_base_penalty_max=args.aks_base_penalty_max,
+            aks_penalty_points=args.aks_penalty_points,
         )
 
     manifest = {
