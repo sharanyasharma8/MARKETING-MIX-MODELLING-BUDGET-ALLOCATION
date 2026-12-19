@@ -333,8 +333,8 @@ The outputs are:
 | `optimized_allocation_draws.csv` | One row per chain, draw and channel, with spend, share and conditional incremental outcome |
 | `allocation_channel_posterior_summary.csv` | Per-channel spend and share means, medians, standard deviations, 90% intervals, and probabilities of spend increases/decreases versus historical spend |
 | `allocation_share_correlations.csv` | Joint posterior correlation of optimized channel shares |
-| `allocation_scenario_draws.csv` | Draw-level expected incremental outcome at the draw optimizer, posterior-mean allocation and historical allocation |
-| `draw_level_allocation_diagnostics.json` | Grid reconciliation, budget checks, response-shape flags and saved convergence status |
+| `allocation_scenario_draws.csv` | Draw-level expected incremental outcome at the draw optimizer, posterior-mean allocation and historical allocation, with draw-specific optimizer gains |
+| `draw_level_allocation_diagnostics.json` | Grid reconciliation, budget checks, response-shape flags, the probability that the draw optimizer beats the fixed alternatives, and saved convergence status |
 | `allocation_assessment.json` | Independent audit with draw-level allocation uncertainty marked assessed |
 
 The per-draw optimizer uses Meridian’s grid-based greedy marginal-ROI search.
