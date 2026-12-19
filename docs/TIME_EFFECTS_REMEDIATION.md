@@ -134,9 +134,9 @@ The next predeclared candidate grid is:
 
 | Candidate | Minimum internal knots | Maximum internal knots | Base-penalty grid |
 |---|---:|---:|---|
-| `aks-cap-8` | 2 | 8 | 100 geometric values from 10 to 200 |
-| `aks-cap-10` | 2 | 10 | 100 geometric values from 10 to 200 |
-| `aks-cap-16` | 2 | 16 | 100 geometric values from 10 to 200 |
+| `aks-cap-8` | 0 | 8 | 100 geometric values from 0.01 to 100 |
+| `aks-cap-10` | 0 | 10 | 100 geometric values from 0.01 to 100 |
+| `aks-cap-16` | 0 | 16 | 100 geometric values from 0.01 to 100 |
 
 The maximum applies to internal knots. Meridian adds boundary knots to the selected
 locations. All candidates use the same pinned panel, training-only knot selection,
@@ -154,10 +154,10 @@ mmm-lab run \
   --seed 2026 \
   --spend-constraint 0.30 \
   --train-only-aks \
-  --aks-min-internal-knots 2 \
+  --aks-min-internal-knots 0 \
   --aks-max-internal-knots 10 \
-  --aks-base-penalty-min 10 \
-  --aks-base-penalty-max 200 \
+  --aks-base-penalty-min 0.01 \
+  --aks-base-penalty-max 100 \
   --aks-penalty-points 100 \
   --output artifacts/time-effects-remediation/aks-cap-10
 ```
@@ -178,3 +178,20 @@ These experiments can test whether reducing time-effect flexibility improves
 posterior geometry. They cannot create missing channel variation, repair the
 future-media falsification signal by construction, or supply randomized lift-test
 evidence. Simulated data remain unsuitable for real campaign budget approval.
+
+
+### First candidate attempt and correction
+
+The first automated attempt used a minimum of two internal knots and a penalty
+range of 10 to 200. Meridian 2.2.2 reported that the available selected knot
+counts across this penalty grid were only zero and one, so all three candidates
+were rejected before model construction or MCMC. No posterior was produced by
+that attempt.
+
+The corrected experiment allows zero internal knots and uses a broader penalty
+range of 0.01 to 100. The maximum knot caps remain 8, 10 and 16. This change
+follows Meridian's API contract: a minimum of zero is permitted when an explicit
+maximum is supplied. The standard fit and strict acceptance gates remain
+unchanged. A failed knot-selection attempt is written to
+`aks_selection_failure.json` and is not reported as a sampling failure or a
+posterior diagnostic result.
