@@ -41,6 +41,7 @@ def test_audit_integrates_optimized_returns_and_response_curve_checks():
                 "channel": channel,
                 "spend": spend,
                 "share": spend / 100.0,
+                "historical_spend": [50.0, 30.0, 20.0][channels.index(channel)],
             })
     assessment = audit_allocation(
         baseline,
@@ -52,6 +53,7 @@ def test_audit_integrates_optimized_returns_and_response_curve_checks():
     assert assessment["allocation_uncertainty"]["status"] == "assessed"
     assert assessment["allocation_uncertainty"]["draw_count"] == 2
     assert assessment["allocation_draw_distribution"]["status"] == "assessed"
+    assert assessment["allocation_draw_distribution"]["channel_summary"]["Channel0"]["probability_spend_below_historical"] == 0.5
     assert assessment["allocation_uncertainty"]["posterior_return_intervals_available"] is True
     assert assessment["campaign_recommendation_gate"]["status"] == "not_approved"
     assert assessment["response_curve_review"]["status"] == "screen_passed"
