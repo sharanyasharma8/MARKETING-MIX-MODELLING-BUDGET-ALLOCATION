@@ -64,7 +64,7 @@ SOURCE_SPECS = (
         "role": "identifiability",
         "env": "IDENTIFIABILITY_RUN_ID",
         "workflow_path": ".github/workflows/ci.yml",
-        "branch": "main",
+        "require_current_commit": True,
         "artifact_prefix": "mmm-decision-lab-evidence-py3.12",
     },
     {
@@ -247,6 +247,11 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
             run_errors.append(
                 f"Source branch mismatch: expected {expected_branch!r}, got {run.get('head_branch')!r}."
             )
+        if spec.get("require_current_commit") and run.get("head_sha") != current_sha:
+            run_errors.append(
+                "Source commit mismatch: expected the current checkout "
+                f"{current_sha!r}, got {run.get('head_sha')!r}."
+            )
         expected_branch_sha256 = spec.get("branch_sha256")
         source_branch = run.get("head_branch")
         if expected_branch_sha256 is not None:
@@ -320,7 +325,7 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
         }
         if spec.get("branch_sha256") is not None:
             record["source_branch_sha256"] = expected_branch_sha256
-        elif expected_branch is not None:
+        elif source_branch is not None:
             record["source_branch"] = source_branch
         records.append(record)
     return records
