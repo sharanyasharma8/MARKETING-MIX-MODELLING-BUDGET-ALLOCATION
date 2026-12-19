@@ -9,7 +9,6 @@ import typing
 import numpy
 import pandas
 
-
 _REQUIRED_GEO_COLUMNS = {"geo", "time", "metric", "expected", "actual"}
 _REQUIRED_NATIONAL_COLUMNS = {"time", "metric", "expected", "actual"}
 _METRICS = {"mean", "ci_lo", "ci_hi"}
