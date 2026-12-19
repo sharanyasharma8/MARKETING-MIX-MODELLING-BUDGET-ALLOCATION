@@ -431,6 +431,9 @@ def run_draw_level_optimization(
                         "oracle_gain_vs_posterior_mean_allocation": float(
                             np.sum(selected_channel_outcomes) - mean_allocation_outcome
                         ),
+                        "oracle_gain_vs_historical_allocation": float(
+                            np.sum(selected_channel_outcomes) - historical_allocation_outcome
+                        ),
                         "draw_has_non_monotonic_response_curve": bool(
                             non_monotonic_draws[chain_index, draw_index]
                         ),
@@ -496,6 +499,7 @@ def run_draw_level_optimization(
         "expected_incremental_outcome_at_posterior_mean_allocation",
         "expected_incremental_outcome_at_historical_allocation",
         "oracle_gain_vs_posterior_mean_allocation",
+        "oracle_gain_vs_historical_allocation",
     ):
         values = scenario_draws[column].to_numpy(dtype=float)
         scenario_metrics[column] = {
@@ -506,6 +510,16 @@ def run_draw_level_optimization(
             "q95": float(np.quantile(values, 0.95)),
         }
 
+    scenario_metrics["probability_draw_optimizer_outperforms_mean_allocation"] = float(
+        np.mean(
+            scenario_draws["oracle_gain_vs_posterior_mean_allocation"].to_numpy(dtype=float) > 0
+        )
+    )
+    scenario_metrics["probability_draw_optimizer_outperforms_historical_allocation"] = float(
+        np.mean(
+            scenario_draws["oracle_gain_vs_historical_allocation"].to_numpy(dtype=float) > 0
+        )
+    )
     diagnostics = _read_json(artifact_dir / "posterior_diagnostics.json")
     convergence_status = diagnostics.get("convergence_gate", {}).get("status", "UNASSESSED")
     non_monotonic_count = int(non_monotonic_draws.sum())
