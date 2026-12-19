@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import mmm_decision_lab.allocation_robustness as allocation_robustness
 import numpy as np
 import pandas as pd
+
+import mmm_decision_lab.allocation_robustness as allocation_robustness
 
 
 CHANNELS = ["Channel0", "Channel1", "Channel2"]
