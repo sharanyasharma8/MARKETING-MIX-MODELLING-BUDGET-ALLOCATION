@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("airflow")
-from airflow.models.dagbag import DagBag  # noqa: E402
+from airflow.dag_processing.dagbag import DagBag  # noqa: E402
 
 
 def _load_dag():
@@ -16,7 +16,7 @@ def _load_dag():
         safe_mode=False,
     )
     assert dag_bag.import_errors == {}
-    dag = dag_bag.get_dag("mmm_spark_pipeline")
+    dag = dag_bag.dags.get("mmm_spark_pipeline")
     assert dag is not None
     return dag
 
