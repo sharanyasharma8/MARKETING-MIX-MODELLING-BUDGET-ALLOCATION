@@ -337,6 +337,60 @@ The outputs are:
 | `draw_level_allocation_diagnostics.json` | Grid reconciliation, budget checks, response-shape flags, the probability that the draw optimizer beats the fixed alternatives, and saved convergence status |
 | `allocation_assessment.json` | Independent audit with draw-level allocation uncertainty marked assessed |
 
+## Results from the saved posterior
+
+The dedicated draw-level workflow completed successfully in GitHub Actions run
+50500409362. Its evidence bundle is artifact 17314737908. The analysis restored
+the immutable standard AKS model from run 47525444481 and processed all 4,000
+joint chain/draw combinations. The reconstructed posterior-mean allocation
+matched the saved optimizer export, and the maximum absolute difference between
+the averaged draw-preserving response grid and Meridian's saved posterior-mean
+grid was 4.47e-08. The fixed total budget of 198,700,000 spend units was preserved
+for every draw. All five channel allocations stayed within their grid bounds.
+
+The table summarizes the optimized spend shares. The 5th and 95th percentiles
+are posterior allocation quantiles conditional on this saved fit and the
+optimizer assumptions. The increase probability compares draw-level spend with
+the historical channel spend used as the optimization baseline.
+
+| Channel | Mean share | Median share | 90% share interval | Probability above historical spend | Probability at upper bound |
+|---|---:|---:|---:|---:|---:|
+| Channel0 | 19.67% | 21.26% | 12.93%–24.01% | 60.80% | 39.48% |
+| Channel1 | 13.55% | 12.53% | 9.91%–18.42% | 41.53% | 22.63% |
+| Channel2 | 5.91% | 6.95% | 3.72%–6.95% | 68.05% | 54.75% |
+| Channel3 | 34.95% | 33.32% | 28.13%–48.72% | 23.45% | 2.63% |
+| Channel4 | 25.91% | 28.38% | 15.30%–28.38% | 82.63% | 65.25% |
+
+Channel-level shares are not independent because they sum to one within every
+joint posterior draw. The strongest negative share correlations were Channel4
+with Channel3 (-0.60), Channel0 with Channel3 (-0.56), and Channel1 with
+Channel3 (-0.38). The correlation matrix is exported separately.
+
+Across aligned draws, the draw-specific optimizer's expected incremental
+outcome averaged 257.29 million units, compared with 251.32 million at the
+single posterior-mean optimizer allocation and 245.29 million at the historical
+allocation. The mean draw-specific optimizer gain was 5.97 million units over
+the posterior-mean allocation and 12.00 million units over the historical
+allocation. The draw-specific optimizer had a higher conditional objective in
+all 4,000 draws than either fixed alternative.
+
+This is an oracle sensitivity comparison: each optimizer is given the
+corresponding true parameter draw from the posterior. A real decision-maker
+does not know that draw. These figures are therefore not the expected lift
+from deploying a policy and must not be used as campaign forecasts or as
+evidence that the optimizer will realize the reported gains.
+
+No draw showed a non-monotonic channel response curve over the evaluated spend
+grid. This removes one specific warning for Meridian's greedy search; it does
+not prove that the search found a global optimum under every draw or validate
+the fitted response model.
+
+The saved model still fails the registered convergence gate, with 94 divergent
+transitions and maximum rank-normalized R-hat of 1.0715. The allocation
+distribution is formally assessed as a calculation, but it remains conditional
+on an inadequately converged posterior. The campaign recommendation gate
+therefore remains `DECLINE_REAL_CAMPAIGN_ALLOCATION`.
+
 The per-draw optimizer uses Meridian’s grid-based greedy marginal-ROI search.
 Meridian warns that this search may not find a global optimum when a channel
 response curve is non-monotonic. The routine records how many posterior draws
