@@ -40,7 +40,7 @@ configured-prior inspection and remains unresolved.
 | Parameters with R-hat above 1.01 | 252 |
 | Parameters with R-hat above 1.05 | 182 |
 | Minimum bulk ESS | 57.95 |
-| Median bulk ESS | 1,680.56 |
+| Median bulk ESS | 1,668.65 |
 | Minimum tail ESS | 93.34 |
 | Maximum mean MCSE | 0.04110 |
 | Maximum mean MCSE / posterior SD | 0.12964 |
@@ -87,6 +87,59 @@ MAE, RMSE, bias, wMAPE, R-squared where defined, and 90% interval coverage and
 width by evaluation population. The intervals describe posterior uncertainty in
 expected KPI, not observation-level predictive intervals. They are internal
 diagnostics on the simulated panel, not external predictive validation.
+
+## Restored-posterior dependence and predictive review
+
+The saved-artifact verification completed successfully on December 19, 2026. It
+restored the exact saved Meridian 2.2.2 model with four chains and 1,000 retained
+draws per chain. MCMC sampling was not invoked. The verification manifest records
+the same immutable artifact and panel fingerprints as the reference run.
+
+The pairwise dependence screen assessed 20,114 parameter pairs. At the configured
+absolute Pearson-correlation threshold of 0.80, it found 7,534 strong-dependence
+pairs. All of these were within the temporal-effect and knot-value families:
+
+| Posterior group | Pairwise comparisons | Absolute Pearson correlation at least 0.80 |
+| --- | ---: | ---: |
+| Weekly time effects (mu_t) | 12,090 | 7,393 |
+| Time-knot values | 1,891 | 141 |
+| Paid media channel groups | 4,950 | 0 |
+| Organic media response group | 946 | 0 |
+| Geography effects | 233 | 0 |
+
+The largest absolute correlation was 1.00. This concentration in the time-effect
+basis is consistent with substantial posterior co-movement among temporal
+parameters. It is not proof of structural non-identifiability. The analysis does
+not establish why the time-effect parameters move together, and the failed R-hat
+and low ESS results remain independent convergence evidence. No pairwise
+correlation in the screened within-channel paid-media groups or within-geography
+groups exceeded 0.80. This does not establish that those parameter groups are
+individually identified; it only describes the tested pairwise associations.
+
+The screen assessed 647 scalar parameters with posterior variation. Six scalar
+slope parameters were excluded because the model specification identifies their
+priors as deterministic. tau_g[Geo10] remains the one constant stochastic
+parameter with R-hat unassessed. The beta_gn family was not present in the saved
+posterior and is recorded as missing rather than inferred or imputed.
+
+### National expected-versus-actual review
+
+The restored posterior also produced national expected-versus-actual summaries on
+the existing temporal training and holdout IDs. The point metrics below are
+calculated from posterior expected-KPI means. The intervals describe the posterior
+uncertainty in expected KPI and are not observation-level predictive intervals.
+
+| Evaluation population | Observations | MAE | RMSE | Mean error | wMAPE | R-squared | 90% interval coverage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Training | 143 | 11.33m | 13.84m | +0.07m | 2.69% | 0.7735 | 74.1% |
+| Temporal holdout | 13 | 15.90m | 21.93m | -8.11m | 3.60% | -0.0226 | 76.9% |
+
+The national holdout R-squared remains negative and the held-out predictions
+underpredict by about 8.11 million conversions on average. A 76.9% interval
+coverage estimate over only 13 weeks is too small a sample to establish
+calibration. The interval coverage is also for expected KPI, not an
+observation-level prediction interval. These results do not establish reliable
+temporal generalisation and do not repair the sampler convergence failure.
 
 ## Prior sensitivity
 
