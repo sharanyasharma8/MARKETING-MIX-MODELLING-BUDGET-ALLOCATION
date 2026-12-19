@@ -157,7 +157,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("AKS base-penalty bounds must be positive and increasing.")
         if args.aks_penalty_points < 2:
             parser.error("--aks-penalty-points must be at least 2.")
-    
+
     args.output.mkdir(parents=True, exist_ok=True)
     if not args.data.exists() or args.force_data:
         download_dataset(args.data, force=args.force_data)
