@@ -164,6 +164,117 @@ def validate_diagnostic_summary(summary: dict[str, Any]) -> None:
             raise ValueError(f"Strict convergence check {key!r} should be {expected!r}.")
 
 
+def _posterior_predictive_review(model: Any, output_dir: Path) -> dict[str, Any]:
+    """Recreate national expected-versus-actual summaries from the restored posterior."""
+    from meridian.analysis import analyzer
+
+    from mmm_decision_lab.geo_validation import _to_frame
+
+    expected_actual = analyzer.Analyzer(model).expected_vs_actual_data(
+        aggregate_geos=True,
+        aggregate_times=False,
+        use_kpi=True,
+        split_by_holdout_id=True,
+        confidence_level=0.90,
+    )
+    frame = _to_frame(expected_actual)
+    required = {"metric", "evaluation_set", "expected", "actual"}
+    missing = sorted(required - set(frame.columns))
+    if missing:
+        return {
+            "status": "unavailable",
+            "reason": f"expected_vs_actual_data missing required columns: {missing}",
+        }
+    frame["metric"] = frame["metric"].astype(str).str.casefold()
+    frame["evaluation_set"] = frame["evaluation_set"].astype(str)
+    frame["expected"] = pd.to_numeric(frame["expected"], errors="coerce")
+    frame["actual"] = pd.to_numeric(frame["actual"], errors="coerce")
+    frame.to_csv(output_dir / "saved_posterior_expected_vs_actual.csv", index=False)
+
+    key_columns = [
+        name for name in ("geo", "geo_granularity", "time", "evaluation_set")
+        if name in frame.columns
+    ]
+    records: dict[str, Any] = {}
+    for cohort in ("Train", "Test"):
+        means = frame[
+            frame["metric"].eq("mean") & frame["evaluation_set"].eq(cohort)
+        ].copy()
+        means = means.dropna(subset=["expected", "actual"])
+        if means.empty:
+            records[cohort] = {"status": "unavailable", "reason": "No expected-versus-actual mean rows."}
+            continue
+        means = means.sort_values(key_columns).reset_index(drop=True)
+        actual = means["actual"].to_numpy(dtype=float)
+        expected = means["expected"].to_numpy(dtype=float)
+        error = expected - actual
+        total_actual = float(np.sum(actual))
+        summary: dict[str, Any] = {
+            "status": "available",
+            "observations": int(len(actual)),
+            "mae": float(np.mean(np.abs(error))),
+            "rmse": float(np.sqrt(np.mean(error ** 2))),
+            "mean_error": float(np.mean(error)),
+            "wmape": (
+                float(np.sum(np.abs(error)) / abs(total_actual))
+                if total_actual != 0 else None
+            ),
+            "r_squared": (
+                float(1.0 - np.sum(error ** 2) / np.sum((actual - np.mean(actual)) ** 2))
+                if len(actual) > 1 and np.var(actual) > 0 else None
+            ),
+            "interval_confidence_level": 0.90,
+            "interval_type": "Meridian posterior interval for expected KPI; not observation-level predictive interval",
+        }
+        bounds = {}
+        for metric, label in (("ci_lo", "lower"), ("ci_hi", "upper")):
+            selected = frame[
+                frame["metric"].eq(metric) & frame["evaluation_set"].eq(cohort)
+            ][[*key_columns, "expected"]].rename(columns={"expected": label})
+            bounds[label] = selected
+        try:
+            merged = means[[*key_columns, "actual"]].merge(
+                bounds["lower"], on=key_columns, how="left", validate="one_to_one"
+            ).merge(
+                bounds["upper"], on=key_columns, how="left", validate="one_to_one"
+            )
+            lower = pd.to_numeric(merged["lower"], errors="coerce").to_numpy(dtype=float)
+            upper = pd.to_numeric(merged["upper"], errors="coerce").to_numpy(dtype=float)
+            observed = merged["actual"].to_numpy(dtype=float)
+            valid = np.isfinite(lower) & np.isfinite(upper) & (lower <= upper)
+            summary.update(
+                interval_status="available" if valid.any() else "unavailable",
+                interval_observations=int(valid.sum()),
+                interval_coverage=(
+                    float(np.mean((observed[valid] >= lower[valid]) & (observed[valid] <= upper[valid])))
+                    if valid.any() else None
+                ),
+                interval_mean_width=(
+                    float(np.mean(upper[valid] - lower[valid])) if valid.any() else None
+                ),
+            )
+        except (KeyError, ValueError, pd.errors.MergeError) as exc:
+            summary.update(
+                interval_status="unavailable",
+                interval_observations=0,
+                interval_coverage=None,
+                interval_mean_width=None,
+                interval_reason=f"{type(exc).__name__}: {exc}",
+            )
+        records[cohort] = summary
+
+    return {
+        "status": "available" if any(item.get("status") == "available" for item in records.values()) else "unavailable",
+        "method": "Meridian Analyzer.expected_vs_actual_data, aggregated nationally and split by the existing training/holdout IDs",
+        "by_evaluation_population": records,
+        "interpretation": (
+            "Posterior intervals describe uncertainty in expected KPI. Their coverage against observed "
+            "KPI is an internal fit diagnostic, not an external calibration estimate or observation-level "
+            "predictive interval. National scores are not substitutes for geography-level results."
+        ),
+    }
+
+
 def verify_saved_artifact(artifact_dir: Path, output_dir: Path) -> dict[str, Any]:
     """Load the saved Meridian protobuf and regenerate diagnostics; never sample."""
     artifact_dir = _resolve_artifact_dir(artifact_dir)
@@ -211,7 +322,11 @@ def verify_saved_artifact(artifact_dir: Path, output_dir: Path) -> dict[str, Any
     from meridian.schema.serde import meridian_serde
 
     from mmm_decision_lab.config import PROFILES
-    from mmm_decision_lab.meridian_model import _write_posterior_diagnostics
+    from mmm_decision_lab.meridian_model import (
+        _deterministic_prior_families,
+        _write_posterior_diagnostics,
+    )
+    from mmm_decision_lab.posterior_dependence import write_posterior_dependence
 
     model = meridian_serde.load_meridian(str(model_path))
     inference_data = model.inference_data
@@ -229,6 +344,16 @@ def verify_saved_artifact(artifact_dir: Path, output_dir: Path) -> dict[str, Any
         sampling=PROFILES["standard"],
         model_spec=model.model_spec,
     )
+
+    deterministic_families = _deterministic_prior_families(
+        model.model_spec, inference_data.posterior
+    )
+    posterior_dependence = write_posterior_dependence(
+        inference_data,
+        output_dir,
+        deterministic_prior_families=deterministic_families,
+    )
+    posterior_predictive_review = _posterior_predictive_review(model, output_dir)
     regenerated_frame = pd.read_csv(output_dir / "rhat_by_parameter.csv")
     classification = validate_parameter_classification(regenerated_frame)
     validate_diagnostic_summary(diagnostics)
@@ -278,6 +403,8 @@ def verify_saved_artifact(artifact_dir: Path, output_dir: Path) -> dict[str, Any
         },
         "classification": classification,
         "diagnostics": diagnostics,
+        "posterior_dependence": posterior_dependence,
+        "posterior_predictive_review": posterior_predictive_review,
         "numeric_export_reconciliation": {
             "status": "PASS",
             "parameter_rows": int(len(merged)),
