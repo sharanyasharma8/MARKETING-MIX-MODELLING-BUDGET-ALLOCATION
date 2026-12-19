@@ -3,12 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from mmm_decision_lab.allocation_robustness import (
-    allocation_uncertainty_status,
-    extract_optimized_return_intervals,
-    real_campaign_recommendation_gate,
-    review_response_curves,
-)
+import mmm_decision_lab.allocation_robustness as allocation_robustness
 
 
 CHANNELS = ["Channel0", "Channel1", "Channel2"]
@@ -49,7 +44,7 @@ def response_curve_export() -> pd.DataFrame:
 
 def test_optimized_return_intervals_are_conditional_on_fixed_spend():
     exported = optimized_export()
-    result = extract_optimized_return_intervals(exported, CHANNELS)
+    result = allocation_robustness.extract_optimized_return_intervals(exported, CHANNELS)
 
     channel = result["Channel0"]
     assert channel["spend_is_fixed_across_return_intervals"] is True
@@ -62,14 +57,14 @@ def test_optimized_return_intervals_are_conditional_on_fixed_spend():
 
 def test_response_curve_review_interpolates_and_flags_out_of_grid_spend():
     curves = response_curve_export()
-    in_range = review_response_curves(
+    in_range = allocation_robustness.review_response_curves(
         curves, CHANNELS, {"Channel0": 50.0, "Channel1": 30.0, "Channel2": 20.0}
     )
     assert in_range["status"] == "screen_passed"
     assert in_range["channels"]["Channel0"]["inside_response_curve_grid"] is True
     assert in_range["channels"]["Channel0"]["expected_incremental_outcome_at_optimized_spend"] > 0
 
-    out_of_range = review_response_curves(
+    out_of_range = allocation_robustness.review_response_curves(
         curves, CHANNELS, {"Channel0": 150.0, "Channel1": 30.0, "Channel2": 20.0}
     )
     assert out_of_range["status"] == "review_required"
@@ -77,7 +72,7 @@ def test_response_curve_review_interpolates_and_flags_out_of_grid_spend():
 
 
 def test_allocation_uncertainty_is_not_claimed_from_return_intervals():
-    result = allocation_uncertainty_status(
+    result = allocation_robustness.allocation_uncertainty_status(
         posterior_return_intervals_available=True,
         posterior_return_intervals_complete=True,
     )
@@ -88,7 +83,7 @@ def test_allocation_uncertainty_is_not_claimed_from_return_intervals():
 
 
 def test_campaign_gate_fails_closed():
-    result = real_campaign_recommendation_gate()
+    result = allocation_robustness.real_campaign_recommendation_gate()
     assert result["disposition"] == "DECLINE_REAL_CAMPAIGN_ALLOCATION"
     assert result["status"] == "not_approved"
     assert any("simulated" in reason for reason in result["reasons"])
@@ -96,7 +91,7 @@ def test_campaign_gate_fails_closed():
 
 
 def test_malformed_response_curve_evidence_is_unavailable_not_a_pass():
-    result = review_response_curves(
+    result = allocation_robustness.review_response_curves(
         pd.DataFrame({"channel": CHANNELS, "spend": [10.0, 20.0, 30.0]}),
         CHANNELS,
         {"Channel0": 10.0, "Channel1": 20.0, "Channel2": 30.0},
