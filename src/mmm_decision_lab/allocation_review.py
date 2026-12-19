@@ -17,6 +17,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from mmm_decision_lab.allocation_robustness import (
+    allocation_uncertainty_status,
+    extract_optimized_return_intervals,
+    real_campaign_recommendation_gate,
+    review_response_curves,
+)
+
 DEFAULT_SPEND_CONSTRAINT = 0.30
 DEFAULT_BUDGET_TOLERANCE = 0.005  # 0.5% of the historical total budget.
 DEFAULT_SPEND_EPSILON = 1e-6
@@ -438,6 +445,7 @@ def audit_allocation(
     *,
     historical_panel_csv: str | Path | pd.DataFrame | None = None,
     summary_metrics_csv: str | Path | pd.DataFrame | None = None,
+    response_curves_csv: str | Path | pd.DataFrame | None = None,
     spend_constraint_lower: float | Mapping[str, float] = DEFAULT_SPEND_CONSTRAINT,
     spend_constraint_upper: float | Mapping[str, float] = DEFAULT_SPEND_CONSTRAINT,
     budget_tolerance: float = DEFAULT_BUDGET_TOLERANCE,
@@ -457,7 +465,10 @@ def audit_allocation(
             ``ChannelN_spend`` columns, or long ``time/channel/spend`` data. It
             should cover the optimization period (not the final holdout).
         summary_metrics_csv: Prefer ``analyzer_summary_metrics.csv``. Its xarray
-            export includes posterior ``mean``, ``ci_low``/``ci_high`` ROI and mROI.
+            export includes posterior ``mean``, ``ci_low``/``ci_high`` ROI and mROI
+            at the nonoptimized baseline.
+        response_curves_csv: Optional Meridian ``response_curves.csv`` with posterior
+            mean and interval response values over a spend grid.
         spend_constraint_lower / spend_constraint_upper: Meridian's fractional
             lower/upper spend shifts, scalar or channel-specific mappings. A value
             of 0.30 means 70%/130% of the baseline channel allocation.
@@ -492,6 +503,12 @@ def audit_allocation(
             f"optimized-only={sorted(set(proposed) - set(baseline))}"
         )
     channels = list(baseline)
+    optimized_return_intervals = extract_optimized_return_intervals(
+        optimized_csv, channels
+    )
+    response_curve_review = review_response_curves(
+        response_curves_csv, channels, proposed
+    )
     if any(value < 0 for value in [*baseline.values(), *proposed.values()]):
         raise ValueError("Channel spend cannot be negative")
 
@@ -576,6 +593,8 @@ def audit_allocation(
                 "optimized": proposed_metrics.get(channel, {}),
             },
             "posterior_summary": summary_metrics.get(channel, {}),
+            "optimized_posterior_returns": optimized_return_intervals.get(channel, {}),
+            "response_curve_review": response_curve_review.get("channels", {}).get(channel, {}),
             "historical_support": None,
             "extrapolation_flag": None,
         }
@@ -643,6 +662,58 @@ def audit_allocation(
                         "The supplied historical panel's mean weekly spend multiplied by its week count does not reconcile to the nonoptimized Meridian spend. Check that the panel is geo-aggregated and filtered to the exact optimization window.",
                     )
                 )
+
+        optimized_returns = optimized_return_intervals.get(channel, {})
+        for metric_name in ("incremental_outcome", "roi", "mroi"):
+            metric_evidence = optimized_returns.get(metric_name, {})
+            if metric_evidence.get("status") != "available":
+                warnings.append(
+                    _warning(
+                        channel,
+                        f"optimized_{metric_name}_posterior_interval",
+                        metric_evidence,
+                        "The optimized budget export does not contain a complete posterior mean and interval at the selected spend vector; uncertainty for this optimized return cannot be assessed.",
+                    )
+                )
+                continue
+            if metric_evidence.get("interval_crosses_zero"):
+                warnings.append(
+                    _warning(
+                        channel,
+                        f"optimized_{metric_name}_posterior_interval",
+                        metric_evidence,
+                        "The posterior return interval at the selected spend vector crosses zero.",
+                    )
+                )
+            elif metric_evidence.get("width_to_abs_mean", 0.0) >= 1.0:
+                warnings.append(
+                    _warning(
+                        channel,
+                        f"optimized_{metric_name}_posterior_interval_width",
+                        metric_evidence,
+                        "The posterior interval width at the selected spend vector is at least as large as the absolute posterior mean.",
+                    )
+                )
+        if optimized_returns.get("spend_is_fixed_across_return_intervals") is False:
+            warnings.append(
+                _warning(
+                    channel,
+                    "optimized_spend_consistency",
+                    optimized_returns.get("spend_values_across_summary_rows"),
+                    "Spend differs across return summary rows, so the export does not establish intervals conditional on one fixed selected spend.",
+                )
+            )
+
+        curve_evidence = response_curve_review.get("channels", {}).get(channel, {})
+        if curve_evidence.get("status") != "screen_passed":
+            warnings.append(
+                _warning(
+                    channel,
+                    "response_curve_support_or_stability",
+                    curve_evidence,
+                    "Response-curve support, interval precision or shape requires review before interpreting the selected spend.",
+                )
+            )
 
         metrics = summary_metrics.get(channel, {})
         for metric_name in ("roi", "mroi"):
@@ -851,6 +922,13 @@ def audit_allocation(
             "optimized_csv": str(optimized_csv) if not isinstance(optimized_csv, pd.DataFrame) else "<dataframe>",
             "historical_panel_supplied": historical_panel_csv is not None,
             "summary_metrics_supplied": summary_metrics_csv is not None,
+            "response_curves_supplied": response_curves_csv is not None,
+            "optimized_return_intervals_extracted": bool(optimized_return_intervals)
+            and all(
+                optimized_return_intervals[channel].get(metric, {}).get("status") == "available"
+                for channel in channels
+                for metric in ("roi", "mroi")
+            ),
             "budget_tolerance_relative": budget_tolerance,
             "spend_constraint_default_reference": "fractional change relative to nonoptimized channel spend",
             "meridian_grid_gtol": meridian_grid_gtol,
@@ -869,11 +947,18 @@ def audit_allocation(
         },
         "channels": channel_results,
         "directional_return_review": directional_review,
+        "optimized_posterior_return_intervals": optimized_return_intervals,
+        "response_curve_review": response_curve_review,
+        "allocation_uncertainty": allocation_uncertainty_status(),
+        "campaign_recommendation_gate": real_campaign_recommendation_gate(),
         "scenarios": scenarios,
         "warnings": warnings,
         "limitations": [
             "This module audits exported Meridian outputs; it does not fit a model or rerun the optimizer.",
-            "The optimizer CSVs do not carry draw-level uncertainty for the optimized allocation. Supplied analyzer intervals are used as baseline channel ROI/mROI uncertainty evidence, not as optimized-scenario credible intervals.",
+            "The optimized budget export contains posterior intervals for incremental outcome, ROI and mROI conditional on one selected spend vector; its spend values are fixed across mean and interval rows.",
+            "The optimized budget export does not contain a draw-by-draw optimized spend vector or a joint posterior distribution over channel allocation shares.",
+            "Posterior return intervals at a fixed selected spend are not posterior uncertainty intervals for re-optimized spend allocations.",
+            "Response-curve checks interpolate exported posterior mean and interval values on the saved spend grid; they are support and shape screens, not external validation or a draw-level re-optimization.",
             "Historical support is only assessed when a matching weekly historical panel is supplied and filtered to the optimizer's exact time window.",
             "Spend support checks compare aggregate channel spend per week across geographies; they do not prove the counterfactual is causally identified.",
             "Scenarios are feasibility or allocation-assumption checks only. They contain no invented returns or predicted outcomes.",
@@ -896,7 +981,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--summary-metrics",
         type=Path,
-        help="analyzer_summary_metrics.csv (preferred for posterior ROI/mROI intervals)",
+        help="analyzer_summary_metrics.csv (posterior ROI/mROI intervals at baseline spend)",
+    )
+    parser.add_argument(
+        "--response-curves",
+        type=Path,
+        help="response_curves.csv (posterior mean and intervals over spend grid)",
     )
     parser.add_argument("--optimization-start", help="inclusive optimization start date (YYYY-MM-DD)")
     parser.add_argument("--optimization-end", help="inclusive optimization end date (YYYY-MM-DD)")
@@ -917,6 +1007,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.optimized,
         historical_panel_csv=args.historical_panel,
         summary_metrics_csv=args.summary_metrics,
+        response_curves_csv=args.response_curves,
         spend_constraint_lower=args.spend_constraint,
         spend_constraint_upper=args.spend_constraint,
         budget_tolerance=args.budget_tolerance,
@@ -930,6 +1021,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             {
                 "assessment_status": result["assessment_status"],
                 "warnings": len(result["warnings"]),
+                "campaign_recommendation": result["campaign_recommendation_gate"]["disposition"],
+                "allocation_uncertainty": result["allocation_uncertainty"]["status"],
+                "response_curve_review": result["response_curve_review"]["status"],
                 "output": str(args.output),
             },
             indent=2,
