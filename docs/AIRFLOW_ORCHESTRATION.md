@@ -19,12 +19,13 @@ The Bayesian Meridian fit, sensitivity matrix, and budget optimisation are inten
 
 The Astro project uses:
 
-- Apache Airflow 3.2 through Astronomer Runtime 3.2, with Python 3.12.
+- Astronomer Runtime 3.2 patch 1, pinned as `astrocrpublic.azurecr.io/runtime:3.2-1-python-3.12`.
+- Apache Airflow 3.2 with Python 3.12. The Python variant is explicit because the Runtime 3.2 default is Python 3.13, while this project's package requires Python below 3.13.
 - PySpark from the existing optional spark extra.
 - Java 17 for the local Spark runtime.
 - The Astro CLI for local development and execution.
 
-The Dockerfile pins the Runtime line and Python version. The packages file installs the Java runtime required by PySpark.
+The Dockerfile pins the Runtime patch and Python version. The standard Runtime image build consumes `packages.txt` and `requirements.txt`; the former installs Java 17 and the latter installs this project with its Spark extra. The orchestration CI builds the actual Astro image to validate that installation path. See the [Astro Runtime image reference](https://www.astronomer.io/docs/runtime/runtime-image-architecture) for image-tag conventions and supported Python variants.
 
 ## Run locally
 
