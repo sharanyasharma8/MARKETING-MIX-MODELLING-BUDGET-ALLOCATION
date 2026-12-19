@@ -238,7 +238,7 @@ def test_started_scenarios_preserve_shared_panel_provenance_but_remain_incomplet
     assert manifest["canonical_panel_sha256"] == "b" * 64
     assert manifest["sensitivity_cross_run_lineage"]["status"] == "incomplete"
     assert manifest["cross_workstream_lineage"]["status"] == "blocked_incomplete"
-    assert len(statuses) == 7
+    assert len(statuses) == len(build_sensitivity_matrix())
     assert {item["status"] for item in statuses} == {"PARTIAL"}
     assert (output / "sensitivity_ranking_stability.csv").read_text(encoding="utf-8").strip() == ""
 
