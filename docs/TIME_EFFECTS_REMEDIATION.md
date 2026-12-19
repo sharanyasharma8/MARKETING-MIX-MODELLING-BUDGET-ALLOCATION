@@ -110,3 +110,71 @@ Divergences by chain are 28, 22, 18 and 26. The strict independent convergence g
 
 Meridian's native health result is `Status.PASS` (score 99.711), but goodness-of-fit remains `REVIEW`; neither native health nor successful workflow completion overrides the independent convergence failure. This AKS candidate is not an accepted remediation and must not be described as converged or decision-grade. No additional fit was launched for the diagnostic correction.
 
+
+
+## Second-stage capped AKS experiment grid
+
+The first training-only AKS candidate selected 62 knot locations and still failed the
+strict convergence gate. Its maximum rank-normalized R-hat was 1.071535, 252 stochastic
+parameters exceeded 1.01, one stochastic parameter had undefined R-hat, and 94
+divergent transitions remained. Increasing the number of MCMC draws alone is not the
+first response to that parameterisation.
+
+Meridian 2.2.2 supports a stronger penalty range and explicit bounds on the number
+of internal knots in `AKS.automatic_knot_selection`. Meridian documents a penalty
+grid from 10 to 200 and a maximum of 10 internal knots as an example for encouraging
+fewer knots:
+
+- Meridian setting knots guide:
+  https://developers.google.com/meridian/docs/advanced-modeling/setting-knots
+- Meridian 2.2.2 AKS implementation:
+  https://github.com/google/meridian/blob/v2.2.2/meridian/model/knots.py
+
+The next predeclared candidate grid is:
+
+| Candidate | Minimum internal knots | Maximum internal knots | Base-penalty grid |
+|---|---:|---:|---|
+| `aks-cap-8` | 2 | 8 | 100 geometric values from 10 to 200 |
+| `aks-cap-10` | 2 | 10 | 100 geometric values from 10 to 200 |
+| `aks-cap-16` | 2 | 16 | 100 geometric values from 10 to 200 |
+
+The maximum applies to internal knots. Meridian adds boundary knots to the selected
+locations. All candidates use the same pinned panel, training-only knot selection,
+four chains, 1,000 adaptation steps, 500 burn-in draws, 1,000 retained draws per
+chain, 500 prior draws, seed 2026, geometric adstock, Hill saturation, ROI media
+priors, the same training window and the same 13-week holdout. Holdout KPI remains
+excluded from knot selection and the model likelihood.
+
+Run an individual candidate with:
+
+```bash
+mmm-lab run \
+  --profile standard \
+  --holdout-weeks 13 \
+  --seed 2026 \
+  --spend-constraint 0.30 \
+  --train-only-aks \
+  --aks-min-internal-knots 2 \
+  --aks-max-internal-knots 10 \
+  --aks-base-penalty-min 10 \
+  --aks-base-penalty-max 200 \
+  --aks-penalty-points 100 \
+  --output artifacts/time-effects-remediation/aks-cap-10
+```
+
+The `--aks-*` options are opt-in and require `--train-only-aks`. Omitting them
+preserves the previous AKS behavior. The workflow executes the three candidates
+sequentially and writes `candidate_comparison.json` and
+`candidate_comparison.csv` alongside each candidate's full model artifacts.
+
+The final holdout is not used to select a candidate. The comparison summary does not
+automatically choose a winner or approve campaign use. Candidate evaluation must
+consider strict convergence, model health, predictive behavior, channel
+identifiability and the substantive stability of channel effects. A candidate that
+does not meet the existing strict convergence criteria remains ineligible regardless
+of Meridian's native health-card status or workflow completion.
+
+These experiments can test whether reducing time-effect flexibility improves
+posterior geometry. They cannot create missing channel variation, repair the
+future-media falsification signal by construction, or supply randomized lift-test
+evidence. Simulated data remain unsuitable for real campaign budget approval.
