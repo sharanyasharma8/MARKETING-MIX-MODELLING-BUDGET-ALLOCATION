@@ -155,10 +155,10 @@ def _select_training_only_knots(
         or base_penalty is not None
     )
     if constrained_selection:
-        minimum = 2 if min_internal_knots is None else min_internal_knots
+        minimum = 0 if min_internal_knots is None else min_internal_knots
         maximum = max_internal_knots
-        if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1:
-            raise ValueError("min_internal_knots must be a positive integer.")
+        if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 0:
+            raise ValueError("min_internal_knots must be a nonnegative integer.")
         if maximum is not None and (
             isinstance(maximum, bool) or not isinstance(maximum, int) or maximum < minimum
         ):
@@ -728,9 +728,9 @@ def run_meridian(
     if aks_min_internal_knots is not None and (
         isinstance(aks_min_internal_knots, bool)
         or not isinstance(aks_min_internal_knots, int)
-        or aks_min_internal_knots < 1
+        or aks_min_internal_knots < 0
     ):
-        raise ValueError("aks_min_internal_knots must be a positive integer.")
+        raise ValueError("aks_min_internal_knots must be a nonnegative integer.")
     if aks_max_internal_knots is not None and (
         isinstance(aks_max_internal_knots, bool)
         or not isinstance(aks_max_internal_knots, int)
@@ -785,23 +785,52 @@ def run_meridian(
     if train_only_aks:
         from meridian.model.knots import AKS
 
-        selected_training_knots = _select_training_only_knots(
-            frame,
-            windows["training_end"],
-            data_frame_input_data_builder,
-            AKS,
-            min_internal_knots=aks_min_internal_knots,
-            max_internal_knots=aks_max_internal_knots,
-            base_penalty=(
-                np.geomspace(
-                    aks_base_penalty_min,
-                    aks_base_penalty_max,
-                    num=aks_penalty_points,
-                )
-                if aks_base_penalty_min is not None
-                else None
-            ),
+        penalty_grid = (
+            np.geomspace(
+                aks_base_penalty_min,
+                aks_base_penalty_max,
+                num=aks_penalty_points,
+            )
+            if aks_base_penalty_min is not None
+            else None
         )
+        try:
+            selected_training_knots = _select_training_only_knots(
+                frame,
+                windows["training_end"],
+                data_frame_input_data_builder,
+                AKS,
+                min_internal_knots=aks_min_internal_knots,
+                max_internal_knots=aks_max_internal_knots,
+                base_penalty=penalty_grid,
+            )
+        except Exception as exc:
+            (output / "aks_selection_failure.json").write_text(
+                json.dumps(
+                    {
+                        "selection_method": "training_only_automatic_a_spline",
+                        "training_end": windows["training_end"],
+                        "min_internal_knots": aks_min_internal_knots,
+                        "max_internal_knots": aks_max_internal_knots,
+                        "base_penalty_min": aks_base_penalty_min,
+                        "base_penalty_max": aks_base_penalty_max,
+                        "base_penalty_points": (
+                            aks_penalty_points if penalty_grid is not None else None
+                        ),
+                        "exception_type": type(exc).__name__,
+                        "message": str(exc),
+                        "interpretation": (
+                            "Knot selection failed before model construction and MCMC sampling. "
+                            "No posterior convergence or model-health result exists for this candidate."
+                        ),
+                    },
+                    indent=2,
+                    default=str,
+                )
+                + "\\n",
+                encoding="utf-8",
+            )
+            raise
 
     model_spec_kwargs = {
         "holdout": holdout,
@@ -1014,7 +1043,7 @@ def run_meridian(
             "holdout_kpi_used_for_selection": False if train_only_aks else None,
             "aks_tuning": (
                 {
-                    "min_internal_knots": aks_min_internal_knots or 2,
+                    "min_internal_knots": (0 if aks_min_internal_knots is None else aks_min_internal_knots),
                     "max_internal_knots": aks_max_internal_knots,
                     "base_penalty_min": aks_base_penalty_min,
                     "base_penalty_max": aks_base_penalty_max,
