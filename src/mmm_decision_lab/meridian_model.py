@@ -819,6 +819,22 @@ def run_meridian(
         diagnostics.plot_prior_and_posterior_distribution(parameter="roi_m"),
         output / "prior_posterior_roi.html",
     )
+
+    for parameter in ("alpha_m", "ec_m"):
+        try:
+            _save_chart(
+                diagnostics.plot_prior_and_posterior_distribution(parameter=parameter),
+                output / f"prior_posterior_{parameter}.html",
+            )
+        except Exception as exc:
+            # Keep the fitted model and numeric diagnostics even if one optional plot fails.
+            (output / f"prior_posterior_{parameter}_unavailable.json").write_text(
+                json.dumps(
+                    {"parameter": parameter, "error_type": type(exc).__name__, "message": str(exc)},
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
     _save_chart(visualizer.ModelFit(mmm).plot_model_fit(), output / "model_fit.html")
     diagnostics.predictive_accuracy_table().to_csv(
         output / "predictive_accuracy.csv", index=False
