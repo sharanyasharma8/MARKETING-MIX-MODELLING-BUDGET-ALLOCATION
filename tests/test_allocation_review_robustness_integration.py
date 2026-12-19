@@ -32,13 +32,26 @@ def test_audit_integrates_optimized_returns_and_response_curve_checks():
                 {"channel": channel, "metric": "ci_hi", "spend": grid_spend,
                  "incremental_outcome": mean + 2.0},
             ])
+    draw_rows = []
+    for chain, spends in ((0, [50.0, 30.0, 20.0]), (1, [40.0, 40.0, 20.0])):
+        for channel, spend in zip(channels, spends, strict=True):
+            draw_rows.append({
+                "chain": chain,
+                "draw": 0,
+                "channel": channel,
+                "spend": spend,
+                "share": spend / 100.0,
+            })
     assessment = audit_allocation(
         baseline,
         pd.DataFrame(optimized_rows),
         response_curves_csv=pd.DataFrame(curve_rows),
+        allocation_draws_csv=pd.DataFrame(draw_rows),
     )
 
-    assert assessment["allocation_uncertainty"]["status"] == "not_assessed"
+    assert assessment["allocation_uncertainty"]["status"] == "assessed"
+    assert assessment["allocation_uncertainty"]["draw_count"] == 2
+    assert assessment["allocation_draw_distribution"]["status"] == "assessed"
     assert assessment["allocation_uncertainty"]["posterior_return_intervals_available"] is True
     assert assessment["campaign_recommendation_gate"]["status"] == "not_approved"
     assert assessment["response_curve_review"]["status"] == "screen_passed"
