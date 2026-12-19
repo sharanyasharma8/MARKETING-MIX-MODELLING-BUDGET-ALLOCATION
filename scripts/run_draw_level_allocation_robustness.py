@@ -17,7 +17,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import xarray as xr
-from meridian import backend, constants as c
+from meridian import backend
+from meridian import constants as c
 from meridian.analysis import optimizer, tensors
 from meridian.model import equations
 from meridian.schema.serde import meridian_serde
