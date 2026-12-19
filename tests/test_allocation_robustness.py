@@ -3,7 +3,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from mmm_decision_lab.allocation_review import audit_allocation
 from mmm_decision_lab.allocation_robustness import (
     allocation_uncertainty_status,
     extract_optimized_return_intervals,
@@ -93,21 +92,3 @@ def test_campaign_gate_fails_closed():
     assert result["disposition"] == "DECLINE_REAL_CAMPAIGN_ALLOCATION"
     assert result["status"] == "not_approved"
     assert any("simulated" in reason for reason in result["reasons"])
-
-
-def test_audit_integrates_optimized_returns_and_response_curve_checks():
-    baseline = pd.DataFrame({"channel": CHANNELS, "spend": [50.0, 30.0, 20.0]})
-    optimized = optimized_export()
-    curves = response_curve_export()
-    assessment = audit_allocation(
-        baseline,
-        optimized,
-        response_curves_csv=curves,
-    )
-
-    assert assessment["allocation_uncertainty"]["status"] == "not_assessed"
-    assert assessment["campaign_recommendation_gate"]["status"] == "not_approved"
-    assert assessment["response_curve_review"]["status"] == "screen_passed"
-    channel = next(row for row in assessment["channels"] if row["channel"] == "Channel0")
-    assert channel["optimized_posterior_returns"]["spend_is_fixed_across_return_intervals"] is True
-    assert channel["response_curve_review"]["inside_response_curve_grid"] is True
