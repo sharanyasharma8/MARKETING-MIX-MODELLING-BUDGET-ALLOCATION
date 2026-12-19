@@ -270,3 +270,17 @@ approval for decisions.
 ## Current matrix terminal summary - 5 December 2026
 
 The final run #47414190377 / artifact #15894617255 is the current completed seven-scenario matrix. All seven scenario manifests share the same pinned panel fingerprint, code commit, seed and standard sampling profile. All seven have terminal `COMPLETE` execution status; none is decision-evidence eligible because R-hat/convergence and divergence requirements fail. No channel-ranking stability result is emitted. See SENSITIVITY_EVIDENCE_EXECUTION.md (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/SENSITIVITY_EVIDENCE_EXECUTION.md) for the full per-scenario diagnostic register and falsification results.
+
+
+## Additional prior-only sensitivity cases
+
+The current implementation also registers two prior-only cases. The first replaces
+the default paid-media geometric decay prior, Uniform(0, 1), with Beta(2, 2). The
+second shifts the paid-media Hill half-saturation prior location from 0.8 to 1.2
+while retaining scale 0.8 and truncation bounds 0.1 to 10. Neither alternative is
+calibrated from campaign evidence.
+
+These two cases expand the standard matrix from seven to nine one-factor scenarios.
+The original seven completed runs remain the only completed sensitivity evidence
+until the new scenarios are explicitly run and their artifacts are reviewed. The
+strict convergence and model-health eligibility gates are unchanged.
