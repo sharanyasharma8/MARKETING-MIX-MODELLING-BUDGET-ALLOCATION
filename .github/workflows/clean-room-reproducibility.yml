@@ -48,9 +48,8 @@ on:
         required: true
         default: "47320126129"
       identifiability_run_id:
-        description: Training-period identifiability workflow run
+        description: CI workflow run containing the identifiability assessment artifact
         required: true
-        default: "47328402592"
 
 permissions:
   contents: read
@@ -189,5 +188,6 @@ jobs:
       geo_predictive_run_id: ${{ inputs.geo_predictive_run_id || '47321619817' }}
       geo_health_run_id: ${{ inputs.geo_health_run_id || '47320126129' }}
       geo_diagnostics_run_id: ${{ inputs.geo_health_run_id || '47320126129' }}
-      identifiability_run_id: ${{ inputs.identifiability_run_id || '47328402592' }}
+      identifiability_run_id: ${{ inputs.identifiability_run_id || '' }}
+      ci_commit_sha: ${{ inputs.identifiability_run_id && 'manual-run' || github.event.pull_request.head.sha || github.sha }}
       require_clean_room: true

@@ -1,0 +1,11 @@
+# Runtime dependencies mirrored from pyproject.toml [project.dependencies] and [project.optional-dependencies].spark.
+# Keep these constraints aligned when changing the package's runtime dependencies.
+duckdb==2.0.1
+numpy>=2.0.2,<2.4
+pandas>=2.2.2,<3
+polars==2.2.0
+requests>=2.31,<3
+scikit-learn>=1.5,<2
+scipy>=1.13.1,<2
+statsmodels>=0.14.5,<0.15
+pyspark==4.3.0

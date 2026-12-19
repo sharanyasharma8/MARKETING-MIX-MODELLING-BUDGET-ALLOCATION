@@ -20,3 +20,10 @@ metastore_db/
 .derby/
 derby.log
 .sparkStaging/
+
+# Local Airflow and Astro runtime files
+airflow.db
+logs/
+.astro/airflow.db
+.astro/logs/
+.astro/standalone/

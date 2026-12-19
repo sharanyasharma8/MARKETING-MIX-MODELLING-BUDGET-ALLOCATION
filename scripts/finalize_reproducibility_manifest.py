@@ -64,7 +64,7 @@ SOURCE_SPECS = (
         "role": "identifiability",
         "env": "IDENTIFIABILITY_RUN_ID",
         "workflow_path": ".github/workflows/ci.yml",
-        "branch": "main",
+        "require_current_commit": True,
         "artifact_prefix": "mmm-decision-lab-evidence-py3.12",
     },
     {
@@ -247,6 +247,11 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
             run_errors.append(
                 f"Source branch mismatch: expected {expected_branch!r}, got {run.get('head_branch')!r}."
             )
+        if spec.get("require_current_commit") and run.get("head_sha") != current_sha:
+            run_errors.append(
+                "Source commit mismatch: expected the current checkout "
+                f"{current_sha!r}, got {run.get('head_sha')!r}."
+            )
         expected_branch_sha256 = spec.get("branch_sha256")
         source_branch = run.get("head_branch")
         if expected_branch_sha256 is not None:
@@ -320,7 +325,7 @@ def _evidence_records(repository: str, token: str, current_sha: str) -> list[dic
         }
         if spec.get("branch_sha256") is not None:
             record["source_branch_sha256"] = expected_branch_sha256
-        elif expected_branch is not None:
+        elif source_branch is not None:
             record["source_branch"] = source_branch
         records.append(record)
     return records
@@ -347,10 +352,13 @@ def finalize(root: Path) -> dict[str, Any]:
         "GITHUB_REPOSITORY",
         "sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION",
     )
-    current_sha = os.environ.get("GITHUB_SHA", "")
+    checkout_sha = os.environ.get("GITHUB_SHA", "")
+    evidence_sha = os.environ.get("CI_COMMIT_SHA", "").strip()
     token = os.environ.get("GH_TOKEN", "")
-    if not current_sha or not token:
-        raise ValueError("GITHUB_SHA and GH_TOKEN are required to verify the clean-room review.")
+    if not checkout_sha or not evidence_sha or not token:
+        raise ValueError(
+            "GITHUB_SHA, CI_COMMIT_SHA and GH_TOKEN are required to verify the clean-room review."
+        )
 
     source_root = root / "artifacts" / "downloads"
     prepared_root = root / "artifacts" / "prepared"
@@ -449,9 +457,9 @@ def finalize(root: Path) -> dict[str, Any]:
             clean_room_results.append(result)
             if payload.get("status") != "PASS":
                 clean_room_errors.append(f"Clean-room run failed: {path}")
-            if execution.get("commit_sha") != current_sha:
-                clean_room_errors.append(f"Clean-room run used a different commit: {path}")
-            if execution.get("expected_workflow_commit_sha") != current_sha:
+            if execution.get("commit_sha") != checkout_sha:
+                clean_room_errors.append(f"Clean-room run used a different checkout commit: {path}")
+            if execution.get("expected_workflow_commit_sha") != checkout_sha:
                 clean_room_errors.append(f"Clean-room workflow SHA did not match checkout: {path}")
             if execution.get("clean_checkout_before") is not True:
                 clean_room_errors.append(f"Clean-room checkout was not clean before reproduction: {path}")
@@ -481,7 +489,7 @@ def finalize(root: Path) -> dict[str, Any]:
             "The caller required clean-room evidence for Python 3.11 and 3.12, but no manifests were downloaded."
         )
 
-    sources = _evidence_records(repository, token, current_sha)
+    sources = _evidence_records(repository, token, evidence_sha)
     primary_source_record = next(
         (item for item in sources if item.get("role") == "primary_model"),
         {},
@@ -539,7 +547,8 @@ def finalize(root: Path) -> dict[str, Any]:
             "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
             "workflow_name": os.environ.get("GITHUB_WORKFLOW"),
             "workflow_ref": os.environ.get("GITHUB_REF"),
-            "checkout_commit_sha": current_sha,
+            "checkout_commit_sha": checkout_sha,
+            "evidence_commit_sha": evidence_sha,
             "python": os.sys.version.split()[0],
             "clean_checkout": True,
             "clean_room_runs": clean_room_results,
