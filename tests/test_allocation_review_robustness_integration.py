@@ -56,6 +56,10 @@ def test_audit_integrates_optimized_returns_and_response_curve_checks():
     assert assessment["allocation_draw_distribution"]["channel_summary"]["Channel0"]["probability_spend_below_historical"] == 0.5
     assert assessment["allocation_uncertainty"]["posterior_return_intervals_available"] is True
     assert assessment["campaign_recommendation_gate"]["status"] == "not_approved"
+    assert not any(
+        "draw-level re-optimized allocation uncertainty is unavailable" in reason
+        for reason in assessment["campaign_recommendation_gate"]["reasons"]
+    )
     assert assessment["response_curve_review"]["status"] == "screen_passed"
     channel = next(row for row in assessment["channels"] if row["channel"] == "Channel0")
     assert channel["optimized_posterior_returns"]["spend_is_fixed_across_return_intervals"] is True
