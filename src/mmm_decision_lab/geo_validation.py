@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from mmm_decision_lab.baseline import fit_geographic_baseline
 from mmm_decision_lab.config import (
     CHANNELS,
     CONTROL_COLUMNS,
@@ -267,17 +268,40 @@ def _per_geo_metrics(dataset: Any, training: Sequence[str],
     frame["time"] = pd.to_datetime(frame.time, errors="coerce")
     frame["expected"] = pd.to_numeric(frame.expected, errors="coerce")
     frame["actual"] = pd.to_numeric(frame.actual, errors="coerce")
-    mean_rows = frame.metric.astype(str).str.casefold().eq("mean")
+    frame["metric"] = frame.metric.astype(str).str.casefold()
+    frame["evaluation_set"] = frame.evaluation_set.astype(str)
+    mean_rows = frame[frame.metric.eq("mean")].copy()
+    low_rows = frame[frame.metric.eq("ci_lo")][["geo", "time", "evaluation_set", "expected"]].rename(
+        columns={"expected": "posterior_interval_lower"}
+    )
+    high_rows = frame[frame.metric.eq("ci_hi")][["geo", "time", "evaluation_set", "expected"]].rename(
+        columns={"expected": "posterior_interval_upper"}
+    )
+    if not mean_rows.empty:
+        mean_rows = mean_rows.merge(
+            low_rows, on=["geo", "time", "evaluation_set"], how="left", validate="one_to_one"
+        )
+        mean_rows = mean_rows.merge(
+            high_rows, on=["geo", "time", "evaluation_set"], how="left", validate="one_to_one"
+        )
+    else:
+        mean_rows["posterior_interval_lower"] = np.nan
+        mean_rows["posterior_interval_upper"] = np.nan
+
     records = []
     for cohort, geos, eval_set in (("training", training, "Train"), ("heldout", heldout, "Test")):
         for geo in geos:
-            rows = frame[mean_rows & frame.geo.eq(geo) &
-                         frame.evaluation_set.astype(str).eq(eval_set)].sort_values("time")
+            rows = mean_rows[
+                mean_rows.geo.eq(geo) & mean_rows.evaluation_set.eq(eval_set)
+            ].sort_values("time")
             actual = rows.actual.to_numpy(dtype=float)
             predicted = rows.expected.to_numpy(dtype=float)
             finite = np.isfinite(actual) & np.isfinite(predicted)
             actual, predicted = actual[finite], predicted[finite]
             error = predicted - actual
+            lower = rows.posterior_interval_lower.to_numpy(dtype=float)[finite]
+            upper = rows.posterior_interval_upper.to_numpy(dtype=float)[finite]
+            interval_valid = np.isfinite(lower) & np.isfinite(upper) & (lower <= upper)
             result: dict[str, Any] = {
                 "geo": geo, "cohort": cohort, "n_observations": int(len(actual)),
                 "metric_scale": "KPI",
@@ -285,6 +309,25 @@ def _per_geo_metrics(dataset: Any, training: Sequence[str],
                 "r_squared": None, "mape": None, "wmape": None,
                 "mae": None, "rmse": None, "mean_error": None,
                 "unavailable_metrics": [],
+                "posterior_interval_confidence": 0.90,
+                "posterior_interval_observations": int(interval_valid.sum()),
+                "posterior_interval_coverage": (
+                    float(np.mean(
+                        (actual[interval_valid] >= lower[interval_valid])
+                        & (actual[interval_valid] <= upper[interval_valid])
+                    )) if interval_valid.any() else None
+                ),
+                "posterior_interval_mean_width": (
+                    float(np.mean(upper[interval_valid] - lower[interval_valid]))
+                    if interval_valid.any() else None
+                ),
+                "posterior_interval_mean_width_pct_of_actual": (
+                    float(np.mean(
+                        (upper[interval_valid] - lower[interval_valid])
+                        / np.maximum(np.abs(actual[interval_valid]), 1e-12) * 100.0
+                    )) if interval_valid.any() else None
+                ),
+                "posterior_interval_status": "available" if interval_valid.any() else "unavailable",
             }
             if not len(actual):
                 result.update(status="unavailable", unavailable_metrics=list(PREDICTIVE_METRICS),
@@ -315,12 +358,28 @@ def _per_geo_metrics(dataset: Any, training: Sequence[str],
     complete = len(result_frame) == len(training) + len(heldout)
     overall = ("unavailable" if not complete else "available"
                if result_frame.status.eq("available").all() else "partially_available")
+    interval_geographies = (
+        int(result_frame.posterior_interval_status.eq("available").sum())
+        if not result_frame.empty else 0
+    )
+    interval_status = (
+        "unavailable" if interval_geographies == 0
+        else "available" if interval_geographies == len(training) + len(heldout)
+        else "partially_available"
+    )
     return result_frame, {
         "status": overall, "metric_scale": "KPI",
         "geographies_with_rows": len(result_frame),
         "geographies_expected": len(training) + len(heldout),
         "per_geo_estimates_are_posterior_draws": False,
-        "reason": "Per-geo metrics use only Meridian's expected posterior means and observed KPI; no per-geo posterior parameter estimates or national disaggregation are made.",
+        "interval_status": interval_status,
+        "interval_confidence_level": 0.90,
+        "interval_geographies_with_coverage": interval_geographies,
+        "interval_interpretation": (
+            "Coverage of observed KPI by Meridian's posterior interval for expected KPI; "
+            "not an observation-level predictive interval or external calibration estimate."
+        ),
+        "reason": "Per-geo point metrics use only Meridian's expected posterior means; interval bounds are separately evaluated where present.",
     }
 
 
@@ -816,6 +875,28 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         per_geo_summary = {"status": "unavailable",
                            "reason": f"expected_vs_actual_data failed: {type(exc).__name__}: {exc}"}
 
+    geographic_ols: dict[str, Any] = {
+        "status": "unavailable",
+        "reason": "Geographic OLS benchmark has not completed.",
+    }
+    try:
+        ols_result = fit_geographic_baseline(data, training, heldout, confidence_level=0.90)
+        ols_result.predictions.to_csv(output / "geo_ols_predictions.csv", index=False)
+        ols_result.per_geo_metrics.to_csv(output / "geo_ols_per_geo_metrics.csv", index=False)
+        ols_result.coefficients.to_csv(output / "geo_ols_coefficients.csv", index=False)
+        _write_json(output / "geo_ols_metrics.json", ols_result.metrics)
+        geographic_ols = {
+            "status": "available",
+            "method": ols_result.metrics["interpretation"],
+            "pooled_metrics": ols_result.metrics,
+            "per_geography_metrics": ols_result.per_geo_metrics.to_dict("records"),
+            "prediction_interval_type": "frequentist OLS observation interval",
+        }
+    except Exception as exc:
+        geographic_ols = {
+            "status": "unavailable",
+            "reason": f"Geographic OLS benchmark failed: {type(exc).__name__}: {exc}",
+        }
     report: dict[str, Any] = {
         "assessment_type": "geographic_generalisation_validation",
         "interpretation_boundary": "Within-panel predictive generalisation on simulated data; not unseen-market proof or causal validity.",
@@ -823,6 +904,7 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
         "heldout_geographies": {"count": len(heldout), "identifiers": heldout},
         "input_period": {"start_date": start, "end_date": end, "weeks": len(dates)},
         "predictive_accuracy": accuracy, "per_geography_metrics": per_geo_summary,
+        "geographic_ols_baseline": geographic_ols,
         "model_health": health, "numeric_convergence": convergence, "unavailable_evidence": [],
         "sampling_profile": {"name": profile_name, "decision_grade_profile": sampling.decision_grade,
                              "chains": sampling.chains, "draws_per_chain": sampling.draws},
@@ -832,11 +914,15 @@ def run_geo_validation(frame: pd.DataFrame, output_dir: str | Path, *,
             "Held-out KPI values are masked from the likelihood while media observations remain for adstock/carryover.",
             "Native predictive-accuracy metrics are geo-level and national-level cohort aggregates.",
             "Per-geo metrics use Meridian's geo/time expected posterior means and observed KPI, not per-geo posterior parameter estimates.",
+            "Meridian interval coverage describes posterior intervals for expected KPI, not external calibration or observation-level prediction coverage.",
+            "The OLS comparator excludes geography fixed effects and is trained only on training geography KPI observations.",
+            "OLS observation intervals are frequentist intervals on a transformed log-per-capita outcome, not Bayesian credible intervals.",
             "Smoke results are plumbing evidence only and are not decision-grade.",
             "Geographic holdout assesses prediction generalisation, not causal identification or experimental calibration.",
         ],
     }
     for name, evidence in (("predictive_accuracy", accuracy), ("per_geography_metrics", per_geo_summary),
+                           ("geographic_ols_baseline", geographic_ols),
                            ("model_health", health), ("numeric_convergence", convergence)):
         if evidence.get("status") not in ("available", "partially_available"):
             report["unavailable_evidence"].append({"item": name, "reason": evidence.get("reason")})
