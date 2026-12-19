@@ -25,7 +25,7 @@ The Astro project uses:
 - Java 21 for the local Spark runtime.
 - The Astro CLI for local development and execution.
 
-The Dockerfile pins the Runtime patch and Python version. The standard Runtime image build consumes `packages.txt` and `requirements.txt`; the former installs Java 21 and the latter installs this project with its Spark extra. The orchestration CI builds the actual Astro image to validate that installation path. See the [Astro Runtime image reference](https://www.astronomer.io/docs/runtime/runtime-image-architecture) for image-tag conventions and supported Python variants.
+The Dockerfile pins the Runtime patch and Python version. The Astro Runtime build consumes `packages.txt` and `requirements.txt`: the former installs Java 21, and the latter installs the project's runtime dependencies using the same version bounds declared in `pyproject.toml`. The Dockerfile copies the `mmm_decision_lab` source package into the DAG import path after the Runtime dependency-install step. This avoids an editable install before the project source is present in the image. The orchestration CI builds the actual Astro image and imports the package, DuckDB, Polars and PySpark as a smoke test. See the [Astro Runtime image reference](https://www.astronomer.io/docs/runtime/runtime-image-architecture) for image-tag conventions and supported Python variants.
 
 ## Run locally
 
