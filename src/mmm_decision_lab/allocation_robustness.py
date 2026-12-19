@@ -291,6 +291,12 @@ def summarize_optimized_allocation_draws(
     frame = frame.rename(columns={names[name]: name for name in required})
     if frame.empty:
         raise ValueError("Allocation draw export must contain at least one draw.")
+    if frame[["chain", "draw"]].isna().any().any():
+        raise ValueError("Allocation draw identifiers cannot be missing.")
+    if expected_draw_count is not None and expected_draw_count < 1:
+        raise ValueError("expected_draw_count must be positive when supplied.")
+    if total_budget_tolerance < 0 or not np.isfinite(total_budget_tolerance):
+        raise ValueError("total_budget_tolerance must be finite and non-negative.")
     frame["channel"] = frame["channel"].astype(str)
     expected_channels = [str(channel) for channel in channels]
     if len(set(expected_channels)) != len(expected_channels) or not expected_channels:
@@ -337,7 +343,33 @@ def summarize_optimized_allocation_draws(
     for channel in expected_channels:
         spend = wide_spend[channel].to_numpy(dtype=float)
         share = wide_share[channel].to_numpy(dtype=float)
+        channel_rows = frame.loc[frame["channel"].eq(channel)]
+        additional = {}
+        if "historical_spend" in channel_rows:
+            historical_values = pd.to_numeric(
+                channel_rows["historical_spend"], errors="coerce"
+            ).dropna().unique()
+            if len(historical_values) != 1:
+                raise ValueError(f"Historical spend must be fixed across draws for {channel}.")
+            historical_value = float(historical_values[0])
+            additional.update({
+                "historical_spend": historical_value,
+                "probability_spend_above_historical": float(np.mean(spend > historical_value)),
+                "probability_spend_below_historical": float(np.mean(spend < historical_value)),
+            })
+        if {"lower_bound", "upper_bound"}.issubset(channel_rows.columns):
+            lower_values = pd.to_numeric(channel_rows["lower_bound"], errors="coerce").dropna().unique()
+            upper_values = pd.to_numeric(channel_rows["upper_bound"], errors="coerce").dropna().unique()
+            if len(lower_values) != 1 or len(upper_values) != 1:
+                raise ValueError(f"Spend grid bounds must be fixed across draws for {channel}.")
+            additional.update({
+                "lower_bound": float(lower_values[0]),
+                "upper_bound": float(upper_values[0]),
+                "probability_at_lower_bound": float(np.mean(np.isclose(spend, lower_values[0]))),
+                "probability_at_upper_bound": float(np.mean(np.isclose(spend, upper_values[0]))),
+            })
         channel_summary[channel] = {
+            **additional,
             "spend_mean": float(np.mean(spend)),
             "spend_median": float(np.median(spend)),
             "spend_sd": float(np.std(spend, ddof=1)) if draw_count > 1 else 0.0,
@@ -349,7 +381,17 @@ def summarize_optimized_allocation_draws(
             "share_q05": float(np.quantile(share, 0.05)),
             "share_q95": float(np.quantile(share, 0.95)),
         }
-    correlations = wide_share.corr().to_dict()
+    correlation_frame = wide_share.corr()
+    correlations = {
+        str(row): {
+            str(column): (
+                float(correlation_frame.loc[row, column])
+                if np.isfinite(correlation_frame.loc[row, column]) else None
+            )
+            for column in correlation_frame.columns
+        }
+        for row in correlation_frame.index
+    }
     return {
         "status": "assessed",
         "draw_count": draw_count,
