@@ -455,20 +455,31 @@ def allocation_uncertainty_status(
     }
 
 
-def real_campaign_recommendation_gate() -> dict[str, Any]:
-    """Fail closed for this simulated-data project and specify decline conditions."""
+def real_campaign_recommendation_gate(
+    *,
+    draw_level_allocation_available: bool = False,
+) -> dict[str, Any]:
+    """Fail closed for this simulated-data project and report current evidence limits."""
+    reasons = [
+        "The source panel is simulated and cannot substantiate a real advertiser's response.",
+        "A recommendation is declined whenever the registered convergence gate fails or required sampler diagnostics are unavailable.",
+        "A recommendation is declined when prior sensitivity changes the allocation materially or no sensitivity scenario is eligible as decision evidence.",
+        "A recommendation is declined when target-geography prediction is weak, uncertain or not established.",
+        "A recommendation is declined when response curves are unsupported, unstable or materially uncertain at the proposed spend.",
+        "A recommendation is declined without appropriate experimental calibration for causal campaign use.",
+    ]
+    if draw_level_allocation_available:
+        reasons.append(
+            "Draw-level allocation sensitivity is available, but remains conditional on the saved posterior and optimizer assumptions; it does not establish causal response or decision-grade uncertainty."
+        )
+    else:
+        reasons.append(
+            "A recommendation is declined when draw-level re-optimized allocation uncertainty is unavailable for the decision being claimed."
+        )
     return {
         "disposition": "DECLINE_REAL_CAMPAIGN_ALLOCATION",
         "status": "not_approved",
-        "reasons": [
-            "The source panel is simulated and cannot substantiate a real advertiser's response.",
-            "A recommendation is declined whenever the registered convergence gate fails or required sampler diagnostics are unavailable.",
-            "A recommendation is declined when prior sensitivity changes the allocation materially or no sensitivity scenario is eligible as decision evidence.",
-            "A recommendation is declined when target-geography prediction is weak, uncertain or not established.",
-            "A recommendation is declined when response curves are unsupported, unstable or materially uncertain at the proposed spend.",
-            "A recommendation is declined when draw-level re-optimized allocation uncertainty is unavailable for the decision being claimed.",
-            "A recommendation is declined without appropriate experimental calibration for causal campaign use.",
-        ],
+        "reasons": reasons,
         "interpretation": (
             "The optimizer output can be inspected as a research artifact. This gate never authorizes "
             "a real campaign budget decision, even when mechanical constraints are satisfied."
