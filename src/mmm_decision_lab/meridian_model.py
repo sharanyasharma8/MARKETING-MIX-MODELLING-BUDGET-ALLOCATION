@@ -827,7 +827,7 @@ def run_meridian(
                     indent=2,
                     default=str,
                 )
-                + "\\n",
+                + chr(10),
                 encoding="utf-8",
             )
             raise
