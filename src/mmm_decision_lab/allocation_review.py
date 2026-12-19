@@ -21,8 +21,8 @@ from mmm_decision_lab.allocation_robustness import (
     allocation_uncertainty_status,
     extract_optimized_return_intervals,
     real_campaign_recommendation_gate,
-    summarize_optimized_allocation_draws,
     review_response_curves,
+    summarize_optimized_allocation_draws,
 )
 
 DEFAULT_SPEND_CONSTRAINT = 0.30
