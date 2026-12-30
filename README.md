@@ -315,3 +315,8 @@ stage-level JSON decision bundle and generate a single stakeholder HTML report w
 fitting Meridian or rerunning MCMC. See the
 reproducible review runbook (Link: https://github.com/sharanyasharma8/MARKETING-MIX-MODELLING-BUDGET-ALLOCATION/blob/main/docs/REPRODUCIBLE_RUNBOOK.md) for installation,
 GitHub Actions artifact retrieval and the complete command.
+
+
+## Convergence repair protocol
+
+The latest reference fit remains blocked by the strict posterior convergence gate and has failed national temporal validation. The next model experiment is documented in [the controlled Meridian convergence repair protocol](docs/CONVERGENCE_REPAIR_PROTOCOL.md). The reference model and priors remain unchanged; a repair is not claimed until a new fit passes the existing independent diagnostics and holdout/sensitivity checks.
